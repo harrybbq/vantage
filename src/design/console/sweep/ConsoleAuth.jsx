@@ -113,6 +113,7 @@ export default function ConsoleAuth({ onOpenLegal, webInviteOnly = false }) {
         try { localStorage.setItem('vb4_remember', rememberMe ? '1' : '0'); } catch { /* private mode */ }
       } else if (mode === 'signup') {
         if (!ageConfirmed) { setError('Please confirm you are 13 or older.'); setLoading(false); return; }
+        if (password.length < 8) { setError('Use a password of at least 8 characters.'); setLoading(false); return; }
         const { error: err } = await withTimeout(
           supabase.auth.signUp({ email, password, options: { emailRedirectTo: webOrigin() } }), 20000,
         );
@@ -122,7 +123,7 @@ export default function ConsoleAuth({ onOpenLegal, webInviteOnly = false }) {
       } else {
         const { error: err } = await withTimeout(supabase.auth.resetPasswordForEmail(email, { redirectTo: webOrigin() }), 20000);
         if (err) throw err;
-        setInfo('Password reset email sent. Check your inbox.');
+        setInfo('If there is an account for that email, a reset link is on its way.');
         setMode('login');
       }
     } catch (err) {

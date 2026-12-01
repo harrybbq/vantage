@@ -239,6 +239,13 @@ export default function AuthScreen({ onOpenLegal, webInviteOnly = false }) {
           setLoading(false);
           return;
         }
+        // Eight, the same floor as changing a password in Settings. Sign-up
+        // only: an account made with a shorter one can still sign in.
+        if (password.length < 8) {
+          setError('Use a password of at least 8 characters.');
+          setLoading(false);
+          return;
+        }
         // emailRedirectTo is not optional in practice. Without it,
         // Supabase sends the confirmation link to whatever the dashboard's
         // Site URL says — and that was still pointing at the Netlify
@@ -275,7 +282,9 @@ export default function AuthScreen({ onOpenLegal, webInviteOnly = false }) {
           }), 20000,
         );
         if (error) throw error;
-        setInfo('Password reset email sent. Check your inbox.');
+        // Worded for both cases on purpose: the answer is the same whether
+        // or not the address has an account, so it cannot be used to find out.
+        setInfo('If there is an account for that email, a reset link is on its way.');
         setMode('login');
       }
     } catch (err) {
