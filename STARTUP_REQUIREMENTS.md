@@ -854,6 +854,56 @@ for Oura effectively permanently).
     version is by invitation"; export and Settings-path lines stay true in the apps. /delete-account already
     tells gated web visitors to use the gate page's Delete button.*
 
+### From the twenty-point security pass — 2026-12-01
+
+A pass over twenty named weaknesses (exposed framework headers and
+`.git`, storage, prices from the browser, credential stuffing, open
+database, third-party scripts, SMS pumping, prompt injection, weak
+secrets, races, pre-hijacking, subdomain takeover, SSRF, path
+traversal, reset poisoning, source maps, clickjacking, open redirect,
+user enumeration). The fixes that were code are in; these are what is
+left for a person.
+
+132. `[ ]` **Run `supabase/security_audit_2026_12.sql`** in the SQL
+    editor. Four functions, no data touched: the block check answers
+    only for the caller's own pairs, the handle search stops treating
+    `%` and `_` as wildcards, the friend-cap trigger gets a pinned
+    search path, and the 20-seat group limit counts behind a lock.
+133. `[ ]` **Supabase dashboard, Auth settings** (not readable from the
+    repo or by SQL). (a) Redirect URLs: exact addresses only, no
+    wildcard wider than this site's own deploy previews, or a reset
+    link can be sent to someone else's page. (b) Minimum password
+    length 8, to match the sign-up form. (c) Decide on a CAPTCHA
+    (Turnstile) for sign-in and sign-up before launch: today the only
+    brake on password guessing is Supabase's own per-IP limit.
+134. `[ ]` **Health sync: move the token out of the address.** The
+    Shortcut is given `…/health-sync?token=…`, and an address ends up
+    in logs. The server already reads an `X-Health-Token` header; when
+    the owner's Shortcut sends that instead, drop the `?token=` reader
+    and the URL the card builds. (Dates are now limited to real days
+    in the last 60.)
+135. `[ ]` **Before `pro_live`:** `revenuecat-webhook` acknowledges
+    TRANSFER and CANCELLATION without re-reading the subscriber, so a
+    restored purchase or a refund may leave the first account on Pro.
+    Re-derive both accounts from RevenueCat's API on those events.
+136. `[ ]` **Ratings can be raised from the account's own state**
+    (item 26, still open): achievements with no dates are counted and
+    uncapped (`recompute.js` `achievementPoints`). Dropping undated
+    ones lowers real accounts' ratings, so it is a decision, not a fix.
+137. `[ ]` **Confirm scheduled functions cannot be called by address**
+    (item 48's own probe: a plain GET to
+    `/.netlify/functions/snapshot-ratings` on the live site; this
+    function's own `unauthorized` means they can). The parameters that
+    change what a job does now need `CRON_SECRET` either way.
+138. `[ ]` **Smaller, known and left:** leaving a group and handing it
+    over is several requests, not one transaction; `delete-account`
+    removes streak rows and the wearable link before the step that can
+    fail; `client-error` shares one hourly cap between signed-in and
+    anonymous reports, so junk can crowd out real crashes; the Oura
+    token refresh has no re-read on a lost race (a spurious
+    "reconnect"); the page fetcher checks the address and then the
+    request resolves it again (ports 80/443 only).
+
 ## Phase 7 — Running it safely once it's public
 
 The point is that when something goes wrong, you find out first, you

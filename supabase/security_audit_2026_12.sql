@@ -1,7 +1,7 @@
 -- ════════════════════════════════════════════════════════════════════════
--- Security audit, December 2026: three small database fixes
+-- Security audit, December 2026: four small database fixes
 -- ════════════════════════════════════════════════════════════════════════
--- Run once in the Supabase SQL editor. Safe to run again. Touches three
+-- Run once in the Supabase SQL editor. Safe to run again. Touches four
 -- FUNCTIONS only: no table, no row, no policy and no grant changes, so no
 -- user data is read, moved or rewritten.
 --
@@ -64,3 +64,23 @@ grant execute on function public.search_profiles_by_handle(text) to authenticate
 -- "function search path mutable"). It names its tables without a schema,
 -- so the path is pinned to public rather than emptied.
 alter function public.check_friend_cap() set search_path = public, pg_temp;
+
+-- ── 4. Group seat limit: count behind a lock ────────────────────────────
+-- The trigger counted the members and then let the insert through, so
+-- several people joining a 19-seat group in the same moment all counted
+-- 19. Locking the group's own row first makes them queue: the second
+-- count sees the first join. Members are only ever added by the server
+-- (group_members has no client insert policy), which may lock the row.
+create or replace function public.enforce_group_seat_limit()
+returns trigger
+language plpgsql set search_path = ''
+as $$
+declare seats int;
+begin
+  perform 1 from public.groups g where g.id = new.group_id for update;
+  select count(*) into seats from public.group_members m where m.group_id = new.group_id;
+  if seats >= 20 then
+    raise exception 'group is full' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;

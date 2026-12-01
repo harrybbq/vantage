@@ -100,7 +100,7 @@ exports.handler = async (event) => {
   }
 
   let body;
-  try { body = JSON.parse(event.body || '{}'); }
+  try { body = (JSON.parse(event.body || '{}') || {}); }
   catch { return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'invalid json' }) }; }
 
   const urls = Array.isArray(body.urls)

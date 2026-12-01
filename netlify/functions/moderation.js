@@ -93,7 +93,7 @@ exports.handler = async (event) => {
     }
     if (Buffer.byteLength(event.body || '', 'utf8') > 16 * 1024) return reply(413, { error: 'too large' });
     let body;
-    try { body = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'invalid json' }); }
+    try { body = (JSON.parse(event.body || '{}') || {}); } catch { return reply(400, { error: 'invalid json' }); }
     if (!body || typeof body !== 'object') return reply(400, { error: 'invalid body' });
     let res;
     if (body.action === 'reset') {

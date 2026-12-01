@@ -244,7 +244,7 @@ exports.handler = async (event) => {
   // Deliberate second gate: the client already confirms twice, but this
   // makes an accidental or replayed POST a no-op rather than a wipe.
   let body = {};
-  try { body = JSON.parse(event.body || '{}'); } catch { /* treated as missing */ }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { /* treated as missing */ }
   if (body.confirm !== 'DELETE') {
     return {
       statusCode: 400, headers: CORS,

@@ -106,7 +106,10 @@ function buildUserMessage(snapshot) {
   // Surface the no-repeat instruction at the top of the user turn so
   // it can't be skimmed past — short-context models weight recent
   // instructions heavily.
-  const recent = Array.isArray(snapshot.recent_briefs) ? snapshot.recent_briefs : [];
+  // Objects only: the snapshot is the caller's, and `[null]` used to throw
+  // on the first `r.date` below, outside the handler's try.
+  const recent = (Array.isArray(snapshot.recent_briefs) ? snapshot.recent_briefs : [])
+    .filter(r => r && typeof r === 'object').slice(0, 14);
   const recentBlock = recent.length === 0
     ? 'There are no previous briefs on file to avoid repeating.'
     : `Here are the briefs you produced over the last ${recent.length} day${recent.length === 1 ? '' : 's'} (newest first). Do NOT repeat these lines or their core idea today:\n${recent.map(r =>

@@ -35,6 +35,7 @@ function checkRateLimit(ip) {
 const { pauseGate } = require('../killSwitch');
 const { requireUser, underLimit, tooMany } = require('../requireUser');
 const { withinDailyAiCap, overDailyCap } = require('../aiQuota');
+const { withinDailyCap } = require('../dailyCap');
 const { FREE_WEEKLY, decide, usedThisWeek, noteLocalUse, isPaidUser, resetsOnIso } = require('../freeAllowance');
 const { isOwnerEmail } = require('../owner');
 const { consentGate } = require('../consentGate');
@@ -43,6 +44,9 @@ const { consentGate } = require('../consentGate');
 // lifetime are limited only by the daily cap (aiQuota). Barcode and text
 // search never come here and stay free for everyone.
 const FREE_LIMIT = FREE_WEEKLY['food-detect'];
+// Calls a free account may START in a day (see the handler): the week's
+// three, plus room to try again after a photo that failed.
+const FREE_ATTEMPTS_PER_DAY = FREE_LIMIT + 3;
 
 /** Where this caller stands: { paid, limit, used, left, resetsOn }. */
 async function allowanceFor(auth) {
@@ -128,7 +132,7 @@ exports.handler = async (event) => {
 
   let body;
   try {
-    body = JSON.parse(event.body || '{}');
+    body = (JSON.parse(event.body || '{}') || {});
   } catch {
     return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Invalid JSON body' }) };
   }
@@ -163,6 +167,15 @@ exports.handler = async (event) => {
   // is charged once Anthropic has answered (below), so a network failure
   // doesn't eat one of only three.
   if (allowance.paid && !(await withinDailyAiCap('food-detect', auth.userId))) return overDailyCap(CORS);
+
+  // A free scan is still charged after the answer, but the ATTEMPT is
+  // counted first and atomically. The allowance above is a read, so a
+  // burst of parallel requests all saw "three left" and every one of
+  // them reached the paid call. This bounds the burst to a day's
+  // attempts while a failed call still costs the person nothing.
+  if (!allowance.paid && !(await withinDailyCap('food-detect-try', auth.userId, FREE_ATTEMPTS_PER_DAY))) {
+    return overDailyCap(CORS);
+  }
 
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {

@@ -82,7 +82,7 @@
     "check:trackerlink": "node src/lib/achievements/trackerLink.test.mjs",
     "check:pack": "node src/lib/hub/pack.test.mjs",
     "check:trackerdone": "node src/lib/trackers/done.test.mjs",
-    "check:ssrf": "node netlify/lib/ssrfGuard.test.mjs",
+    "check:ssrf": "node netlify/lib/ssrfGuard.test.mjs && node netlify/lib/productPage.test.mjs",
     "check:names": "node netlify/lib/nameFilter.test.mjs",
     "check:namesclient": "node src/lib/moderation/nameFilter.test.mjs",
     "check:wipeguard": "node src/lib/state/meaningful.test.mjs",

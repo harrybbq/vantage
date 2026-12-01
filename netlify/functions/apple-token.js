@@ -51,7 +51,7 @@ exports.handler = async (event) => {
   if (!underLimit('apple-token', auth.userId, 5)) return tooMany(CORS);
 
   let body = {};
-  try { body = JSON.parse(event.body || '{}'); } catch { return json(400, { error: 'invalid json' }); }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { return json(400, { error: 'invalid json' }); }
   const token = cleanToken(body.refresh_token);
   if (!token) return json(400, { error: 'invalid token' });
 

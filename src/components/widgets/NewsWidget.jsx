@@ -63,7 +63,7 @@ export default function NewsBody({ S, update, compact = false, hasPro: hasProPro
           return setState({ kind: 'error', rate: body?.error === 'rate-limited', status: body?.status, detail: body?.detail || body?.error || `HTTP ${res.status}` });
         }
         if (body.configured === false) return setState({ kind: 'unconfigured', missing: body.missing, nearby: body.nearby });
-        setState({ kind: 'ok', items: body.items || [] });
+        setState({ kind: 'ok', items: body.items || [], capped: !!body.capped });
       } catch {
         if (alive.current) setState({ kind: 'error' });
       }
@@ -173,7 +173,7 @@ export default function NewsBody({ S, update, compact = false, hasPro: hasProPro
         </ul>
       )}
 
-      {state.kind === 'ok' && !hasPro && state.items.length > FREE_ITEMS && (
+      {state.kind === 'ok' && !hasPro && (state.capped || state.items.length > FREE_ITEMS) && (
         <div className="nws-capped">Pro shows {PRO_ITEMS} headlines and lets you filter by topic.</div>
       )}
     </div>

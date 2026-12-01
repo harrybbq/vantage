@@ -90,7 +90,7 @@ exports.handler = async (event) => {
   if (!underLimit('profile-update', userId, 10)) return tooMany(CORS);
 
   let body;
-  try { body = JSON.parse(event.body || '{}'); } catch { return json(400, { error: 'Invalid JSON body' }); }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { return json(400, { error: 'Invalid JSON body' }); }
   const plan = planProfileUpdate(body);
   if (!plan.ok) return json(plan.status, { error: plan.error, field: plan.field });
 

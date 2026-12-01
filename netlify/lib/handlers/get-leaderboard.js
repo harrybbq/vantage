@@ -409,7 +409,7 @@ exports.handler = async (event) => {
 
   // Body
   let body;
-  try { body = JSON.parse(event.body || '{}'); } catch { body = {}; }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { body = {}; }
   const scope     = body.scope === 'global' ? 'global' : 'friends';
   const timeframe = body.timeframe === 'weekly' ? 'weekly' : 'alltime';
 
