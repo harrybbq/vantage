@@ -891,7 +891,11 @@ left for a person.
     (item 26, still open): achievements with no dates are counted and
     uncapped (`recompute.js` `achievementPoints`). Dropping undated
     ones lowers real accounts' ratings, so it is a decision, not a fix.
-137. `[ ]` **Confirm scheduled functions cannot be called by address**
+137. `[x]` **Confirm scheduled functions cannot be called by address**
+    ✅ probed by the owner 2026-12-02: a plain GET on the live site got
+    403 Forbidden with no body. The function's own refusal is a 401
+    with `{"error":"unauthorized"}`, so that 403 is Netlify turning
+    the request away before the function runs. Only a GET was tried.
     (item 48's own probe: a plain GET to
     `/.netlify/functions/snapshot-ratings` on the live site; this
     function's own `unauthorized` means they can). The parameters that
