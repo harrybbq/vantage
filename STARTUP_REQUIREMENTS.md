@@ -870,8 +870,18 @@ left for a person.
     only for the caller's own pairs, the handle search stops treating
     `%` and `_` as wildcards, the friend-cap trigger gets a pinned
     search path, and the 20-seat group limit counts behind a lock.
-133. `[ ]` **Supabase dashboard, Auth settings** (not readable from the
-    repo or by SQL). (a) Redirect URLs: exact addresses only, no
+133. `[~]` **Supabase dashboard, Auth settings** (not readable from the
+    repo or by SQL). ✅ (a) and (b) done by the owner 2026-12-02: the
+    two `soft-phoenix-b512b8.netlify.app` entries are gone from Redirect
+    URLs. That is the site's name from before the rename, and Netlify
+    showed it unclaimed ("Site not found"), so anyone could have taken it
+    and, with magic links on, had a sign-in link for any account sent
+    there. What remains: `https://vantagevision.netlify.app/**` and
+    `http://localhost:51414/**`. Minimum password length is 8, and
+    leaked-password protection was already on. Left OFF on purpose:
+    "Secure password change" and "Require current password when
+    updating" (Settings' change-password form handles neither yet).
+    Still open: (c), the CAPTCHA decision. (a) Redirect URLs: exact addresses only, no
     wildcard wider than this site's own deploy previews, or a reset
     link can be sent to someone else's page. (b) Minimum password
     length 8, to match the sign-up form. (c) Decide on a CAPTCHA
