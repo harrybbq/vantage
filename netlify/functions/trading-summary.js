@@ -85,6 +85,8 @@ exports.handler = async (event) => {
       // browser history and Referer headers. Vantage's own health-sync
       // token made that mistake and had to be fixed retroactively.
       headers: { 'X-Vantage-Token': token, Accept: 'application/json' },
+      // The token goes to the address configured and nowhere it points on.
+      redirect: 'error',
       signal: ctrl.signal,
     });
     if (!res.ok) {

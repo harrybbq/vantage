@@ -36,7 +36,7 @@ export function useCoinGrants(userId, update, onShowCoinToast) {
 
     (async () => {
       try {
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from('coin_grants')
           .select('id, amount, reason, week_start')
           .eq('user_id', userId)
@@ -49,12 +49,19 @@ export function useCoinGrants(userId, update, onShowCoinToast) {
 
         const claimedAt = new Date().toISOString();
         const ids = data.map(g => g.id);
-        const { error: claimErr } = await supabase
+        // Pay only the grants THIS claim marked. Two devices open at once
+        // both read the same unclaimed rows; the second update matches
+        // nothing and returns no error, and used to be paid all the same.
+        const { data: won, error: claimErr } = await supabase
           .from('coin_grants')
           .update({ claimed_at: claimedAt })
           .in('id', ids)
-          .is('claimed_at', null);
+          .is('claimed_at', null)
+          .select('id');
         if (claimErr || !live) return;
+        const mine = new Set((won || []).map(r => r.id));
+        data = data.filter(g => mine.has(g.id));
+        if (!data.length) return;
 
         const total = data.reduce((s, g) => s + (g.amount || 0), 0);
         if (total <= 0) return;

@@ -108,4 +108,22 @@ function requireScheduler(event, CORS, secretEnv = 'CRON_SECRET') {
   };
 }
 
-module.exports = { requireScheduler, isSchedulerInvocation, safeEqual };
+/**
+ * → true only when the request carries the manual-trigger secret.
+ *
+ * requireScheduler lets a request through on EITHER the secret or the
+ * scheduler's own body shape, and that shape is not proof of anything
+ * (see the long note above). So a parameter that changes WHAT a job does
+ * (which week to settle, whether to skip the once-a-day check) is read
+ * only when this says yes. The schedule itself sends no parameters, so
+ * nothing about a scheduled run changes.
+ */
+function hasCronSecret(event, secretEnv = 'CRON_SECRET') {
+  const expected = process.env[secretEnv];
+  const h = (event && event.headers) || {};
+  const provided = h['x-cron-secret'] || h['X-Cron-Secret']
+    || h['x-dispatch-secret'] || h['X-Dispatch-Secret'];
+  return !!(expected && provided && safeEqual(provided, expected));
+}
+
+module.exports = { requireScheduler, isSchedulerInvocation, hasCronSecret, safeEqual };

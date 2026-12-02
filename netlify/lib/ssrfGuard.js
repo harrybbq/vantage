@@ -93,6 +93,7 @@ function isBlockedIPv6(h) {
   if (h[0] === 0x64 && h[1] === 0xff9b) return isBlockedIPv4(v4At(6, 7)); // NAT64
   if (h[0] === 0x2002) return isBlockedIPv4(v4At(1, 2));      // 6to4 carries an IPv4
   if (h[0] === 0x2001 && h[1] === 0x0db8) return true;        // documentation
+  if (h[0] === 0x2001 && h[1] === 0) return true;             // Teredo 2001::/32 tunnels an IPv4
   if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return true; // discard 100::/64
   if ((h[0] & 0xfe00) === 0xfc00) return true;                // ULA fc00::/7
   if ((h[0] & 0xffc0) === 0xfe80) return true;                // link-local fe80::/10

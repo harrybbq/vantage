@@ -24,6 +24,9 @@
  */
 
 const { requireUser, underLimit, tooMany } = require('../requireUser');
+const { isPaidUser } = require('../freeAllowance');
+const { isOwnerEmail } = require('../owner');
+const { withinDailyCap } = require('../dailyCap');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +37,29 @@ const CORS = {
 const CACHE_MS = 10 * 60_000;    // headlines don't change minute to minute
 const MAX_ITEMS = 12;
 const cache = new Map();         // queryKey -> { at, items }
+
+// What the widget promises, decided here and not in the browser: a free
+// account gets the top headlines, four of them; the topic filter and the
+// longer list are Pro (NewsWidget.jsx FREE_ITEMS / PRO_ITEMS). Before
+// this the server gave both to anyone signed in, and a free account
+// could spend the shared GNews allowance on its own searches.
+const FREE_ITEMS = 4;
+// A topic search that is not already cached is a call on a small shared
+// daily allowance, so one account gets a fixed number of them a day.
+const TOPIC_SEARCHES_PER_DAY = 30;
+// Module-scope so a hub that opens the widget repeatedly does not read
+// profiles each time. Short for "free": someone who has just gone Pro
+// should not wait long for the filter.
+const tierCache = new Map();     // userId -> { at, paid }
+async function isPro(auth) {
+  if (isOwnerEmail(auth.email)) return true;
+  const hit = tierCache.get(auth.userId);
+  if (hit && Date.now() - hit.at < (hit.paid ? 10 * 60_000 : 60_000)) return hit.paid;
+  const paid = await isPaidUser(auth.userId);
+  tierCache.set(auth.userId, { at: Date.now(), paid });
+  if (tierCache.size > 2000) tierCache.clear();
+  return paid;
+}
 
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
@@ -70,7 +96,9 @@ exports.handler = async (event) => {
   // Trimmed and length-capped: it goes into a URL, and an unbounded
   // string from the client is how you end up proxying someone else's
   // query string into an upstream request.
-  const q = String(event.queryStringParameters?.q || '').trim().slice(0, 60);
+  const pro = await isPro(auth);
+  const q = pro ? String(event.queryStringParameters?.q || '').trim().slice(0, 60) : '';
+  const shown = items => (pro ? items : items.slice(0, FREE_ITEMS));
   const lang = 'en';
   const cacheKey = `${lang}:${q.toLowerCase()}`;
 
@@ -79,9 +107,11 @@ exports.handler = async (event) => {
     return {
       statusCode: 200,
       headers: { ...CORS, 'Cache-Control': 'no-store' },
-      body: JSON.stringify({ configured: true, cached: true, query: q, items: hit.items }),
+      body: JSON.stringify({ configured: true, cached: true, query: q, items: shown(hit.items), capped: !pro && hit.items.length > FREE_ITEMS }),
     };
   }
+
+  if (q && !(await withinDailyCap('news-topic', auth.userId, TOPIC_SEARCHES_PER_DAY))) return tooMany(CORS);
 
   const base = q
     ? `https://gnews.io/api/v4/search?q=${encodeURIComponent(q)}&sortby=publishedAt`
@@ -133,7 +163,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 200,
       headers: { ...CORS, 'Cache-Control': 'no-store' },
-      body: JSON.stringify({ configured: true, query: q, items }),
+      body: JSON.stringify({ configured: true, query: q, items: shown(items), capped: !pro && items.length > FREE_ITEMS }),
     };
   } catch (e) {
     console.error('news-today: unreachable', e?.message);

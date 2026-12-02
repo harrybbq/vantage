@@ -102,9 +102,9 @@ function isBlockedHost(host) {
 function extractProductInfo(html, urlObj) {
   // Strip <script> and <style> blobs early so meta tag regexes don't
   // accidentally match content inside them.
-  const cleaned = html
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ');
+  const cleaned = stripBlocks(stripBlocks(html, 'script'), 'style');
+  // Every <meta> tag, found once and reused by each lookup below.
+  const metas = openTags(cleaned, 'meta');
 
   // ── Strategy 1: JSON-LD schema.org Product ──
   // Re-include script tags here only for type=application/ld+json.
@@ -124,11 +124,11 @@ function extractProductInfo(html, urlObj) {
 
   // ── Strategy 2: OpenGraph tags ──
   const og = {
-    title: meta(cleaned, 'property="og:title"') || meta(cleaned, "property='og:title'"),
-    image: meta(cleaned, 'property="og:image"') || meta(cleaned, "property='og:image'"),
-    description: meta(cleaned, 'property="og:description"') || meta(cleaned, "property='og:description'"),
-    price_amount:   meta(cleaned, 'property="product:price:amount"') || meta(cleaned, 'property="og:price:amount"'),
-    price_currency: meta(cleaned, 'property="product:price:currency"') || meta(cleaned, 'property="og:price:currency"'),
+    title: meta(metas, 'property="og:title"') || meta(metas, "property='og:title'"),
+    image: meta(metas, 'property="og:image"') || meta(metas, "property='og:image'"),
+    description: meta(metas, 'property="og:description"') || meta(metas, "property='og:description'"),
+    price_amount:   meta(metas, 'property="product:price:amount"') || meta(metas, 'property="og:price:amount"'),
+    price_currency: meta(metas, 'property="product:price:currency"') || meta(metas, 'property="og:price:currency"'),
   };
 
   if (og.title || og.image) {
@@ -143,9 +143,9 @@ function extractProductInfo(html, urlObj) {
 
   // ── Strategy 3: Twitter Card ──
   const tw = {
-    title: meta(cleaned, 'name="twitter:title"'),
-    image: meta(cleaned, 'name="twitter:image"'),
-    description: meta(cleaned, 'name="twitter:description"'),
+    title: meta(metas, 'name="twitter:title"'),
+    image: meta(metas, 'name="twitter:image"'),
+    description: meta(metas, 'name="twitter:description"'),
   };
   if (tw.title || tw.image) {
     return {
@@ -158,9 +158,9 @@ function extractProductInfo(html, urlObj) {
   }
 
   // ── Strategy 4: <title> tag fallback ──
-  const titleMatch = cleaned.match(/<title[^>]*>([^<]+)<\/title>/i);
+  const title = titleText(cleaned);
   return {
-    name:     titleMatch ? truncate(titleMatch[1].trim(), 100) : '',
+    name:     title ? truncate(title, 100) : '',
     price:    '',
     imageUrl: '',
     notes:    '',
@@ -168,12 +168,83 @@ function extractProductInfo(html, urlObj) {
   };
 }
 
+/* ── Reading the page without backtracking ───────────────────────────────
+ * The page is whatever a signed-in person points this at, so it has to be
+ * read in time that grows with its length and no faster. The patterns
+ * these replaced (`<meta[^>]*…[^>]*content=…`, `<script[^>]*>[\s\S]*?…`)
+ * retried from every "<meta " or "<script" when the rest never matched:
+ * a 120 kB page of nothing but "<meta " held the function for 22
+ * seconds, and a regex cannot be timed out from the same thread. Each
+ * helper below walks the text once.
+ */
+const MAX_TAG = 2000;      // an opening tag longer than this is not one we want
+
+/** `html` with every <name …>…</name> block replaced by a space. */
+function stripBlocks(html, name) {
+  const open = new RegExp(`<${name}\\b`, 'gi');
+  const close = new RegExp(`</${name}\\s*>`, 'gi');
+  let out = '';
+  let pos = 0;
+  let m;
+  while ((m = open.exec(html))) {
+    close.lastIndex = m.index;
+    const c = close.exec(html);
+    if (!c) break;                       // never closed: leave the rest as it is
+    out += html.slice(pos, m.index) + ' ';
+    pos = c.index + c[0].length;
+    open.lastIndex = pos;
+  }
+  return out + html.slice(pos);
+}
+
+/** Every `<name …` opening tag (without its `>`), each at most MAX_TAG long. */
+function openTags(html, name) {
+  const out = [];
+  const head = new RegExp(`^<${name}\\b`, 'i');
+  // A tag cannot hold a ">", so each piece ends with at most one tag:
+  // the text from its last "<".
+  for (const piece of html.split('>')) {
+    const lt = piece.lastIndexOf('<');
+    if (lt < 0 || piece.length - lt > MAX_TAG) continue;
+    const tag = piece.slice(lt);
+    if (head.test(tag)) out.push(tag);
+  }
+  return out;
+}
+
+/** The text of the first <title> that has any. */
+function titleText(html) {
+  const open = /<title\b/gi;
+  let m;
+  for (let tries = 0; tries < 5 && (m = open.exec(html)); tries++) {
+    const gt = html.indexOf('>', m.index);
+    if (gt < 0) break;
+    const lt = html.indexOf('<', gt + 1);
+    if (lt > gt + 1 && /^<\/title\s*>/i.test(html.slice(lt, lt + 16))) return html.slice(gt + 1, lt).trim();
+  }
+  return '';
+}
+
 function extractAllJsonLd(html) {
   const blocks = [];
-  const re = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  const open = /<script\b/gi;
+  const close = /<\/script\s*>/gi;
   let m;
-  while ((m = re.exec(html))) {
-    try { blocks.push(JSON.parse(m[1].trim())); }
+  while (blocks.length < 20 && (m = open.exec(html))) {
+    const gt = html.indexOf('>', m.index);
+    if (gt < 0) break;
+    if (gt - m.index > MAX_TAG) {
+      // Every "<script" between here and that ">" is as far from it or
+      // farther, so skip them together instead of measuring each.
+      open.lastIndex = Math.max(open.lastIndex, gt - MAX_TAG);
+      continue;
+    }
+    close.lastIndex = gt;
+    const c = close.exec(html);
+    if (!c) break;
+    open.lastIndex = c.index + c[0].length;
+    if (!/\btype\s*=\s*["']application\/ld\+json["']/i.test(html.slice(m.index, gt))) continue;
+    try { blocks.push(JSON.parse(html.slice(gt + 1, c.index).trim())); }
     catch { /* malformed JSON-LD, skip */ }
   }
   return blocks;
@@ -222,7 +293,8 @@ function formatPriceParts(amount, currency, urlObj) {
     GBP: '£', USD: '$', EUR: '€', AUD: 'A$', CAD: 'C$',
     JPY: '¥', INR: '₹',
   };
-  let cur = (currency || '').toUpperCase().trim();
+  // String(): JSON-LD is the page's own, and `"priceCurrency": 5` is legal JSON.
+  let cur = String(currency || '').toUpperCase().trim();
   // Default to GBP for .uk hosts when not specified — matches user
   // expectation in the existing app copy.
   if (!cur && /\.uk$/.test(urlObj.hostname)) cur = 'GBP';
@@ -245,20 +317,24 @@ function pickImage(field, urlObj) {
 }
 
 function toAbsoluteUrl(maybeRelative, urlObj) {
-  try { return new URL(maybeRelative, urlObj.origin).toString(); }
-  catch { return ''; }
+  // http(s) only: the page chooses this string and the app shows it as
+  // an image, so `javascript:` or `data:` has no business coming back.
+  try {
+    const u = new URL(String(maybeRelative), urlObj.origin);
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.toString() : '';
+  } catch { return ''; }
 }
 
-function meta(html, attrFragment) {
-  // Single-quoted variant matched separately by the caller. Look for
-  // <meta ... attrFragment ... content="..."> in either attribute order.
-  const a = new RegExp(`<meta[^>]*${escapeForRegex(attrFragment)}[^>]*\\bcontent\\s*=\\s*"([^"]*)"`, 'i');
-  const b = new RegExp(`<meta[^>]*\\bcontent\\s*=\\s*"([^"]*)"[^>]*${escapeForRegex(attrFragment)}`, 'i');
-  return (html.match(a)?.[1] || html.match(b)?.[1] || '').trim();
-}
-
-function escapeForRegex(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function meta(tags, attrFragment) {
+  // Single-quoted variant matched separately by the caller. The first
+  // <meta> carrying attrFragment and a content="…", in either order.
+  const want = attrFragment.toLowerCase();
+  for (const tag of tags) {
+    if (!tag.toLowerCase().includes(want)) continue;
+    const m = tag.match(/\bcontent\s*=\s*"([^"]*)"/i);
+    if (m && m[1].trim()) return m[1].trim();
+  }
+  return '';
 }
 
 function stringify(v) {

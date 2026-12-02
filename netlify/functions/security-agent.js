@@ -36,7 +36,7 @@
  */
 const { safeEqual } = require('../lib/cronAuth');
 const D = require('../lib/securityData');
-const { AGENT_SEVERITIES, agentTicket, agentNoteLine, appendNote } = require('../lib/agentShape');
+const { AGENT_SEVERITIES, UNTRUSTED_NOTICE, agentTicket, agentNoteLine, appendNote } = require('../lib/agentShape');
 
 const HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const reply = (statusCode, body) => ({ statusCode, headers: HEADERS, body: JSON.stringify(body) });
@@ -101,7 +101,7 @@ async function queue(env) {
   if (D.missing(res)) return [503, { error: 'not_configured', hint: D.HINTS.sql }];
   if (!res.ok) throw new Error(`queue read ${res.status}`);
   const tickets = (await res.json()).map(agentTicket).filter(Boolean);
-  return [200, { ok: true, tickets, generatedAt: new Date().toISOString() }];
+  return [200, { ok: true, notice: UNTRUSTED_NOTICE, tickets, generatedAt: new Date().toISOString() }];
 }
 
 async function act(env, b) {
@@ -153,13 +153,14 @@ exports.handler = async (event) => {
       if (q.view === 'queue') { const [c, body] = await queue(env); return reply(c, body); }
       if (q.view === 'errors') {
         const r = await D.readErrorGroups(env, q.window === '1h' ? '1h' : '24h');
-        return reply(r.ok ? 200 : 503, r);
+        // Messages and stacks arrive from any browser, signed in or not.
+        return reply(r.ok ? 200 : 503, r.ok ? { notice: UNTRUSTED_NOTICE, ...r } : r);
       }
       return reply(400, { error: 'view must be queue or errors' });
     }
     if (Buffer.byteLength(event.body || '', 'utf8') > MAX_BODY) return reply(413, { error: 'too large' });
     let b;
-    try { b = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'invalid json' }); }
+    try { b = (JSON.parse(event.body || '{}') || {}); } catch { return reply(400, { error: 'invalid json' }); }
     if (!b || typeof b !== 'object' || Array.isArray(b)) return reply(400, { error: 'invalid body' });
     const [c, body] = await act(env, b);
     return reply(c, body);

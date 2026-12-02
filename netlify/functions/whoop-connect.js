@@ -49,7 +49,7 @@ exports.handler = async (event) => {
   if (!underLimit('whoop-connect', userId, 10)) return tooMany(CORS);
 
   let req = {};
-  try { req = JSON.parse(event.body || '{}') || {}; } catch { /* no body: web */ }
+  try { req = (JSON.parse(event.body || '{}') || {}); } catch { /* no body: web */ }
   // Item 127: while WHOOP reviews Vantage only listed accounts may start a
   // connect (lib/wearableAccess.js; open until the owner flips the
   // switch). { check: true } asks without starting anything, so the

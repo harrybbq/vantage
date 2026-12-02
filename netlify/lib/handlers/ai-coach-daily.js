@@ -139,7 +139,7 @@ exports.handler = async (event) => {
 
   let body;
   try {
-    body = JSON.parse(event.body || '{}');
+    body = (JSON.parse(event.body || '{}') || {});
   } catch {
     return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Invalid JSON body' }) };
   }

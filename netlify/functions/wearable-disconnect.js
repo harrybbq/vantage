@@ -54,7 +54,7 @@ exports.handler = async (event) => {
   }
 
   let body = {};
-  try { body = JSON.parse(event.body || '{}'); } catch { /* treated as missing */ }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { /* treated as missing */ }
   const table = TABLES[String(body.provider || '').toLowerCase()];
   if (!table) {
     return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'unknown provider' }) };
