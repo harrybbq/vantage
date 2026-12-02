@@ -864,8 +864,9 @@ traversal, reset poisoning, source maps, clickjacking, open redirect,
 user enumeration). The fixes that were code are in; these are what is
 left for a person.
 
-132. `[ ]` **Run `supabase/security_audit_2026_12.sql`** in the SQL
-    editor. Four functions, no data touched: the block check answers
+132. `[x]` **Run `supabase/security_audit_2026_12.sql`** in the SQL
+    editor. ✅ run by the owner 2026-12-02 and checked against the live
+    database: all four definitions are in place. Four functions, no data touched: the block check answers
     only for the caller's own pairs, the handle search stops treating
     `%` and `_` as wildcards, the friend-cap trigger gets a pinned
     search path, and the 20-seat group limit counts behind a lock.
