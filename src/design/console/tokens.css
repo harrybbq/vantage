@@ -10,8 +10,10 @@
    as the spec names them; none of those names exist in classic CSS.
 
    Themes: ids stay `dark-os` and `cream-pro` (what S.theme holds).
-   cream-pro is drawn as "Paper" (neutral, not parchment). Paper is the
-   base block, so pre-auth (no data-theme) gets Paper too.
+   cream-pro was drawn as "Paper" (neutral); since 2026-12-08 it is the
+   logo's cream with phthalo-green ink, and dark-os is a green-black: the
+   identity of the logo and the sign-in screen (CLAUDE.md, Logo). The
+   cream block is the base, so pre-auth (no data-theme) gets it too.
 
    Accent: the static --cx-accent* values below are the Direction A table
    (default green). In console mode useDesign sets --cx-accent,
@@ -26,19 +28,19 @@
 /* ── Paper (cream-pro, and the pre-auth default) ── */
 html[data-design="console"] {
   /* surfaces */
-  --cx-bg: #EEEDE9;
-  --cx-s1: #FBFBF9;
-  --cx-s2: #F3F2EE;
-  --cx-s3: #E7E5DF;
+  --cx-bg: #F3EBDD;
+  --cx-s1: #FBF6EC;
+  --cx-s2: #F0E7D7;
+  --cx-s3: #E6DBC7;
   /* text */
-  --cx-text: #1B1A17;
-  --cx-mid: #45423C;
-  --cx-muted: #64605A;
+  --cx-text: #123524;
+  --cx-mid: #2E4A3C;
+  --cx-muted: #506257;
   /* lines: decorative / inputs + controls (≥ 3:1) */
-  --cx-line: #DDDAD3;
-  --cx-line-strong: #8B877F;
+  --cx-line: #DDD2BD;
+  --cx-line-strong: #717F75;
   /* accent (overridden inline per scheme) */
-  --cx-accent: #17744A;
+  --cx-accent: #166940;
   --cx-accent-fill: #1A7A4A;
   --cx-on-accent: #FFFFFF;
   --cx-accent-tint: rgba(26, 122, 74, 0.09);
@@ -48,7 +50,13 @@ html[data-design="console"] {
   --cx-night: #3B4FB8;
   --cx-danger: #B42318;
   --cx-warn: #8A5A00;
-  --cx-track: #E2E0DA;            /* empty part of a bar */
+  --cx-track: #E4D9C5;            /* empty part of a bar */
+  /* brand (decided 2026-12-08): the main button is the sign-in button, and
+     burgundy marks a target or a goal reached and nothing else. Static: an
+     accent scheme recolours --cx-accent*, never these. */
+  --cx-go: #123524;
+  --cx-on-go: #F3EBDD;
+  --cx-mark: #800020;
   --cx-shadow: 0 1px 2px rgba(20, 18, 14, 0.05);
   --cx-scrim: rgba(20, 18, 14, 0.4);
   color-scheme: light;
@@ -57,11 +65,11 @@ html[data-design="console"] {
   --band-bronze: #8A5225;
   --band-silver: #5B6576;
   --band-gold: #7D5D00;
-  --band-emerald: #0D7A47;
+  --band-emerald: #0B6E40;
   --band-diamond: #0B6B7C;
   --band-ruby: #B3133F;
   /* league rails + trip planning status */
-  --promo: #0D7A47;
+  --promo: #0B6E40;
   --releg: #B42318;
   --plan: #8A5A00;
 
@@ -70,6 +78,9 @@ html[data-design="console"] {
      There is NO DM Sans 700 — use 600 for bold. */
   --cx-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --cx-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* the wordmark's face: page and sheet titles and a page's one big figure.
+     index.html loads Space Grotesk 600 only, so it is always set at 600. */
+  --cx-display: 'Space Grotesk', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --cx-fs-12: 12px; --cx-lh-12: 16px;
   --cx-fs-13: 13px; --cx-lh-13: 18px;
   --cx-fs-15: 15px; --cx-lh-15: 22px;
@@ -108,15 +119,15 @@ html[data-design="console"] {
 
 /* ── Dark OS ── */
 html[data-design="console"][data-theme="dark-os"] {
-  --cx-bg: #0E0E0C;
-  --cx-s1: #151513;
-  --cx-s2: #1D1D1A;
-  --cx-s3: #26251F;
-  --cx-text: #E6E1D6;
-  --cx-mid: #B1AB9F;
-  --cx-muted: #928C81;
-  --cx-line: #2A2926;
-  --cx-line-strong: #6B685F;
+  --cx-bg: #0A120E;
+  --cx-s1: #101A15;
+  --cx-s2: #16221C;
+  --cx-s3: #1D2B24;
+  --cx-text: #F3EBDD;
+  --cx-mid: #BCC6BB;
+  --cx-muted: #8A968C;
+  --cx-line: #22302A;
+  --cx-line-strong: #62726A;
   --cx-accent: #3FBF7F;
   --cx-accent-fill: #1A7A4A;
   --cx-on-accent: #FFFFFF;
@@ -126,7 +137,10 @@ html[data-design="console"][data-theme="dark-os"] {
   --cx-night: #9DB0FF;
   --cx-danger: #F2706B;
   --cx-warn: #E3A341;
-  --cx-track: #2A2926;
+  --cx-track: #22302A;
+  --cx-go: #F3EBDD;
+  --cx-on-go: #123524;
+  --cx-mark: #C4455E;        /* burgundy cannot be seen on this ground (1.8:1); this is 3.7:1 */
   --cx-shadow: none;              /* hairlines do the elevation on dark */
   --cx-scrim: rgba(0, 0, 0, 0.5);
   color-scheme: dark;

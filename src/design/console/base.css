@@ -96,12 +96,24 @@ html[data-design="console"] .cx-btn {
   transition: background-color var(--cx-dur-fast) var(--cx-ease), border-color var(--cx-dur-fast) var(--cx-ease), color var(--cx-dur-fast) var(--cx-ease);
 }
 html[data-design="console"] .cx-btn:hover:not(:disabled) { background: var(--cx-s2); }
+/* The main button is the sign-in screen's button (--cx-go: cream on the
+   dark theme, phthalo green on the cream one). It does not follow the
+   accent scheme: the scheme colours what is measured, this is what is done. */
 html[data-design="console"] .cx-btn--primary {
-  background: var(--cx-accent-fill);
-  border-color: var(--cx-accent-fill);
-  color: var(--cx-on-accent);
+  background: var(--cx-go);
+  border-color: var(--cx-go);
+  color: var(--cx-on-go);
 }
-html[data-design="console"] .cx-btn--primary:hover:not(:disabled) { background: var(--cx-accent-fill); filter: brightness(1.08); }
+html[data-design="console"] .cx-btn--primary:hover:not(:disabled) { background: var(--cx-go); filter: brightness(1.08); }
+/* The old design's main buttons, wherever one is still drawn inside the
+   new design (modals, the desktop goals board, group set-up): the same
+   button. Their own gradient, glow and lift are the old design's. */
+html[data-design="console"] :is(.btn.btn-primary, #shop .btn-primary, .sec-btn.is-primary, .m-profile-btn-primary, .os-action-btn.primary, .cp-btn.is-primary) {
+  background: var(--cx-go); border-color: var(--cx-go); color: var(--cx-on-go); box-shadow: none;
+}
+html[data-design="console"] :is(.btn.btn-primary, #shop .btn-primary, .sec-btn.is-primary, .m-profile-btn-primary, .os-action-btn.primary, .cp-btn.is-primary):hover:not(:disabled) {
+  background: var(--cx-go); filter: brightness(1.08); box-shadow: none; transform: none;
+}
 html[data-design="console"] .cx-btn--ghost { border-color: transparent; color: var(--cx-mid); }
 html[data-design="console"] .cx-btn--ghost:hover:not(:disabled) { color: var(--cx-text); }
 html[data-design="console"] .cx-btn--danger { border-color: var(--cx-danger); color: var(--cx-danger); }
@@ -365,7 +377,7 @@ html[data-design="console"] .cx-sheet-root.is-right .cx-sheet-head { padding-top
 html[data-design="console"] .cx-sheet-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 html[data-design="console"] .cx-sheet-title {
   margin: 0;
-  font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-sans);
+  font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-display);
   color: var(--cx-text);
   overflow-wrap: anywhere;
 }

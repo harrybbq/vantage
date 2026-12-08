@@ -60,7 +60,8 @@ html[data-theme="dark-os"]:not([data-design="console"]) .ob-root {
   outline: 2px solid var(--ob-accent);
   outline-offset: 2px;
 }
-.ob-btn-primary { border: 0; background: var(--ob-fill); color: var(--ob-on-fill); }
+/* In the new design this is its main button (--cx-go); the old design has no such token. */
+.ob-btn-primary { border: 0; background: var(--cx-go, var(--ob-fill)); color: var(--cx-on-go, var(--ob-on-fill)); }
 .ob-btn-primary:disabled { opacity: .5; cursor: default; }
 .ob-btn-ghost { border: 1px solid var(--ob-line-strong); background: transparent; color: var(--ob-text); font-weight: 500; }
 .ob-btn-ghost:disabled { opacity: .5; }

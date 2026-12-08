@@ -280,7 +280,10 @@ function TabBar({ lit, tabs, navigate, goGroup, counts, canAdd, onAdd }) {
                   aria-current={lit === t.id ? 'page' : undefined} data-cx-nav={t.id}
                   onClick={() => { haptic('LIGHT'); if (t.tabs) goGroup(t); else navigate(t.id); }}>
             <span className="cx-shell-tab-ico">
-              <Icon name={t.icon} size={22} strokeWidth={1.75} />
+              {/* The Hub seat is the brand tile: the logo is on screen on every page. */}
+              {t.id === 'hub'
+                ? <Logo tile size={24} className="cx-shell-tab-logo" />
+                : <Icon name={t.icon} size={22} strokeWidth={1.75} />}
               {!!n && <span className="cx-shell-badge cx-num" aria-label={`${n} waiting`}>{upTo9(n)}</span>}
             </span>
             <span className="cx-shell-tab-label">{t.label}</span>

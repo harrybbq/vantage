@@ -153,8 +153,8 @@ html[data-design="console"] .cx-shell-top {
 }
 html[data-design="console"] .cx-shell-title {
   margin: 0; flex: none;
-  font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-sans);
-  color: var(--cx-text); letter-spacing: -0.005em;
+  font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-display);
+  color: var(--cx-text); letter-spacing: -0.01em;
 }
 html[data-design="console"] .cx-shell-context {
   font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-muted);
@@ -507,3 +507,7 @@ html[data-design="console"] .cx-shell-coins.is-up .cx-shell-coins-n { color: var
 html[data-design="console"] .cx-shell-coins.is-up > svg { color: var(--cx-gold); animation: cx-shell-pop 450ms cubic-bezier(.2, .9, .3, 1.5); }
 @keyframes cx-shell-pop { from { transform: scale(.7); } 60% { transform: scale(1.25); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { html[data-design="console"] .cx-shell-coins.is-up > svg { animation: none; } }
+
+/* The Hub seat on the phone's tab bar is the brand tile (decided 2026-12-08). */
+html[data-design="console"] .cx-shell-tab-logo { display: block; opacity: 0.62; transition: opacity var(--cx-dur-fast) var(--cx-ease); }
+html[data-design="console"] .cx-shell-tab.is-on .cx-shell-tab-logo { opacity: 1; }

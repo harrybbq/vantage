@@ -844,8 +844,8 @@ html[data-design="console"] .cx-gs-pick { flex: none; font: 400 var(--cx-fs-13)/
 html[data-design="console"] .cx-gs-do {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   height: 32px; padding: 0 var(--cx-sp-12); box-sizing: border-box;
-  border-radius: var(--cx-r-cell); border: 1px solid var(--cx-accent-fill);
-  background: var(--cx-accent-fill); color: var(--cx-on-accent);
+  border-radius: var(--cx-r-cell); border: 1px solid var(--cx-go);
+  background: var(--cx-go); color: var(--cx-on-go);
   font: 600 var(--cx-fs-13)/1 var(--cx-sans); white-space: nowrap; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: filter var(--cx-dur-fast) var(--cx-ease);

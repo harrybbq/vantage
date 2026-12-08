@@ -30,13 +30,13 @@ export { parseColor, toHex, luminance, contrast, INK_DARK, INK_LIGHT, onAccent, 
  */
 export const LF_TOKENS = Object.freeze({
   'dark-os': Object.freeze({
-    bg: '#0E0E0C', s1: '#151513', s2: '#1D1D1A', s3: '#26251F',
-    text: '#E6E1D6', mid: '#B1AB9F', muted: '#928C81', line: '#2A2926', lineStrong: '#6B685F',
+    bg: '#0A120E', s1: '#101A15', s2: '#16221C', s3: '#1D2B24',
+    text: '#F3EBDD', mid: '#BCC6BB', muted: '#8A968C', line: '#22302A', lineStrong: '#62726A',
     pb: '#E3B341', night: '#9DB0FF', danger: '#F2706B',
   }),
   'cream-pro': Object.freeze({
-    bg: '#EDE6D6', s1: '#FAF5E9', s2: '#F1EADB', s3: '#E6DECB',
-    text: '#24201B', mid: '#4E463C', muted: '#645A4D', line: '#DCD3C1', lineStrong: '#8A7F70',
+    bg: '#F3EBDD', s1: '#FBF6EC', s2: '#F0E7D7', s3: '#E6DBC7',
+    text: '#123524', mid: '#2E4A3C', muted: '#506257', line: '#DDD2BD', lineStrong: '#717F75',
     pb: '#7A5000', night: '#3B4FB8', danger: '#B42318',
   }),
 });

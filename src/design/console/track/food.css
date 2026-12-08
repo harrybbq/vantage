@@ -30,7 +30,7 @@ html[data-design="console"] .cx-fd-track.is-big { height: 12px; border-radius: 6
 html[data-design="console"] .cx-fd-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--cx-accent); transition: width 650ms cubic-bezier(.2, .7, .2, 1), background-color 300ms; }
 html[data-design="console"] .cx-fd-track.is-over i { background: var(--cx-danger); }
 /* the target: 80 % along (lib/diet/foodDay.js MARK) */
-html[data-design="console"] .cx-fd-track u { position: absolute; left: 80%; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--cx-text); text-decoration: none; }
+html[data-design="console"] .cx-fd-track u { position: absolute; left: 80%; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--cx-mark); text-decoration: none; }
 html[data-design="console"] .cx-fd-macro { display: grid; grid-template-columns: 84px minmax(0, 1fr) 92px; align-items: center; gap: var(--cx-sp-12); }
 html[data-design="console"] .cx-fd-macro-n { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-mid); }
 html[data-design="console"] .cx-fd-macro-v { font-size: var(--cx-fs-13); color: var(--cx-text); white-space: nowrap; text-align: right; }
@@ -84,7 +84,7 @@ html[data-design="console"] .cx-fd-wk { display: flex; flex-direction: column; a
 html[data-design="console"] .cx-fd-wk:disabled { cursor: default; }
 html[data-design="console"] .cx-fd-wk-bar { position: relative; display: flex; align-items: flex-end; height: 64px; }
 /* the target line, at 100 % of a 125 % scale */
-html[data-design="console"] .cx-fd-wk-bar::before { content: ''; position: absolute; left: -3px; right: -3px; bottom: 80%; border-top: 1px dashed var(--cx-line-strong); }
+html[data-design="console"] .cx-fd-wk-bar::before { content: ''; position: absolute; left: -3px; right: -3px; bottom: 80%; border-top: 1px solid var(--cx-mark); }
 html[data-design="console"] .cx-fd-wk-bar i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--cx-s3); transition: height 400ms cubic-bezier(.2, .7, .2, 1); }
 html[data-design="console"] .cx-fd-wk.is-on .cx-fd-wk-bar i { background: var(--cx-accent-fill); }
 html[data-design="console"] .cx-fd-wk.is-off .cx-fd-wk-bar i { background: var(--cx-line-strong); }

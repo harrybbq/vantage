@@ -82,8 +82,8 @@ export function withDesign(prev, design) {
  * the legacy `dark-os` / `cream-pro`; cream-pro is drawn as "Paper".
  */
 export const CX_SURFACES = Object.freeze({
-  'dark-os': Object.freeze({ bg: '#0E0E0C', s1: '#151513', s2: '#1D1D1A' }),
-  'cream-pro': Object.freeze({ bg: '#EEEDE9', s1: '#FBFBF9', s2: '#F3F2EE' }),
+  'dark-os': Object.freeze({ bg: '#0A120E', s1: '#101A15', s2: '#16221C' }),
+  'cream-pro': Object.freeze({ bg: '#F3EBDD', s1: '#FBF6EC', s2: '#F0E7D7' }),
 });
 const surfacesFor = theme => CX_SURFACES[theme === 'dark-os' ? 'dark-os' : 'cream-pro'];
 

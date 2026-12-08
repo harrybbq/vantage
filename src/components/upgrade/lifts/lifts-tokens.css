@@ -19,17 +19,17 @@
 
 .lifts {
   /* surfaces — solid, never translucent over the background photo */
-  --lf-bg: #EDE6D6;
-  --lf-s1: #FAF5E9;
-  --lf-s2: #F1EADB;
-  --lf-s3: #E6DECB;
+  --lf-bg: #F3EBDD;
+  --lf-s1: #FBF6EC;
+  --lf-s2: #F0E7D7;
+  --lf-s3: #E6DBC7;
   /* text */
-  --lf-text: #24201B;
-  --lf-mid: #4E463C;
-  --lf-muted: #645A4D;
+  --lf-text: #123524;
+  --lf-mid: #2E4A3C;
+  --lf-muted: #506257;
   /* lines */
-  --lf-line: #DCD3C1;          /* hairline dividers only (decorative) */
-  --lf-line-strong: #8A7F70;   /* input / cell boundaries, chart axes (≥ 3:1) */
+  --lf-line: #DDD2BD;          /* hairline dividers only (decorative) */
+  --lf-line-strong: #717F75;   /* input / cell boundaries, chart axes (≥ 3:1) */
   /* semantics */
   --lf-pb: #7A5000;
   --lf-night: #3B4FB8;
@@ -85,15 +85,15 @@
 @media (max-width: 1023px) { .lifts { --lf-btn-h: 52px; } }
 
 html[data-theme="dark-os"] .lifts {
-  --lf-bg: #0E0E0C;
-  --lf-s1: #151513;
-  --lf-s2: #1D1D1A;
-  --lf-s3: #26251F;
-  --lf-text: #E6E1D6;
-  --lf-mid: #B1AB9F;
-  --lf-muted: #928C81;
-  --lf-line: #2A2926;
-  --lf-line-strong: #6B685F;
+  --lf-bg: #0A120E;
+  --lf-s1: #101A15;
+  --lf-s2: #16221C;
+  --lf-s3: #1D2B24;
+  --lf-text: #F3EBDD;
+  --lf-mid: #BCC6BB;
+  --lf-muted: #8A968C;
+  --lf-line: #22302A;
+  --lf-line-strong: #62726A;
   --lf-pb: #E3B341;
   --lf-night: #9DB0FF;
   --lf-danger: #F2706B;
