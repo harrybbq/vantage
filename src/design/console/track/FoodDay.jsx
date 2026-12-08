@@ -11,7 +11,11 @@
  *
  *   day       ‹ Today · Mon 23 Nov ›  — the page's own day switcher (the
  *             day used to be chosen on the calendar)
- *   summary   calories as a number and a bar, then Protein / Carbs / Fat.
+ *   summary   what is LEFT as the big number ("511 kcal left", or how far
+ *             over), then the calorie bar cut into the day's blocks in
+ *             the order eaten: tap a block in the day and its piece of
+ *             the bar lights (mockup "Notices, Food, Vitals, Social",
+ *             Food A, 2026-12-08). Then Protein / Carbs / Fat.
  *             Each bar has a mark at its target and runs past it when
  *             the day does (lib/diet/foodDay.js barOf): accent while
  *             short or landed, a tick when met, the warning colour only
@@ -21,7 +25,9 @@
  *             block with its time and total (groupByTime). Names in
  *             full. Tap one for its sheet: Log again, Remove (with Undo
  *             in place of the browser's confirm box).
- *   week      seven bars against the target line; tap one to open it
+ *   week      said in words first ("5 of 7 days on target"), then seven
+ *             columns marked under, on or over with a protein mark
+ *             beneath (Food C); tap one to open it
  *   targets   a sheet, opened where it was asked for (the old panel
  *             appeared 2,000 px down the page). A row a target; tap to
  *             change it.
@@ -30,7 +36,9 @@
  * Motion (the same rules as training: short, once, on what changed):
  * the calorie number counts to its new value, the bars grow with it, a
  * new entry drops into the day, and a bar that becomes met gets its
- * tick with a spring. No burst: hitting a macro is a daily event.
+ * tick with a spring and its target mark pulses once. That is the whole
+ * announcement in this design: NutritionSection sends no "goal hit"
+ * notice when it has a view. No burst: hitting a macro is a daily event.
  *
  * Writes nothing itself; every handler is NutritionSection's.
  */
@@ -42,7 +50,7 @@ import useWide from './useWide';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { planBadge } from '../../../lib/plan/planDay';
 import { FLOOR_MACROS } from '../../../data/trainingProgramme';
-import { groupByTime, barOf, diffText, isFloor, shiftDay, dayLabel, weekOf } from '../../../lib/diet/foodDay';
+import { groupByTime, barOf, isFloor, shiftDay, dayLabel, weekOf, segmentsOf, leftOf, weekWords, dayWords } from '../../../lib/diet/foodDay';
 import './food.css';
 
 const CORE = ['Protein', 'Carbs', 'Fat'];
@@ -51,11 +59,11 @@ const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const int = v => Math.round(num(v)).toLocaleString('en-GB');
 
 /** The track: a fill, and a mark where the target is. */
-function Bar({ bar, big = false }) {
+function Bar({ bar, big = false, pulse = false }) {
   return (
     <span className={`cx-fd-track${big ? ' is-big' : ''} is-${bar.state}`} aria-hidden="true">
       <i style={{ width: `${(bar.fill * 100).toFixed(1)}%` }} />
-      {bar.state !== 'none' && <u />}
+      {bar.state !== 'none' && <u className={pulse ? 'is-pulse' : undefined} />}
     </span>
   );
 }
@@ -171,9 +179,32 @@ export default function FoodDay({
   const shownKcal = useCountUp(num(summary?.calories));
   const core = CORE.map(n => macros.find(m => m.name === n)).filter(Boolean);
   const groups = useMemo(() => groupByTime(logEntries), [logEntries]);
+  const left = leftOf(summary?.calories, cal?.daily_goal);
+  const shownLeft = useCountUp(left ? left.n : 0);
+  const segs = useMemo(() => segmentsOf(groups, cal?.daily_goal), [groups, cal?.daily_goal]);
+  // The block whose piece of the bar is lit. Another day has other blocks.
+  const [pick, setPick] = useState(null);
+  useEffect(() => { setPick(null); }, [date]);
   const week = useMemo(() => weekOf(S?.macroHistory, date, today), [S?.macroHistory, date, today]);
-  const weekHas = week.filter(w => w.pct != null);
-  const weekAvg = weekHas.length ? Math.round(weekHas.reduce((s, w) => s + w.pct, 0) / weekHas.length) : null;
+  const words = weekWords(week);
+
+  // A macro that BECOMES met while you watch pulses its target mark once.
+  // Nothing is recorded until the day's numbers have arrived, so opening a
+  // day that is already met stays still.
+  const metNow = summary ? core.filter(m => barOf(valueOf(m), m.daily_goal, { floor: floorOf(m) }).state === 'met').map(m => m.name).join('|') : null;
+  const metSeen = useRef({ date: null, set: null });
+  const [pulse, setPulse] = useState(() => new Set());
+  useEffect(() => {
+    if (metNow == null) return undefined;
+    const cur = new Set(metNow ? metNow.split('|') : []);
+    const first = metSeen.current.date !== date || !metSeen.current.set;
+    const added = first ? [] : [...cur].filter(x => !metSeen.current.set.has(x));
+    metSeen.current = { date, set: cur };
+    if (!added.length) return undefined;
+    setPulse(new Set(added));
+    const t = setTimeout(() => setPulse(new Set()), 900);
+    return () => clearTimeout(t);
+  }, [metNow, date]);
 
   // Entries that arrived since the last look at this day drop in (not the first load of a day).
   const seen = useRef({ date: null, ids: null });
@@ -212,18 +243,36 @@ export default function FoodDay({
 
   const summaryCard = (
     <section className="cx-fd-card cx-fd-sum" aria-label="Energy and macros" data-testid="cx-fd-sum">
-      <div className="cx-fd-kcal">
-        <b className="cx-num" data-testid="cx-fd-kcal">{int(shownKcal)}</b>
-        <span>{cal && cal.daily_goal > 0 ? `/ ${int(cal.daily_goal)} kcal` : 'kcal · no target set'}</span>
-        {calBar.state !== 'none' && <em className={`is-${calBar.state}`}>{diffText(calBar)}</em>}
-      </div>
-      <Bar bar={calBar} big />
+      {left ? (
+        <>
+          <div className="cx-fd-kcal">
+            <b className={`cx-fd-left${left.over ? ' is-over' : ''}`} data-testid="cx-fd-left">{int(shownLeft)}</b>
+            <span>kcal {left.over ? 'over' : 'left'}</span>
+          </div>
+          <p className="cx-fd-eaten"><span className="cx-num" data-testid="cx-fd-kcal">{int(shownKcal)}</span> eaten · <span className="cx-num">{int(cal.daily_goal)}</span> target</p>
+        </>
+      ) : (
+        <div className="cx-fd-kcal">
+          <b className="cx-num" data-testid="cx-fd-kcal">{int(shownKcal)}</b>
+          <span>kcal · no target set</span>
+        </div>
+      )}
+      {segs.length > 0 ? (
+        <span className={`cx-fd-track is-big is-segs is-${calBar.state}${pick ? ' has-pick' : ''}`} aria-hidden="true" data-testid="cx-fd-segs">
+          {segs.map(s => {
+            const g = groups.find(x => x.key === s.key);
+            const isNew = !!g && g.items.some(e => fresh.has(e.id));
+            return <i key={s.key} className={`${s.key === pick ? 'is-pick' : ''}${isNew ? ' is-new' : ''}`} style={{ width: `calc(${(s.w * 100).toFixed(2)}% - 2px)` }} />;
+          })}
+          <u />
+        </span>
+      ) : <Bar bar={calBar} big />}
       {core.map(m => {
         const bar = barOf(valueOf(m), m.daily_goal, { floor: floorOf(m) });
         return (
           <div key={m.id} className={`cx-fd-macro is-${bar.state}`} data-macro={m.name}>
             <span className="cx-fd-macro-n">{m.name}<Met on={bar.state === 'met'} /></span>
-            <Bar bar={bar} />
+            <Bar bar={bar} pulse={pulse.has(m.name)} />
             <span className="cx-fd-macro-v cx-num">{int(valueOf(m))}<small>/{int(m.daily_goal)} {m.unit}</small></span>
           </div>
         );
@@ -270,12 +319,23 @@ export default function FoodDay({
       {groups.length === 0 ? (
         <p className="cx-fd-empty">Nothing logged {date === today ? 'yet' : 'on this day'}. Tap + to search, scan a barcode or take a photo.</p>
       ) : groups.map(g => (
-        <div key={g.key} className="cx-fd-meal" data-testid="cx-fd-meal">
-          <div className="cx-fd-meal-h">
-            <span className="cx-num">{g.time || 'No time'}</span>
-            <span>{g.items.length} {g.items.length === 1 ? 'item' : 'items'}</span>
-            <span className="cx-num cx-fd-meal-k">{int(g.kcal)} kcal</span>
-          </div>
+        <div key={g.key} className={`cx-fd-meal${g.key === pick ? ' is-pick' : ''}`} data-testid="cx-fd-meal">
+          {/* With a target, the block's heading finds its piece of the bar. */}
+          {segs.length > 0 ? (
+            <button type="button" className="cx-fd-meal-h" aria-pressed={g.key === pick} data-testid="cx-fd-meal-h"
+                    aria-label={`${g.time || 'No time'}, ${g.items.length} ${g.items.length === 1 ? 'item' : 'items'}, ${int(g.kcal)} kcal. Show on the bar`}
+                    onClick={() => setPick(p => (p === g.key ? null : g.key))}>
+              <span className="cx-num">{g.time || 'No time'}</span>
+              <span>{g.items.length} {g.items.length === 1 ? 'item' : 'items'}</span>
+              <span className="cx-num cx-fd-meal-k">{int(g.kcal)} kcal</span>
+            </button>
+          ) : (
+            <div className="cx-fd-meal-h">
+              <span className="cx-num">{g.time || 'No time'}</span>
+              <span>{g.items.length} {g.items.length === 1 ? 'item' : 'items'}</span>
+              <span className="cx-num cx-fd-meal-k">{int(g.kcal)} kcal</span>
+            </div>
+          )}
           <ul>
             {g.items.map(e => (
               <li key={e.id} className={fresh.has(e.id) ? 'is-new' : ''}>
@@ -296,17 +356,26 @@ export default function FoodDay({
 
   const weekCard = (
     <section className="cx-fd-card" aria-label="The last seven days">
-      <h2 className="cx-fd-h">Seven days {weekAvg != null && <span>averaging {weekAvg}% of target</span>}</h2>
+      <h2 className="cx-fd-h">Seven days</h2>
+      {words.title && (
+        <div className="cx-fd-wk-words" data-testid="cx-fd-wk-words">
+          <p className="cx-fd-wk-title">{words.title}</p>
+          <p className="cx-fd-wk-sub">{words.sub}</p>
+        </div>
+      )}
       <div className="cx-fd-week">
         {week.map(w => (
-          <button key={w.key} type="button" className={`cx-fd-wk${w.sel ? ' is-sel' : ''}${w.pct == null ? ' is-none' : w.on ? ' is-on' : ' is-off'}`}
-                  onClick={() => onDate?.(w.key)} disabled={w.future || w.sel} aria-label={`${w.label}: ${w.pct == null ? 'nothing logged' : `${w.pct}% of target`}`} data-testid="cx-fd-wk">
+          <button key={w.key} type="button" className={`cx-fd-wk${w.sel ? ' is-sel' : ''} is-${w.state}`}
+                  onClick={() => onDate?.(w.key)} disabled={w.future || w.sel} aria-label={`${w.label}: ${dayWords(w)}`} data-testid="cx-fd-wk">
             <span className="cx-fd-wk-bar"><i style={{ height: `${w.pct == null ? 4 : Math.max(6, Math.min(100, (w.pct / 125) * 100))}%` }} /></span>
             <span className="cx-fd-wk-l">{w.label}</span>
+            {/* never colour alone: each day carries its own mark, and protein beneath */}
+            <span className="cx-fd-wk-m" aria-hidden="true">{w.state === 'on' ? '✓' : w.state === 'over' ? '↑' : w.state === 'under' ? '↓' : '·'}</span>
+            <span className={`cx-fd-wk-p${w.pro ? ' is-met' : ''}`} aria-hidden="true">{w.pro == null ? '' : w.pro ? '●' : '○'}</span>
           </button>
         ))}
       </div>
-      <p className="cx-fd-note">Each bar is that day&rsquo;s calories against the target it had then. The line is the target. Tap a day to open it.</p>
+      <p className="cx-fd-note">✓ on target · ↑ over · ↓ under · ● protein met. Each column is that day&rsquo;s calories against the target it had then; the line is the target. Tap a day to open it.</p>
     </section>
   );
 

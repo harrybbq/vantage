@@ -85,7 +85,7 @@ html[data-design="console"] .cx-fd-wk:disabled { cursor: default; }
 html[data-design="console"] .cx-fd-wk-bar { position: relative; display: flex; align-items: flex-end; height: 64px; }
 /* the target line, at 100 % of a 125 % scale */
 html[data-design="console"] .cx-fd-wk-bar::before { content: ''; position: absolute; left: -3px; right: -3px; bottom: 80%; border-top: 1px solid var(--cx-mark); }
-html[data-design="console"] .cx-fd-wk-bar i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--cx-s3); transition: height 400ms cubic-bezier(.2, .7, .2, 1); }
+html[data-design="console"] .cx-fd-wk-bar i { display: block; width: min(100%, 24px); margin: 0 auto; border-radius: 4px 4px 0 0; background: var(--cx-s3); transition: height 400ms cubic-bezier(.2, .7, .2, 1); }
 html[data-design="console"] .cx-fd-wk.is-on .cx-fd-wk-bar i { background: var(--cx-accent-fill); }
 html[data-design="console"] .cx-fd-wk.is-off .cx-fd-wk-bar i { background: var(--cx-line-strong); }
 html[data-design="console"] .cx-fd-wk-l { text-align: center; }
@@ -128,3 +128,69 @@ html[data-design="console"] .cx-fd-sp { flex: 1 1 auto; }
   html[data-design="console"] .cx-fd-track i, html[data-design="console"] .cx-fd-wk-bar i { transition: none; }
   html[data-design="console"] .cx-fd-met.is-fresh, html[data-design="console"] .cx-fd-meal li.is-new { animation: none; }
 }
+
+/* ── What is left, and when it went (Food A, 2026-12-08) ── */
+html[data-design="console"] .cx-fd-kcal .cx-fd-left { font: 600 var(--cx-fs-40)/var(--cx-lh-40) var(--cx-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--cx-text); }
+html[data-design="console"] .cx-fd-kcal .cx-fd-left.is-over { color: var(--cx-warn); }
+html[data-design="console"] .cx-fd-kcal .cx-fd-left + span { font-size: var(--cx-fs-15); color: var(--cx-mid); }
+html[data-design="console"] .cx-fd-eaten { margin: -4px 0 0; font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-muted); }
+html[data-design="console"] .cx-fd-eaten .cx-num { color: var(--cx-mid); }
+/* the calorie bar in pieces, one a block of the day, a 2 px gap between */
+html[data-design="console"] .cx-fd-track.is-segs { display: flex; gap: 2px; background: var(--cx-s3); overflow: visible; }
+html[data-design="console"] .cx-fd-track.is-segs i { position: static; flex: none; height: 100%; min-width: 2px; border-radius: 2px; transition: width 650ms cubic-bezier(.2, .7, .2, 1), opacity var(--cx-dur) var(--cx-ease), background-color 300ms; transform-origin: left; }
+html[data-design="console"] .cx-fd-track.is-segs i:first-child { border-radius: 6px 2px 2px 6px; }
+html[data-design="console"] .cx-fd-track.is-segs.has-pick i { opacity: 0.3; }
+html[data-design="console"] .cx-fd-track.is-segs.has-pick i.is-pick { opacity: 1; }
+html[data-design="console"] .cx-fd-track.is-segs i.is-new { animation: cx-fd-seg 550ms cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes cx-fd-seg { from { transform: scaleX(0); } }
+html[data-design="console"] button.cx-fd-meal-h { width: 100%; margin: 0; border: 0; text-align: left; cursor: pointer; min-height: 40px; align-items: center; }
+html[data-design="console"] .cx-fd-meal.is-pick .cx-fd-meal-h, html[data-design="console"] .cx-fd-meal.is-pick .cx-fd-meal-h .cx-num { color: var(--cx-accent); }
+/* a target reached while you watch: its mark pulses once */
+html[data-design="console"] .cx-fd-track u.is-pulse { animation: cx-fd-mark 700ms ease-out; }
+@keyframes cx-fd-mark { 0% { box-shadow: 0 0 0 0 var(--cx-mark); } 100% { box-shadow: 0 0 0 9px transparent; } }
+
+/* ── A week that reads itself (Food C) ── */
+html[data-design="console"] .cx-fd-wk-words { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 var(--cx-sp-4); }
+html[data-design="console"] .cx-fd-wk-title { margin: 0; font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-display); letter-spacing: -0.01em; color: var(--cx-text); }
+html[data-design="console"] .cx-fd-wk-sub { margin: 0; font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-mid); }
+html[data-design="console"] .cx-fd-wk.is-over .cx-fd-wk-bar i { background: var(--cx-warn); }
+html[data-design="console"] .cx-fd-wk.is-under .cx-fd-wk-bar i { background: var(--cx-line-strong); }
+html[data-design="console"] .cx-fd-wk-m, html[data-design="console"] .cx-fd-wk-p { text-align: center; font: 500 var(--cx-fs-12)/14px var(--cx-mono); color: var(--cx-muted); min-height: 14px; }
+html[data-design="console"] .cx-fd-wk.is-on .cx-fd-wk-m { color: var(--cx-accent); }
+html[data-design="console"] .cx-fd-wk.is-over .cx-fd-wk-m { color: var(--cx-warn); }
+html[data-design="console"] .cx-fd-wk-p.is-met { color: var(--cx-accent); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="console"] .cx-fd-track.is-segs i.is-new, html[data-design="console"] .cx-fd-track u.is-pulse { animation: none; }
+}
+
+/* ── Adding a known food: see it before you add it (FoodAdd, Food B) ── */
+html[data-design="console"] .cx-fa { display: flex; flex-direction: column; gap: var(--cx-sp-12); }
+html[data-design="console"] .cx-fa-step { display: flex; align-items: center; gap: var(--cx-sp-12); }
+html[data-design="console"] .cx-fa-step > button { flex: none; width: 48px; height: 48px; border-radius: var(--cx-r-cell); border: 1px solid var(--cx-line-strong); background: none; color: var(--cx-text); font: 500 22px/1 var(--cx-sans); cursor: pointer; }
+html[data-design="console"] .cx-fa-step > button:hover { background: var(--cx-s2); }
+html[data-design="console"] .cx-fa-amt { flex: 1; text-align: center; font-size: var(--cx-fs-15); color: var(--cx-mid); }
+html[data-design="console"] .cx-fa-amt b { font: 600 var(--cx-fs-28)/var(--cx-lh-28) var(--cx-display); letter-spacing: -0.02em; color: var(--cx-text); font-variant-numeric: tabular-nums; }
+html[data-design="console"] .cx-fa-quick { display: flex; gap: var(--cx-sp-8); }
+html[data-design="console"] .cx-fa-quick > button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 4px; border-radius: var(--cx-r-cell); border: 1px solid var(--cx-line); background: none; color: var(--cx-mid); font: 500 var(--cx-fs-13)/1 var(--cx-mono); cursor: pointer; white-space: nowrap; }
+html[data-design="console"] .cx-fa-quick > button.is-on { border-color: var(--cx-accent); color: var(--cx-accent); }
+html[data-design="console"] .cx-fa :is(button):focus-visible, html[data-design="console"] .cx-fa-details:focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
+html[data-design="console"] .cx-fa-h { margin: var(--cx-sp-4) 0 0; font: 500 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cx-muted); }
+html[data-design="console"] .cx-fa-rows { display: flex; flex-direction: column; gap: var(--cx-sp-12); }
+html[data-design="console"] .cx-fa-row { display: grid; grid-template-columns: 68px minmax(0, 1fr) 96px; align-items: center; gap: var(--cx-sp-12); }
+html[data-design="console"] .cx-fa-n { font-size: var(--cx-fs-13); color: var(--cx-mid); }
+html[data-design="console"] .cx-fa-v { text-align: right; font-size: var(--cx-fs-13); color: var(--cx-mid); white-space: nowrap; }
+html[data-design="console"] .cx-fa-v b { font-weight: 500; color: var(--cx-text); }
+html[data-design="console"] .cx-fa-row.is-over .cx-fa-v, html[data-design="console"] .cx-fa-row.is-over .cx-fa-v b { color: var(--cx-warn); }
+/* the part this food adds: the bar's colour, striped */
+html[data-design="console"] .cx-fa .cx-fd-track { overflow: hidden; }
+html[data-design="console"] .cx-fa .cx-fd-track i { transition: none; border-radius: 4px 0 0 4px; }
+html[data-design="console"] .cx-fa .cx-fd-track b {
+  position: absolute; top: 0; bottom: 0; border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(135deg, var(--cx-accent) 0 2px, transparent 2px 5px);
+  transition: left var(--cx-dur) var(--cx-ease), width var(--cx-dur) var(--cx-ease);
+}
+html[data-design="console"] .cx-fa .cx-fd-track b.is-over { background: repeating-linear-gradient(135deg, var(--cx-warn) 0 2px, transparent 2px 5px); }
+html[data-design="console"] .cx-fa .cx-fd-track { overflow: visible; }
+html[data-design="console"] .cx-fa-note { margin: 0; font-size: var(--cx-fs-12); line-height: var(--cx-lh-12); color: var(--cx-muted); }
+html[data-design="console"] .cx-fa-foot { display: flex; flex-direction: column; align-items: center; gap: var(--cx-sp-4); width: 100%; }
+html[data-design="console"] .cx-fa-details { min-height: 44px; }

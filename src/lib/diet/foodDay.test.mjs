@@ -1,6 +1,6 @@
 // node src/lib/diet/foodDay.test.mjs
 import assert from 'node:assert/strict';
-import { groupByTime, barOf, diffText, isFloor, shiftDay, dayLabel, weekOf, minutesOf, clockOf, MARK } from './foodDay.js';
+import { groupByTime, barOf, diffText, isFloor, shiftDay, dayLabel, weekOf, minutesOf, clockOf, MARK, segmentsOf, leftOf, weekWords, dayWords, isKnownFood, scaleFood, amountsFor, previewOf } from './foodDay.js';
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -79,6 +79,114 @@ t('days: stepping, labels and the week', () => {
   assert.equal(w[6].sel, true);
   assert.equal(weekOf(null, '2026-11-23').length, 7);
   assert.ok(weekOf({}, '2026-11-25', '2026-11-23')[6].future, 'a day after today is marked');
+});
+
+t('the calorie bar is cut into the day\'s blocks, on the bar\'s own scale', () => {
+  const day = groupByTime([E('oats', 7, 42, 448), E('shake', 10, 30, 150), E('chicken', 13, 5, 591), E('chilli', 19, 40, 700)]);
+  const seg = segmentsOf(day, 2400);
+  assert.equal(seg.length, 4);
+  assert.deepEqual(seg.map(s => s.key), day.map(g => g.key), 'a piece a block, in the order eaten');
+  const total = seg.reduce((s, x) => s + x.w, 0);
+  assert.ok(Math.abs(total - barOf(1889, 2400).fill) < 1e-9, 'together they are exactly the bar');
+  assert.ok(Math.abs(seg[0].w - (448 / 2400) * MARK) < 1e-9);
+  // far over: squeezed to the track, proportions kept
+  const big = segmentsOf([{ key: 'a', kcal: 3000 }, { key: 'b', kcal: 1000 }], 2000);
+  assert.ok(Math.abs(big[0].w + big[1].w - 1) < 1e-9);
+  assert.ok(Math.abs(big[0].w / big[1].w - 3) < 1e-9);
+  assert.deepEqual(segmentsOf(day, 0), [], 'no target, no pieces');
+  assert.deepEqual(segmentsOf([], 2400), []);
+  assert.deepEqual(segmentsOf([{ key: 'z', kcal: 0 }], 2400), [], 'a block with no calories has no piece');
+  assert.deepEqual(segmentsOf(null, 2400), []);
+});
+
+t('the page leads with what is left', () => {
+  assert.deepEqual(leftOf(1889, 2400), { n: 511, over: false });
+  assert.deepEqual(leftOf(2467, 2400), { n: 67, over: true });
+  assert.deepEqual(leftOf(2400, 2400), { n: 0, over: false });
+  assert.deepEqual(leftOf(undefined, 2400), { n: 2400, over: false });
+  assert.equal(leftOf(1889, 0), null, 'no target: nothing is "left"');
+  assert.equal(leftOf(1889, null), null);
+});
+
+t('the week says itself', () => {
+  const hist = {
+    '2026-12-02': { cal: 96, pro: 104 }, '2026-12-03': { cal: 103, pro: 110 }, '2026-12-04': { cal: 97, pro: 101 },
+    '2026-12-05': { cal: 119, pro: 120 }, '2026-12-06': { cal: 82, pro: 88 }, '2026-12-07': { cal: 100, pro: 100 }, '2026-12-08': { cal: 86, pro: 104 },
+  };
+  const w = weekOf(hist, '2026-12-08');
+  assert.deepEqual(w.map(x => x.state), ['on', 'on', 'on', 'over', 'under', 'on', 'on']);
+  assert.deepEqual(w.map(x => x.pro), [true, true, true, true, false, true, true]);
+  const words = weekWords(w);
+  assert.equal(words.title, '5 of 7 days on target');
+  assert.equal(words.sub, 'Protein met on 6. Averaging 98% of target.');
+  assert.equal(dayWords(w[3]), '119% of target, over, protein met.');
+  assert.equal(dayWords(w[4]), '82% of target, under, protein short.');
+  assert.equal(dayWords(w[5]), '100% of target, on target, protein met.');
+  // a thin week counts only the days it has, and says nothing about protein it does not know
+  const thin = weekOf({ '2026-12-08': { cal: 90 } }, '2026-12-08');
+  assert.deepEqual(thin.map(x => x.state), ['none', 'none', 'none', 'none', 'none', 'none', 'on']);
+  assert.equal(thin[6].pro, null);
+  assert.equal(weekWords(thin).title, '1 of 1 day on target');
+  assert.equal(weekWords(thin).sub, 'Averaging 90% of target.');
+  assert.equal(dayWords(thin[0]), 'Nothing logged.');
+  assert.equal(dayWords(thin[6]), '90% of target, on target.');
+  assert.equal(weekWords(weekOf({}, '2026-12-08')).title, '');
+  assert.equal(weekWords(null).title, '');
+});
+
+t('a known food is one with its own numbers', () => {
+  const chicken = { food_name: 'Chicken breast, grilled', brand: null, serving_g: 180, calories: 297, protein_g: 55.8, carbs_g: 0, fat_g: 6.5 };
+  assert.equal(isKnownFood(chicken), true);
+  assert.equal(isKnownFood({ ...chicken, serving_g: '180', calories: '297' }), true, 'a recent row comes back as strings');
+  assert.equal(isKnownFood({ ...chicken, calories: 0 }), true, 'water has no calories and is still known');
+  assert.equal(isKnownFood(null), false, '"type it in" is the form');
+  assert.equal(isKnownFood({ food_name: 'Lunch box', items: [chicken] }), false, 'a saved meal of several things is the form');
+  assert.equal(isKnownFood({ ...chicken, serving_g: 0 }), false);
+  assert.equal(isKnownFood({ ...chicken, calories: '' }), false);
+  assert.equal(isKnownFood({ ...chicken, calories: undefined }), false);
+  assert.equal(isKnownFood({ ...chicken, food_name: '  ' }), false);
+});
+
+t('another amount of the same food moves every number together', () => {
+  const chicken = { food_name: 'Chicken breast, grilled', serving_g: 180, calories: 297, protein_g: 55.8, carbs_g: 0, fat_g: 6.5, fibre_g: 0, sugar_g: 0, sodium_mg: 120, source: 'search' };
+  const more = scaleFood(chicken, 250);
+  assert.equal(more.serving_g, 250);
+  assert.equal(more.calories, 413);
+  assert.equal(more.protein_g, 77.5);
+  assert.equal(more.fat_g, 9);
+  assert.equal(more.sodium_mg, 167);
+  assert.equal(more.food_name, chicken.food_name);
+  assert.equal(more.source, 'search', 'what is not a number is carried over');
+  assert.deepEqual(scaleFood(chicken, 180), { ...chicken }, 'its own serving is itself');
+  assert.equal(scaleFood(chicken, 0).calories, 0);
+  assert.equal(scaleFood({ food_name: 'x', calories: 200 }, 50).calories, 100, 'no serving: read as per 100');
+  assert.deepEqual(amountsFor(180), [90, 180, 270, 360]);
+  assert.deepEqual(amountsFor(100), [50, 100, 150, 200]);
+  assert.deepEqual(amountsFor(35), [20, 35, 55, 70]);
+  assert.deepEqual(amountsFor(5), [5, 10]);
+});
+
+t('the preview is the page\'s own bars, before and after', () => {
+  const rows = [
+    { name: 'Calories', unit: 'kcal', value: 2054, goal: 2400, floor: false, field: 'calories' },
+    { name: 'Protein', unit: 'g', value: 159, goal: 170, floor: true, field: 'protein_g' },
+    { name: 'Fat', unit: 'g', value: 50, goal: 75, floor: false, field: 'fat_g' },
+    { name: 'Carbs', unit: 'g', value: 218, goal: 0, floor: false, field: 'carbs_g' },
+  ];
+  const chicken = { calories: 297, protein_g: 55.8, carbs_g: 0, fat_g: 6.5 };
+  const p = previewOf(rows, chicken);
+  assert.deepEqual(p.map(x => x.state), ['met', 'met', 'under', 'none']);
+  assert.equal(p[0].next, 2351);
+  assert.ok(Math.abs(p[0].from - barOf(2054, 2400).fill) < 1e-9 && Math.abs(p[0].to - barOf(2351, 2400).fill) < 1e-9);
+  assert.ok(p[1].to > MARK, 'protein runs past its mark');
+  assert.equal(p[3].from, 0, 'no target, no bar');
+  // a bigger portion goes over the calorie target; protein, a floor, cannot be "over"
+  const big = previewOf(rows, { calories: 500, protein_g: 94, fat_g: 11 });
+  assert.equal(big[0].state, 'over');
+  assert.equal(big[0].next - big[0].goal, 154);
+  assert.equal(big[1].state, 'met');
+  assert.deepEqual(previewOf(null, chicken), []);
+  assert.equal(previewOf(rows, null)[0].next, 2054);
 });
 
 console.log(`\n${n} tests passed`);

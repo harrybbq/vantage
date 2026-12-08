@@ -51,6 +51,7 @@ import { openInDeviceCalendar } from '../../../lib/calendar/deviceSource';
 import PayIndicator from '../../../components/pay/PayIndicator';
 import TopBarActions from '../shell/TopBarActions';
 import FoodDay from './FoodDay';
+import FoodAdd from './FoodAdd';
 
 const VIEWS = [
   { value: 'month', label: 'Month' },
@@ -266,7 +267,7 @@ export default function ConsoleTrack({
           {userId
             ? <NutritionSection userId={userId} S={S} update={update} selectedDate={selected === today ? null : selected}
                                 calYear={ay} calMonth={am} onShowCoinToast={onShowCoinToast} onMonthDataReady={noop} onOpenModal={onOpenModal}
-                                view={FoodDay} onDate={d => { setSelected(d); setAnchor(d); }} />
+                                view={FoodDay} addView={FoodAdd} onDate={d => { setSelected(d); setAnchor(d); }} />
             : <Panel className="cx-track-pad"><p className="cx-track-empty">Sign in to log food.</p></Panel>}
         </div>
       )}
