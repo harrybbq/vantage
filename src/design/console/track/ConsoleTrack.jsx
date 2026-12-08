@@ -17,8 +17,10 @@
  * writers (lib/calendar, trips.js ≙ the Holiday section, tick.js ≙
  * QuickLog/TrackSection), so every key written is one classic writes.
  *
- * Vitals is the classic VitalsPanel, mounted as it is and re-skinned
- * from outside by track.css. Food is the classic NutritionSection for
+ * Vitals is its own page since 2026-12-08 (Vitals.jsx: readings against
+ * the usual range, a detail chart, the fortnight in strips, findings in
+ * words); classic's VitalsPanel is no longer mounted here, only its
+ * entry modal. Food is the classic NutritionSection for
  * its data and every way of logging, with the day itself drawn by
  * FoodDay (bars, the day grouped by time, its own day switcher, which
  * moves the same selected day the calendar uses).
@@ -26,7 +28,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, Button, Segmented, Sheet } from '../ui';
 import NutritionSection from '../../../components/NutritionSection';
-import VitalsPanel from '../../../components/track/VitalsPanel';
 import AutoFillModal from '../../../components/track/AutoFillModal';
 import VisitedTab from '../../../components/holiday/VisitedTab';
 import { getTodayStr } from '../../../utils/helpers';
@@ -52,6 +53,7 @@ import PayIndicator from '../../../components/pay/PayIndicator';
 import TopBarActions from '../shell/TopBarActions';
 import FoodDay from './FoodDay';
 import FoodAdd from './FoodAdd';
+import Vitals from './Vitals';
 
 const VIEWS = [
   { value: 'month', label: 'Month' },
@@ -272,9 +274,7 @@ export default function ConsoleTrack({
         </div>
       )}
       {tab === 'vitals' && (
-        <div className="cx-track-classic cx-track-reskin cx-track-vitals">
-          <VitalsPanel S={S} update={update} />
-        </div>
+        <Vitals S={S} update={update} />
       )}
 
       {sheet?.type === 'add' && (
