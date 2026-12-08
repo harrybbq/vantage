@@ -103,3 +103,5 @@ html[data-design="console"] .cx-vt-quiet li small { font-size: var(--cx-fs-12); 
   html[data-design="console"] .cx-vt-avg { animation: none; stroke-dashoffset: 0; }
   html[data-design="console"] .cx-vt-ring-arc { transition: none; }
 }
+/* the span switch keeps both of its labels whatever the sheet's width */
+html[data-design="console"] .cx-vt-compare-h > :last-child { flex: none; min-width: 132px; }
