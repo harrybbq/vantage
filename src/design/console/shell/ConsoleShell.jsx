@@ -123,8 +123,7 @@ function SocialChips({ counts, navigate }) {
 function waiting(id, counts) {
   if (!counts) return 0;
   if (id === 'social') return counts.requests + counts.unread;
-  if (id === 'friends') return counts.requests;
-  if (id === 'messages') return counts.unread;
+  if (id === 'people') return counts.requests + counts.unread;
   return 0;
 }
 

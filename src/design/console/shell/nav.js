@@ -60,14 +60,15 @@ export const GROUPS = Object.freeze([
     Object.freeze({ id: 'habits', label: 'Habits', section: 'habits', area: 'habits' }),
   ]) }),
   Object.freeze({ id: 'social', icon: 'users', label: 'Social', tabs: Object.freeze([
+    // People is friends and messages as one list (2026-12-08). It was two
+    // tabs, Friends and Messages, on the same route; both old views land here.
+    Object.freeze({ id: 'people', label: 'People', section: 'friends', sub: 'people', area: 'friends' }),
     Object.freeze({ id: 'league', label: 'League', section: 'leaderboard', area: 'leaderboard' }),
-    Object.freeze({ id: 'friends', label: 'Friends', section: 'friends', sub: 'friends', area: 'friends' }),
-    Object.freeze({ id: 'messages', label: 'Messages', section: 'friends', sub: 'messages', area: 'friends' }),
   ]) }),
 ]);
 
 /** The view a route opens on when none is asked for. */
-export const DEFAULT_SUB = Object.freeze({ track: 'calendar', achievements: 'goals', friends: 'friends' });
+export const DEFAULT_SUB = Object.freeze({ track: 'calendar', achievements: 'goals', friends: 'people' });
 
 /** Routes an id resolves to before highlighting ('schedule' is Upgrade's old id). */
 export function canonicalSection(id) {
@@ -78,6 +79,7 @@ export function canonicalSection(id) {
 /** A route's view, normalised: classic's 'trackers' tab is the calendar here. */
 function subOf(section, sub) {
   if (section === 'track' && sub === 'trackers') return 'calendar';
+  if (section === 'friends') return 'people';   // 'friends' and 'messages' were its two views
   return sub || DEFAULT_SUB[section] || null;
 }
 

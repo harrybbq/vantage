@@ -17,7 +17,7 @@ t('three sections, in the decided order, with the decided tabs', () => {
   assert.deepEqual(GROUPS.map(g => g.tabs.map(x => x.label).join(' · ')), [
     'Calendar · Goals · Money · Rewards',
     'Train · Food · Vitals · Habits',
-    'League · Friends · Messages',
+    'People · League',
   ]);
   const tabIds = GROUPS.flatMap(g => ids(g.tabs));
   assert.equal(new Set(tabIds).size, tabIds.length, 'a tab id is used twice');
@@ -68,10 +68,11 @@ t('every old route lands in a section and lights the right tab', () => {
   assert.equal(at('track', 'vitals'), 'health/vitals');
   assert.equal(at('habits'), 'health/habits');
   assert.equal(at('leaderboard'), 'social/league');
-  assert.equal(at('friends'), 'social/friends');
-  assert.equal(at('friends', 'messages'), 'social/messages');
+  assert.equal(at('friends'), 'social/people');
+  assert.equal(at('friends', 'messages'), 'social/people', 'an old link to Messages lands on People');
+  assert.equal(at('friends', 'friends'), 'social/people', 'and so does one to Friends');
   for (const s of ['hub', 'settings', 'upgrade', 'schedule', 'nonsense', undefined]) assert.equal(at(s), null, String(s));
-  assert.deepEqual(DEFAULT_SUB, { track: 'calendar', achievements: 'goals', friends: 'friends' });
+  assert.deepEqual(DEFAULT_SUB, { track: 'calendar', achievements: 'goals', friends: 'people' });
 });
 
 t('every tab is a place that resolves back to itself', () => {
@@ -153,7 +154,7 @@ t('scoped: Fitness alone is Hub, Track (the calendar) and Health (Food, Vitals)'
 t('scoped: Fitness + Friends adds Social; Money adds Goals and Money', () => {
   const friends = new Set(['hub', 'track', 'settings', 'upgrade', 'leaderboard', 'friends']);
   assert.deepEqual(ids(tabItems({ scope: friends })), ['hub', 'track', 'health', 'social']);
-  assert.deepEqual(ids(navGroups({ scope: friends }).find(x => x.id === 'social').tabs), ['league', 'friends', 'messages']);
+  assert.deepEqual(ids(navGroups({ scope: friends }).find(x => x.id === 'social').tabs), ['people', 'league']);
   const money = new Set(['hub', 'track', 'settings', 'upgrade', 'achievements']);
   assert.deepEqual(ids(navGroups({ scope: money }).find(x => x.id === 'track').tabs), ['calendar', 'goals', 'money']);
   assert.ok(!ids(tabItems({ scope: money })).includes('social'));

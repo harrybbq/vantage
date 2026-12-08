@@ -72,7 +72,7 @@ function readOnlyNoteFor(row) {
  * loaded and whenever it changes — the hub's Getting started card reads
  * it, so the host doesn't run a second friends query of its own.
  */
-export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layout = 'rail', onFriendCount = null, tab: tabIn = null, hideTabs = false }) {
+export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layout = 'rail', onFriendCount = null, tab: tabIn = null, hideTabs = false, peopleView: People = null, cardSheet: CardSheet = null }) {
   const { hasPro } = useSubscriptionContext();
   const friends = useFriends(userId, hasPro);
   const friendCount = friends.friends.length;
@@ -141,7 +141,7 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
   }, [pullConversations]);
 
   // Without Realtime: a slow inbox poll (one RPC), never per-friend.
-  const inboxActive = tab === 'messages' || !!openId;
+  const inboxActive = !!People || tab === 'messages' || !!openId;   // a host's People list shows the inbox all the time
   useEffect(() => {
     if (rtState !== 'fallback') return undefined;
     const id = setInterval(() => {
@@ -529,10 +529,25 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
         }}
       />
 
-      {!hideTabs && <FriendsTabs tab={tab} onTab={setTab} friendCount={rows.length} unread={total} />}
+      {!People && !hideTabs && <FriendsTabs tab={tab} onTab={setTab} friendCount={rows.length} unread={total} />}
 
       {friends.friends.length > 0 && <FriendsPrestigeSource onData={setPrestigeById} />}
-      {tab === 'messages' ? (
+      {/* `peopleView`: a host's one list of friends WITH their messages (the
+          new design's People, lib/friends/people.js). It replaces both lists
+          and the add button below and is handed the same rows and handlers;
+          everything else here is still this component's. */}
+      {People ? (
+        <People
+          userId={userId}
+          friends={rows}
+          inbox={inbox}
+          loading={convLoading || friends.loading}
+          onOpenThread={openThreadFor}
+          onOpenConversation={openConversation}
+          onOpenCard={handleSelect}
+          onAdd={() => setShowAddModal(true)}
+        />
+      ) : tab === 'messages' ? (
         <ConversationList
           rows={inbox}
           userId={userId}
@@ -557,7 +572,7 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
           live in the same modal, above handle search. */}
       {/* The empty inbox carries its own invite button; a second one
           straight under it would be the same offer twice. */}
-      {!(tab === 'messages' && inbox.length === 0 && !convLoading) && (
+      {!People && !(tab === 'messages' && inbox.length === 0 && !convLoading) && (
         <button
           type="button"
           className="btn btn-ghost fc-add-btn"
@@ -568,7 +583,24 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
         </button>
       )}
 
-      {selectedFriend && !panelSlot && (
+      {/* `cardSheet`: a host that shows the card as a sheet rather than
+          under the list, where on a phone it opened off screen. */}
+      {selectedFriend && !panelSlot && CardSheet && (
+        <CardSheet title={selectedFriend.name} onClose={() => setSelectedId(null)}>
+          <FriendCard
+            friend={selectedFriend}
+            loading={statsLoading}
+            statsMissing={!selectedStats && !statsLoading}
+            unread={unread[selectedFriend.id] || 0}
+            onMessage={(f) => { setSelectedId(null); openThreadFor(f); }}
+            onReport={(f) => setReportTarget(f)}
+            {...muteProps}
+            onBlock={handleBlock}
+            onUnfriend={handleUnfriend}
+          />
+        </CardSheet>
+      )}
+      {selectedFriend && !panelSlot && !CardSheet && (
         <div ref={cardRef} className="fc-card-slot">
           <FriendCard
             friend={selectedFriend}

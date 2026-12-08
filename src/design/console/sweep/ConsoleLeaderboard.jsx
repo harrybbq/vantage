@@ -22,14 +22,9 @@ import { useGroups } from '../../../hooks/useGroups';
 // The division rail + HUB's shared DivisionTable (hub/DivisionTable.jsx),
 // behind classic DivisionBoard's props (data, division, onPickDivision).
 import DivisionBoard from './DivisionBoard';
-import { Segmented } from '../ui';
+import Icon from '../../../components/Icon';
+import './people.css';
 import PageHead from './PageHead';
-
-const TABS = [
-  { value: 'group', label: 'My group' },
-  { value: 'division', label: 'Division' },
-  { value: 'individual', label: 'Individual' },
-];
 
 /** Time to the next Monday 00:00 UTC, when the week is settled. */
 function useWeekClock() {
@@ -63,14 +58,14 @@ function DivisionView() {
 }
 
 export default function ConsoleLeaderboard({ userId, navigate }) {
-  const [tab, setTab] = useState('group');
+  const [individual, setIndividual] = useState(false);
   const clock = useWeekClock();
 
   return (
     <section className="section active cx-page cx-sweep-page cx-sweep-leaderboard">
       <PageHead
-        title="Leaderboard"
-        meta="Groups and divisions settle every Monday. Top three go up, bottom three go down."
+        title="League"
+        meta="Settles every Monday. The top three groups go up, the bottom three go down."
         actions={(
           <div className={`cx-sweep-clock${clock.urgent ? ' is-urgent' : ''}`}>
             <span className="cx-t12 cx-muted">Week closes in</span>
@@ -78,15 +73,29 @@ export default function ConsoleLeaderboard({ userId, navigate }) {
           </div>
         )}
       />
-      <Segmented label="Board" options={TABS} value={tab} onChange={setTab} className="cx-sweep-tabs" />
-      <div className="cx-sweep-lb-body">
-        {tab === 'division' && <DivisionView />}
-        {tab === 'group' && (
+      {/* One scroll (2026-12-08). It was three boards behind a second row of
+          tabs: your group, then its division, then the individual board. */}
+      <div className="cx-lg" data-testid="cx-lg">
+        <div>
+          <h2 className="cx-lg-h">Your group</h2>
           <div className="cx-sweep-scope cx-sweep-groups">
             <GroupsTab view="group" />
           </div>
-        )}
-        {tab === 'individual' && (
+        </div>
+        <details className="cx-lg-how">
+          <summary>How groups work <Icon name="chevron-down" size={16} /></summary>
+          <p>A group shares one weekly score: the sum of how much everyone&rsquo;s rating grew since Monday, not the sum of their ratings. So a group cannot win by recruiting one person with a big number, and a member having a quiet month costs the group nothing.</p>
+          <p>Each Monday the top three groups in a division go up and the bottom three go down, and the three biggest climbers in every group are paid in coins. Groups are by invitation: someone inside has the code.</p>
+        </details>
+        <div>
+          <h2 className="cx-lg-h">Division</h2>
+          <DivisionView />
+        </div>
+        <button type="button" className="cx-lg-more" aria-expanded={individual} onClick={() => setIndividual(v => !v)} data-testid="cx-lg-individual">
+          <span>Individual board<small>You against your friends, or everyone who has opted in</small></span>
+          <Icon name={individual ? 'chevron-up' : 'chevron-down'} size={18} />
+        </button>
+        {individual && (
           <div className="cx-sweep-scope cx-sweep-lbpanel">
             <LeaderboardPanel
               userId={userId}

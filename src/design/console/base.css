@@ -108,10 +108,10 @@ html[data-design="console"] .cx-btn--primary:hover:not(:disabled) { background: 
 /* The old design's main buttons, wherever one is still drawn inside the
    new design (modals, the desktop goals board, group set-up): the same
    button. Their own gradient, glow and lift are the old design's. */
-html[data-design="console"] :is(.btn.btn-primary, #shop .btn-primary, .sec-btn.is-primary, .m-profile-btn-primary, .os-action-btn.primary, .cp-btn.is-primary) {
+html[data-design="console"] :is(.btn.btn-primary, #shop .btn-primary, .fc-message-btn, .sec-btn.is-primary, .m-profile-btn-primary, .os-action-btn.primary, .cp-btn.is-primary) {
   background: var(--cx-go); border-color: var(--cx-go); color: var(--cx-on-go); box-shadow: none;
 }
-html[data-design="console"] :is(.btn.btn-primary, #shop .btn-primary, .sec-btn.is-primary, .m-profile-btn-primary, .os-action-btn.primary, .cp-btn.is-primary):hover:not(:disabled) {
+html[data-design="console"] :is(.btn.btn-primary, #shop .btn-primary, .fc-message-btn, .sec-btn.is-primary, .m-profile-btn-primary, .os-action-btn.primary, .cp-btn.is-primary):hover:not(:disabled) {
   background: var(--cx-go); filter: brightness(1.08); box-shadow: none; transform: none;
 }
 html[data-design="console"] .cx-btn--ghost { border-color: transparent; color: var(--cx-mid); }
