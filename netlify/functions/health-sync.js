@@ -93,6 +93,10 @@ function clientIp(event) {
 
 const reply = (statusCode, body) => ({ statusCode, headers: CORS, body: JSON.stringify(body) });
 
+// How far back a sync may write. Generous for a Shortcut that missed a
+// holiday; the one-off history import is the file upload, not this.
+const HEALTH_SYNC_MAX_AGE_DAYS = 60;
+
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
   const pausedRes = pauseGate('sync', CORS);
@@ -111,7 +115,7 @@ exports.handler = async (event) => {
 
   const q = event.queryStringParameters || {};
   let body = {};
-  try { body = JSON.parse(event.body || '{}'); } catch { /* tolerate empty */ }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { /* tolerate empty */ }
 
   // Header first; query string and body kept for Shortcuts already set up.
   const token = event.headers?.['x-health-token'] || body.token || q.token;
@@ -138,7 +142,18 @@ exports.handler = async (event) => {
     return reply(403, { error: 'Health data consent is off in Vantage — turn it on in Settings → Privacy → Consent.', consent: 'health' });
   }
 
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date || '') ? body.date : todayISO();
+  // A real day, and a recent one. The shape check alone let 9999-99-99
+  // and any day of any year through, so whoever held the token could
+  // write over the whole history; a Shortcut sends today, or catches up
+  // a few days. No date at all still means today.
+  let date = todayISO();
+  if (body.date != null && body.date !== '') {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date)) ? new Date(`${body.date}T00:00:00.000Z`) : null;
+    const age = d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === body.date
+      ? (Date.now() - d.getTime()) / 86_400_000 : NaN;
+    if (!(age >= -1.5 && age <= HEALTH_SYNC_MAX_AGE_DAYS)) return reply(400, { error: 'date must be a real day within the last 60 days' });
+    date = body.date;
+  }
   const weight = num(body.weight, 20, 400);
   const sleep = num(body.sleep, 0, 24);
   const rhr = num(body.rhr, 20, 250);

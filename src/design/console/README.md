@@ -350,7 +350,11 @@ before committing.
   So an owner's first load in a tab can show classic, then console. This is
   accepted for the preview; don't chase it. The launch flip removes the RPC
   from the path.
-- **Sign-in is always the no-session design** (classic until launch), because
+- **Sign-in on a phone is its own screen** (`components/auth/PhoneSignIn`,
+  2026-12-08), shown to every signed-out visitor on a phone whichever design
+  their account uses. It is not console and not classic: it has its own
+  stylesheet. Everything below is about desktop.
+- **Sign-in on desktop is always the no-session design** (classic until launch), because
   it has no `S` and no owner. Verify `ConsoleAuth` in a harness by calling
   `applyDesign('console')` or by flipping `DEFAULT_DESIGN` locally. Don't
   commit the flip.

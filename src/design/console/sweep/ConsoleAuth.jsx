@@ -23,13 +23,8 @@
  * Rendered only once the no-session design is console, i.e. after the
  * launch flip (README "Gotchas"); verified in a harness until then.
  */
-import { useCallback, useEffect, useState } from 'react';
 import Logo from '../../../components/Logo';
-import { supabase } from '../../../lib/supabase';
-import { withTimeout, friendlyAuthError } from '../../../utils/withTimeout';
-import { isNativeApp, webOrigin } from '../../../lib/native/platform';
-import { nativeOAuth, onNativeAuthError } from '../../../lib/native/deepLinks';
-import { markTermsAcceptedPending } from '../../../components/TermsAcceptanceSheet';
+import { useAuthForm } from '../../../hooks/useAuthForm';
 import { Button, Checkbox } from '../ui';
 
 const COPY = {
@@ -57,80 +52,13 @@ function AppleGlyph() {
   );
 }
 
-function readRemember() {
-  try { return localStorage.getItem('vb4_remember') !== '0'; } catch { return true; }
-}
-
 export default function ConsoleAuth({ onOpenLegal, webInviteOnly = false }) {
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(readRemember);
-  const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
-  const [capsLock, setCapsLock] = useState(false);
-
-  const switchMode = useCallback(next => { setMode(next); setError(''); setInfo(''); }, []);
-  useEffect(() => onNativeAuthError(msg => setError(msg)), []);
-
-  const oauthBlocked = mode === 'signup' && !ageConfirmed;
-
-  async function startOAuth(provider, queryParams) {
-    if (oauthBlocked) {
-      setError('Please confirm you are 13 or older and agree to the Terms first.');
-      return;
-    }
-    if (mode === 'signup') markTermsAcceptedPending();
-    if (isNativeApp()) {
-      await nativeOAuth(provider, queryParams);
-      return;
-    }
-    const { error: e } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: window.location.origin, ...(queryParams ? { queryParams } : {}) },
-    });
-    if (e) throw e;
-  }
-
-  async function google() {
-    setError(''); setInfo('');
-    try { await startOAuth('google', { prompt: 'select_account' }); } catch (err) { setError(err.message || 'Could not start Google sign-in.'); }
-  }
-  async function apple() {
-    setError(''); setInfo('');
-    try { await startOAuth('apple'); } catch (err) { setError(err.message || 'Could not start Apple sign-in.'); }
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    setError(''); setInfo(''); setLoading(true);
-    try {
-      if (mode === 'login') {
-        const { error: err } = await withTimeout(supabase.auth.signInWithPassword({ email, password }), 20000);
-        if (err) throw err;
-        try { localStorage.setItem('vb4_remember', rememberMe ? '1' : '0'); } catch { /* private mode */ }
-      } else if (mode === 'signup') {
-        if (!ageConfirmed) { setError('Please confirm you are 13 or older.'); setLoading(false); return; }
-        const { error: err } = await withTimeout(
-          supabase.auth.signUp({ email, password, options: { emailRedirectTo: webOrigin() } }), 20000,
-        );
-        if (err) throw err;
-        setInfo('Check your email to confirm your account, then sign in.');
-        setMode('login');
-      } else {
-        const { error: err } = await withTimeout(supabase.auth.resetPasswordForEmail(email, { redirectTo: webOrigin() }), 20000);
-        if (err) throw err;
-        setInfo('Password reset email sent. Check your inbox.');
-        setMode('login');
-      }
-    } catch (err) {
-      setError(friendlyAuthError(err));
-    } finally {
-      setLoading(false);
-    }
-  }
+  // Every flow lives in useAuthForm, shared with the phone sign-in screen.
+  const {
+    mode, switchMode, email, setEmail, password, setPassword,
+    rememberMe, setRememberMe, ageConfirmed, setAgeConfirmed,
+    loading, error, info, capsLock, setCapsLock, oauthBlocked, google, apple, submit,
+  } = useAuthForm();
 
   const c = COPY[mode];
   const legalBtn = (key, label) => (
@@ -141,7 +69,7 @@ export default function ConsoleAuth({ onOpenLegal, webInviteOnly = false }) {
     <div className="cx-sweep-auth" data-testid="cx-auth">
       <div className="cx-sweep-auth-col">
         <div className="cx-sweep-auth-brand">
-          <span className="cx-sweep-auth-mark" aria-hidden="true"><Logo size={36} c="var(--cx-accent)" c2="var(--cx-gold)" /></span>
+          <span className="cx-sweep-auth-mark" aria-hidden="true"><Logo tile size={32} /></span>
           <span className="cx-sweep-auth-word">Vantage</span>
         </div>
 

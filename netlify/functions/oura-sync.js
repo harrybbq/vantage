@@ -51,7 +51,7 @@ exports.handler = async (event) => {
   if (noConsent) return noConsent;
 
   let body = {};
-  try { body = JSON.parse(event.body || '{}'); } catch { /* fine */ }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { /* fine */ }
   const days = Math.min(30, Math.max(1, parseInt(body.days) || 7));
 
   try {

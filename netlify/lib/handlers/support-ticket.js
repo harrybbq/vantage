@@ -26,6 +26,7 @@ const sbKeys = require('../sbKeys');
 const { requireUser, underLimit, tooMany } = require('../requireUser');
 const { alertConfig, atOrAbove, notifyOwner } = require('../alertNotify');
 const { headlineFor } = require('../alertText');
+const { withinDailyCap } = require('../dailyCap');
 
 const SEVERITY = 'medium';
 
@@ -67,7 +68,7 @@ exports.handler = async (event) => {
   if (!underLimit('support-ticket', auth.userId, 5)) return tooMany(CORS);
 
   let b;
-  try { b = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'invalid json' }); }
+  try { b = (JSON.parse(event.body || '{}') || {}); } catch { return reply(400, { error: 'invalid json' }); }
   const title = clean(b?.title, 120);
   const text = clean(b?.body ?? b?.detail, 2000);
   if (title.length < 3) return reply(400, { error: 'Add a short title.' });
@@ -90,6 +91,13 @@ exports.handler = async (event) => {
     if (!cRes.ok) throw new Error(`count ${cRes.status}`);
     const used = parseInt((cRes.headers.get('content-range') || '').split('/')[1], 10) || 0;
     if (used >= DAILY_LIMIT) {
+      return reply(429, { error: 'You have sent five reports today — we will read them. You can send more tomorrow.' });
+    }
+
+    // The count above is a read, so five parallel posts all saw "none
+    // yet". This one is a single atomic bump, with a little headroom
+    // because it also counts a post that then fails to save.
+    if (!(await withinDailyCap('support-ticket', auth.userId, DAILY_LIMIT + 3))) {
       return reply(429, { error: 'You have sent five reports today — we will read them. You can send more tomorrow.' });
     }
 

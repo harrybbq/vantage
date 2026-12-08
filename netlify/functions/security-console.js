@@ -545,7 +545,7 @@ exports.handler = async (event) => {
 
     if (Buffer.byteLength(event.body || '', 'utf8') > 16 * 1024) return reply(413, { error: 'too large' });
     let b;
-    try { b = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'invalid json' }); }
+    try { b = (JSON.parse(event.body || '{}') || {}); } catch { return reply(400, { error: 'invalid json' }); }
     if (!b || typeof b !== 'object') return reply(400, { error: 'invalid body' });
 
     let out;

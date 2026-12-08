@@ -176,7 +176,7 @@ exports.handler = async (event) => {
 
   let url;
   try {
-    const raw = String(JSON.parse(event.body || '{}').url || '').trim();
+    const raw = String((JSON.parse(event.body || '{}') || {}).url || '').trim();
     url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
   } catch {
     return reply(400, { error: 'That doesn’t look like a link.' });

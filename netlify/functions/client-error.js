@@ -113,7 +113,7 @@ exports.handler = async (event) => {
   if (!url || !key || Date.now() < backoffUntil) return done();
 
   let b;
-  try { b = JSON.parse(event.body || '{}'); } catch { return done(); }
+  try { b = (JSON.parse(event.body || '{}') || {}); } catch { return done(); }
   const shaped = shapeErrorRow(b, event.headers?.['user-agent'] || event.headers?.['User-Agent']);
   if (!shaped) return done();
 

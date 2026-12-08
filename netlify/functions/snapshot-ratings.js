@@ -17,7 +17,7 @@
  */
 
 const sbKeys = require('../lib/sbKeys');
-const { requireScheduler } = require('../lib/cronAuth');
+const { requireScheduler, hasCronSecret } = require('../lib/cronAuth');
 const { chunk } = require('../lib/pgPage');
 const { refreshOldFormula } = require('../lib/recompute');
 const { oldFormula } = require('../lib/ratingsEpoch');
@@ -50,7 +50,9 @@ exports.handler = async (event) => {
   if (!supabaseUrl || !serviceKey) {
     return { statusCode: 500, headers: CORS, body: JSON.stringify({ error: 'not configured' }) };
   }
-  const backfill = (event?.queryStringParameters?.backfill === 'true');
+  // Only with the cron secret: backfill skips the once-a-day check, so
+  // without it every call would write a row for every rated account.
+  const backfill = hasCronSecret(event, 'CRON_SECRET') && (event?.queryStringParameters?.backfill === 'true');
 
   // Page through every rated profile.
   let written = 0, skipped = 0, considered = 0, offset = 0;

@@ -48,7 +48,7 @@ exports.handler = async (event) => {
   if (!underLimit('autofill', auth.userId, 20)) return tooMany(CORS);
 
   let body;
-  try { body = JSON.parse(event.body || '{}'); }
+  try { body = (JSON.parse(event.body || '{}') || {}); }
   catch { return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'invalid json' }) }; }
 
   const url = (body.url || '').trim();

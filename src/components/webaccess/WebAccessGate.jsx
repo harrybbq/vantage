@@ -48,7 +48,7 @@ export default function WebAccessGate({ userId, email, unverified = false, onRet
   return (
     <main className="wa-gate">
       <div className="wa-brand">
-        <div className="wa-brand-mark"><Logo size={26} strokeWidth={7} /></div>
+        <div className="wa-brand-mark"><Logo tile size={40} /></div>
         <div className="wa-brand-name">Vantage</div>
       </div>
 

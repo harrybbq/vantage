@@ -239,6 +239,13 @@ export default function AuthScreen({ onOpenLegal, webInviteOnly = false }) {
           setLoading(false);
           return;
         }
+        // Eight, the same floor as changing a password in Settings. Sign-up
+        // only: an account made with a shorter one can still sign in.
+        if (password.length < 8) {
+          setError('Use a password of at least 8 characters.');
+          setLoading(false);
+          return;
+        }
         // emailRedirectTo is not optional in practice. Without it,
         // Supabase sends the confirmation link to whatever the dashboard's
         // Site URL says — and that was still pointing at the Netlify
@@ -275,7 +282,9 @@ export default function AuthScreen({ onOpenLegal, webInviteOnly = false }) {
           }), 20000,
         );
         if (error) throw error;
-        setInfo('Password reset email sent. Check your inbox.');
+        // Worded for both cases on purpose: the answer is the same whether
+        // or not the address has an account, so it cannot be used to find out.
+        setInfo('If there is an account for that email, a reset link is on its way.');
         setMode('login');
       }
     } catch (err) {
@@ -291,7 +300,7 @@ export default function AuthScreen({ onOpenLegal, webInviteOnly = false }) {
           wordmark introduces the form rather than competing with
           the heading. */}
       <div style={S.logoWrap}>
-        <div style={S.logoMark}><Logo size={28} strokeWidth={7} /></div>
+        <div style={S.logoMark}><Logo tile size={40} /></div>
         <div>
           <div style={S.logoTitle}>Vantage</div>
         </div>
@@ -529,13 +538,9 @@ const S = {
   },
   logoWrap: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 },
   logoMark: {
+    // The logo is its own tile now (Logo `tile`); this only sizes the slot.
     width: 40, height: 40,
-    background: 'linear-gradient(145deg, var(--em-mid, #2a9e62) 0%, var(--em, #1a7a4a) 100%)',
-    borderRadius: 11,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    fontFamily: 'var(--display, "Playfair Display", serif)',
-    fontSize: 20, fontStyle: 'italic', color: '#fff',
-    boxShadow: '0 4px 14px rgba(26,122,74,0.28)',
   },
   logoTitle: {
     fontFamily: 'var(--display, "Playfair Display", serif)',

@@ -452,7 +452,7 @@ exports.handler = async (event) => {
   if (!env.supabaseUrl || !env.serviceKey) return fail(500, 'not configured');
 
   let body;
-  try { body = JSON.parse(event.body || '{}'); } catch { body = {}; }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { body = {}; }
   const action = String(body.action || 'board');
 
   try {

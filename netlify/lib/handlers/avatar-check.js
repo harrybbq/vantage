@@ -59,7 +59,7 @@ exports.handler = async (event) => {
   if (!underLimit('avatar', userId, 4)) return tooMany(CORS);
 
   let body;
-  try { body = JSON.parse(event.body || '{}'); } catch { return json(400, { error: 'Invalid JSON body' }); }
+  try { body = (JSON.parse(event.body || '{}') || {}); } catch { return json(400, { error: 'Invalid JSON body' }); }
 
   const img = parseDataUrl(body.image);
   if (!img.ok) return json(400, { error: img.error });

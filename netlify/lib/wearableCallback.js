@@ -128,7 +128,11 @@ function makeCallback(cfg) {
         }),
       });
       if (!up.ok) {
-        console.error(`${provider} token store failed:`, up.status, await up.text().catch(() => ''));
+        // Code and message only. PostgREST's `details` for a failed insert
+        // is "Failing row contains (…)", which would put the access token
+        // just issued into the function log.
+        const why = await up.json().catch(() => null);
+        console.error(`${provider} token store failed:`, up.status, why?.code || '', why?.message || '');
         return 'storefail';
       }
       return 'connected';

@@ -553,7 +553,7 @@ exports.handler = async (event) => {
 
     if (Buffer.byteLength(event.body || '', 'utf8') > MAX_BODY) return reply(413, { error: 'too large — send the file in parts' });
     let b;
-    try { b = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'invalid json' }); }
+    try { b = (JSON.parse(event.body || '{}') || {}); } catch { return reply(400, { error: 'invalid json' }); }
     if (!b || typeof b !== 'object' || Array.isArray(b)) return reply(400, { error: 'invalid body' });
 
     let out;

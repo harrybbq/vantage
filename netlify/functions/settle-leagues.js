@@ -38,7 +38,7 @@
 
 const { pausedCron } = require('../lib/killSwitch');
 const sbKeys = require('../lib/sbKeys');
-const { requireScheduler } = require('../lib/cronAuth');
+const { requireScheduler, hasCronSecret } = require('../lib/cronAuth');
 const {
   sb, fetchBaselines, memberScore, groupScore, rankGroups, weekStart, COIN_AWARD, DIVISIONS,
 } = require('../lib/leagues');
@@ -64,7 +64,17 @@ exports.handler = async (event) => {
      start is seven days back. `?week=YYYY-MM-DD` re-settles a specific
      week by hand if a run is missed. */
   const thisMonday = weekStart(new Date());
-  const override = event?.queryStringParameters?.week;
+  /* The override is honoured only with the cron secret, and only for a
+     Monday that has already ended. Any other date is a week that never
+     was: it would score, promote, relegate and pay out all over again,
+     and a future one would do it with everyone on zero. */
+  const override = hasCronSecret(event, 'CRON_SECRET') ? event?.queryStringParameters?.week : null;
+  if (override != null) {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(override) ? new Date(`${override}T00:00:00.000Z`) : null;
+    const ok = d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === override
+      && d.getUTCDay() === 1 && d.getTime() < thisMonday.getTime();
+    if (!ok) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'week must be a past Monday, YYYY-MM-DD' }) };
+  }
   const from = override ? new Date(`${override}T00:00:00.000Z`) : new Date(thisMonday.getTime() - 7 * DAY_MS);
   const weekKey = from.toISOString().slice(0, 10);
 
