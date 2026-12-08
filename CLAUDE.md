@@ -4,7 +4,7 @@ Personal productivity/wellness app. React 18 + Vite SPA · Supabase (auth + Post
 
 ## Deploy flow (always)
 Develop on the designated `claude/*` branch — direct pushes to `master` are blocked.
-Build → verify → commit → push → create PR (`harrybbq/visionboardreal`, base `master`) via GitHub MCP → merge it. Netlify auto-deploys master. Bump `CACHE_VERSION` in `public/sw.js` when a deploy should force clients onto the new build.
+Build → verify → commit → push → create PR (`harrybbq/vantage`, base `master`) with `gh api` → merge it. The repository was renamed from `visionboardreal` on 2026-12-08: the old name still redirects for git, but GitHub's API answers only to the new one. The live site is https://vantagevision.netlify.app (allowed in the cloud environment since the same day, so a deploy can be checked from a session: `sw.js` carries the `CACHE_VERSION`). Netlify auto-deploys master. Bump `CACHE_VERSION` in `public/sw.js` when a deploy should force clients onto the new build.
 
 ## Tier line (decided 2026-08-11)
 **Both themes are free.** Cream and Dark OS ship to everyone — charging
