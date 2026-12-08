@@ -15,6 +15,18 @@ import { useSubscriptionContext } from '../context/SubscriptionContext';
 import { backdropClose } from '../utils/backdropClose';
 import { planDayFor, planGoalFor, planBadge } from '../lib/plan/planDay';
 import { FLOOR_MACROS } from '../data/trainingProgramme';
+import { wasSaid, markSaid } from '../lib/diet/goalSaid';
+
+/** A food goal is announced for today only, and once a day on this device
+ *  (it used to be said again on every visit to the page). */
+function saysGoal(date, which) {
+  if (date !== getTodayStr()) return false;
+  let storage = null;
+  try { storage = window.localStorage; } catch { /* no storage: say it, as before */ }
+  if (wasSaid(storage, date, which)) return false;
+  markSaid(storage, date, which);
+  return true;
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function fmt(n) {
@@ -385,14 +397,14 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
     const protMacro = macros.find(m => m.name === 'Protein');
     if (calMacro && calMacro.daily_goal > 0) {
       const ratio = summary.calories / calMacro.daily_goal;
-      if (ratio >= 0.8 && ratio <= 1.1 && !goalHitRef.current[date + '_cal']) {
+      if (ratio >= 0.8 && ratio <= 1.1 && !goalHitRef.current[date + '_cal'] && saysGoal(date, 'cal')) {
         goalHitRef.current[date + '_cal'] = true;
         onShowCoinToast?.('Calorie goal hit!', false);
       }
     }
     if (protMacro && protMacro.daily_goal > 0) {
       const ratio = summary.protein_g / protMacro.daily_goal;
-      if (ratio >= 0.9 && !goalHitRef.current[date + '_prot']) {
+      if (ratio >= 0.9 && !goalHitRef.current[date + '_prot'] && saysGoal(date, 'prot')) {
         goalHitRef.current[date + '_prot'] = true;
         onShowCoinToast?.('Protein goal hit!', false);
       }

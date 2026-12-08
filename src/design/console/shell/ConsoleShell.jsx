@@ -71,7 +71,7 @@ function CoinsChip({ S, onOpen }) {
   }, [total]);
   return (
     <button type="button" className={cx('cx-shell-chip cx-shell-coins', up && 'is-up')} onClick={onOpen} data-admin-target="coins"
-            aria-label={`${fmt(total)} coins${todayLabel ? `, ${todayLabel} today` : ''}. Open coin history`}>
+            aria-label={`${fmt(total)} coins${todayLabel ? `, ${todayLabel} today` : ''}. Open recent`}>
       <Icon name="coin" size={14} strokeWidth={1.75} />
       <span className="cx-num cx-shell-coins-n">{fmt(shown)}</span>
       {todayLabel && <span className={cx('cx-num cx-shell-coins-today', today < 0 && 'is-down')}>{todayLabel}</span>}
