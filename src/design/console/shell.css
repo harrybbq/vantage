@@ -98,8 +98,8 @@ html[data-design="console"] .cx-shell-brand {
   font: 600 var(--cx-fs-17)/1 var(--cx-sans); letter-spacing: -0.01em;
   color: var(--cx-text);
 }
-/* The Vantage mark (components/Logo: the italic V with the gold bar, as on
-   the app icon and classic's sidebar), drawn in the user's accent. */
+/* The Vantage logo as its brand tile (components/Logo `tile`), the same
+   as the app icon. It carries its own colours on every theme. */
 html[data-design="console"] .cx-shell-logo {
   flex: none; width: 26px; height: 26px;
   display: grid; place-items: center; overflow: visible;

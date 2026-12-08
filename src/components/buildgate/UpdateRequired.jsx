@@ -29,7 +29,7 @@ export default function UpdateRequired({ native = false, build = 0, onSignOut })
   return (
     <main className="wa-gate" data-testid="update-required">
       <div className="wa-brand">
-        <div className="wa-brand-mark"><Logo size={26} strokeWidth={7} /></div>
+        <div className="wa-brand-mark"><Logo tile size={40} /></div>
         <div className="wa-brand-name">Vantage</div>
       </div>
 

@@ -192,7 +192,7 @@ function Sidebar({ lit, isOwner, navigate, goGroup, onSignOut, scope, canAdd, on
   };
   return (
     <div className="cx-shell-side" role="navigation" aria-label="Main" data-shell-nav="side">
-      <div className="cx-shell-brand"><span className="cx-shell-logo" aria-hidden="true"><Logo size={30} c="var(--cx-accent)" c2="var(--cx-gold)" /></span>Vantage</div>
+      <div className="cx-shell-brand"><span className="cx-shell-logo" aria-hidden="true"><Logo tile size={26} /></span>Vantage</div>
       <ul className="cx-shell-side-list">
         {items.map(row)}
         {canAdd && (

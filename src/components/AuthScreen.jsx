@@ -300,7 +300,7 @@ export default function AuthScreen({ onOpenLegal, webInviteOnly = false }) {
           wordmark introduces the form rather than competing with
           the heading. */}
       <div style={S.logoWrap}>
-        <div style={S.logoMark}><Logo size={28} strokeWidth={7} /></div>
+        <div style={S.logoMark}><Logo tile size={40} /></div>
         <div>
           <div style={S.logoTitle}>Vantage</div>
         </div>
@@ -538,13 +538,9 @@ const S = {
   },
   logoWrap: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 },
   logoMark: {
+    // The logo is its own tile now (Logo `tile`); this only sizes the slot.
     width: 40, height: 40,
-    background: 'linear-gradient(145deg, var(--em-mid, #2a9e62) 0%, var(--em, #1a7a4a) 100%)',
-    borderRadius: 11,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    fontFamily: 'var(--display, "Playfair Display", serif)',
-    fontSize: 20, fontStyle: 'italic', color: '#fff',
-    boxShadow: '0 4px 14px rgba(26,122,74,0.28)',
   },
   logoTitle: {
     fontFamily: 'var(--display, "Playfair Display", serif)',
