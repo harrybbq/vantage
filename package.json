@@ -43,6 +43,7 @@
     "check:wearableaccess": "node src/lib/wearables/access.test.mjs && node netlify/lib/wearableAccess.test.mjs",
     "check:reviewsandbox": "node netlify/lib/reviewSandbox.test.mjs",
     "check:reviewerdemo": "node scripts/reviewer-demo/plan.test.mjs && node scripts/reviewer-demo/seed.test.mjs",
+    "check:signin": "node src/lib/auth/signInMoment.test.mjs",
     "check:applerevoke": "node netlify/lib/appleRevoke.test.mjs && node src/lib/auth/appleTokenRule.test.mjs",
     "check:coachsafety": "node netlify/lib/coachSafety.test.mjs && node scripts/coach-redteam/redteam.test.mjs",
     "check:lockscreen": "node netlify/lib/lockScreenSafe.test.mjs",

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { supabase } from './lib/supabase';
 import { useVisionBoardState, hasLocalStorageData, clearLocalStorageData } from './hooks/useVisionBoardState';
@@ -6,6 +6,10 @@ import { SubscriptionProvider } from './context/SubscriptionContext';
 import { useTierLimits } from './hooks/useTierLimits';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import AuthScreen from './components/AuthScreen';
+import PhoneSignIn from './components/auth/PhoneSignIn';
+import SignInMoment from './components/auth/SignInMoment';
+import { sessionArrived, shouldPlayMoment } from './lib/auth/signInMoment';
+import { skipBootThisOpen } from './lib/boot/veto';
 import { parseInvitePath, peekPendingInvite, takePendingInvite } from './lib/friends/invites';
 import Nav from './components/Nav';
 import PageHeader from './components/PageHeader';
@@ -200,7 +204,7 @@ function paywallCount(openId, S) {
   return cap ? cap.count(S) : null;
 }
 
-function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSettings }) {
+function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSettings, onReady }) {
   const {
     S, update, loading, hydrated, justMigrated, dismissMigrationBanner,
     loadError, retryLoad, startFresh, restoreFromBackup, hasBackup,
@@ -766,6 +770,10 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     else r.removeAttribute('data-cx-photo');
     return () => r.removeAttribute('data-cx-photo');
   }, [consolePhoto]);
+
+  // Tells App the first load is over, so the sign-in moment (the cover
+  // it puts up after a fresh sign-in) knows when there is an app to show.
+  useEffect(() => { if (!loading) onReady?.(); }, [loading, onReady]);
 
   if (loading) {
     return (
@@ -1362,6 +1370,13 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
 
 export default function App() {
   const [session, setSession] = useState(undefined);
+  // Phones get their own sign-in screen and, after a fresh sign-in, the
+  // sign-in moment (components/auth). Both are decided here, before any
+  // account or design is known.
+  const isPhone = useIsMobile();
+  const [moment, setMoment] = useState(false);
+  const [boardReady, setBoardReady] = useState(false);
+  const onBoardReady = useCallback(() => setBoardReady(true), []);
   // Deep-linkable public pages: /privacy, /terms, /support and
   // /delete-account (or the same as #hash) open directly, pre-auth.
   // App-store listings require a privacy-policy URL and a support URL
@@ -1423,7 +1438,27 @@ export default function App() {
 
   useEffect(() => {
     let settled = false;
-    const finish = (s) => { settled = true; setSession(s); };
+    // A session has arrived. If a sign-in was in flight on this device
+    // (the button was tapped moments ago, here or before a redirect),
+    // this is a fresh sign-in: remember the way in, and on a phone play
+    // the sign-in moment in place of classic's boot. sessionArrived
+    // answers "fresh" once, so the several auth events that follow one
+    // sign-in cannot start it twice.
+    const arrived = (s) => {
+      if (!s) { setBoardReady(false); return; }
+      let storage = null, phone = false, reducedMotion = false;
+      try { storage = window.localStorage; } catch { /* private mode */ }
+      try {
+        phone = window.matchMedia('(max-width: 768px)').matches;
+        reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch { /* no matchMedia: no moment */ }
+      const { fresh } = sessionArrived(storage);
+      if (shouldPlayMoment({ fresh, phone, reducedMotion })) {
+        skipBootThisOpen();
+        setMoment(true);
+      }
+    };
+    const finish = (s) => { settled = true; arrived(s); setSession(s); };
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       // If user logged in without "remember me", sign out on next page load
@@ -1448,6 +1483,7 @@ export default function App() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       settled = true;
+      arrived(session);
       setSession(session);
       // When the session goes away (sign-out, expiry, other tab) drop the
       // dark-os attribute on <html> so the AuthScreen always renders against
@@ -1504,9 +1540,15 @@ export default function App() {
         {inviteCode && <Suspense fallback={null}><InvitePill onCancel={closeInvite} /></Suspense>}
         {/* Pre-auth: no provider, so this is the no-session design —
             classic until the launch flip (src/design/console/README.md). */}
+        {/* A phone gets its own sign-in screen, whichever design the
+            account turns out to use (components/auth/PhoneSignIn). */}
+        {isPhone ? (
+          <PhoneSignIn onOpenLegal={setLegalPage} webInviteOnly={access.decision === 'invite-only'} />
+        ) : (
         <DesignSlot use={ConsoleAuth} props={{ onOpenLegal: setLegalPage, webInviteOnly: access.decision === 'invite-only' }}>
         <AuthScreen onOpenLegal={setLegalPage} webInviteOnly={access.decision === 'invite-only'} />
         </DesignSlot>
+        )}
       </>
     );
   }
@@ -1515,6 +1557,10 @@ export default function App() {
   // gated web visitor the app-store page; Board never runs for either
   // (buildGate.test.mjs and webAccess.test.mjs pin both).
   return (
+    <>
+    {/* The sign-in moment covers the screen while Board loads underneath,
+        and opens when Board says it is ready (or gives up waiting). */}
+    {moment && <SignInMoment ready={boardReady} onDone={() => setMoment(false)} />}
     <BuildGateBoundary
       decision={buildGate.decision}
       fallback={buildGate.decision === 'update' ? (
@@ -1540,9 +1586,10 @@ export default function App() {
         ) : loader}
       >
         <SubscriptionProvider userId={session.user.id}>
-          <Board userId={session.user.id} userEmail={session.user.email} userCreatedAt={session.user.created_at || null} onSignOut={handleSignOut} initialSettings={pendingSettings} />
+          <Board userId={session.user.id} userEmail={session.user.email} userCreatedAt={session.user.created_at || null} onSignOut={handleSignOut} initialSettings={pendingSettings} onReady={onBoardReady} />
         </SubscriptionProvider>
       </WebAccessBoundary>
     </BuildGateBoundary>
+    </>
   );
 }

@@ -1,0 +1,34 @@
+/* The moment after a sign-in on a phone (components/auth/SignInMoment).
+ * Its own colours, like the sign-in screen: it plays before a theme is
+ * applied. Short, once, and not at all under reduced motion. */
+.sim {
+  position: fixed; inset: 0; z-index: 100000;
+  display: grid; place-items: center;
+  background: #0E0E0C;
+  /* A tap goes nowhere while the cover is up; there is nothing under it to hit yet. */
+}
+.sim-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sim-tile {
+  width: 96px; height: 96px; border-radius: 22.5%;
+  background: #F3EBDD;
+  animation: simTileIn 0.26s 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.sim-tile svg { display: block; width: 100%; height: 100%; }
+.sim-arm { animation: simWipe 0.3s 0.3s ease-out both; }
+.sim-s1 { animation: simRise 0.2s 0.56s ease-out both; }
+.sim-s2 { animation: simRise 0.3s 0.74s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+
+/* Opening: the mark goes, the tile grows past the screen's edges, and
+   the whole cover fades to show the app that has been mounting under it. */
+.sim.is-opening { animation: simOut 0.3s 0.22s ease-out forwards; pointer-events: none; }
+.sim.is-opening .sim-tile { animation: simOpen 0.42s cubic-bezier(0.6, 0, 0.9, 0.4) forwards; }
+.sim.is-opening .sim-tile svg { animation: simOut 0.14s ease-in forwards; }
+
+@keyframes simTileIn { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: none; } }
+@keyframes simWipe { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes simRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes simOpen { from { transform: none; } to { transform: scale(14); } }
+@keyframes simOut { to { opacity: 0; } }
+
+/* The app does not mount this under reduced motion; this is the belt to that brace. */
+@media (prefers-reduced-motion: reduce) { .sim { display: none; } }

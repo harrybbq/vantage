@@ -41,6 +41,7 @@ import { setBootFill, primeBootFill } from '../lib/boot/fill.js';
 import {
   BOOST, decide, boosted, writeRun, clearRun, elapsedAt, remainingWall,
 } from '../lib/boot/run.js';
+import { bootVetoed } from '../lib/boot/veto.js';
 
 // undefined = not yet decided · null = this page load does not boot
 // object   = the run in flight, shared by every mount on this page
@@ -93,7 +94,8 @@ function decideRun(score) {
   const { run } = decide(session(), Date.now(), {
     speed: SPEED,
     total,
-    allowed: !prefersReducedMotion(),
+    // Not after the sign-in moment either: one animation per arrival.
+    allowed: !prefersReducedMotion() && !bootVetoed(),
   });
   bootRun = run;
   if (run) scheduleEnd(remainingWall(run, Date.now(), SPEED, total));
