@@ -147,6 +147,25 @@ accounts, native build steps, and the security/scale work that has to
 land first. Update its status markers as things get done; it is the
 single source of truth for "what's left before launch".
 
+## Money is owner-only in the public release (owner, 2026-12-09)
+"I think we don't have savings or financial stuff in the public release
+as that's a lot of responsibility, keep it owner-gated."
+- **What it covers:** savings goals, subscriptions and bills, pay day,
+  the monthly plan, and their hub widgets: anything that holds a
+  person's finances. Coins and Rewards are not money and stay.
+- **NOT BUILT YET.** Today the Money tab (Track), the onboarding's Money
+  pick and the savings and subscription widgets are open to everyone.
+  Until it is built, do not add to them or point new features at them.
+- **When it is built:** hide, never delete. An account that already has
+  savings data keeps it in its state untouched (data rule), and what
+  those accounts see is the owner's call, to be asked. The onboarding
+  loses its Money pick (`PICKS`, `AREA_NAV`, both tests), Track's tabs
+  become Calendar · Goals · Rewards for everyone else, and the seeded
+  `Amount Saved` tracker and "Save £10,000" example goal need a decision.
+- Same caveat as Open Banking and trading below: `useIsOwner` is a UI
+  gate. For the code to be absent from a store build it has to move into
+  the owner-only bundle that the native build compiles out.
+
 ## Back burner: Open Banking (owner-only) — decided 2026-09-09
 Money is the one place left where the app asks for data it could sense.
 An Open Banking link (TrueLayer / Plaid / GoCardless) would do to
