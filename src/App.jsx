@@ -42,6 +42,7 @@ import CoinToast from './components/CoinToast';
 import NoticeBanner from './design/console/notices/NoticeBanner';
 import { HonourMoment, LeagueMoment } from './design/console/notices/Moments';
 import RecentSheet from './design/console/notices/RecentSheet';
+import AskHost from './design/console/AskHost';
 import { useNoticeQueue } from './hooks/useNoticeQueue';
 import { useLeagueResult } from './hooks/useLeagueResult';
 import { toNotice } from './lib/notices/notice';
@@ -1331,6 +1332,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {isConsole && !moneyNoticeDue && honourIds.length > 0 && (
         <HonourMoment ids={honourIds} S={S} onClose={closeHonours} onSeeAll={() => setVisionsOpen(true)} />
       )}
+      {/* Every question the new design asks is this one sheet (lib/ask.js). */}
+      {isConsole && <AskHost />}
       {isConsole && recentOpen && (
         <RecentSheet S={S} onClose={() => setRecentOpen(false)} onSeeHonours={() => setVisionsOpen(true)} />
       )}

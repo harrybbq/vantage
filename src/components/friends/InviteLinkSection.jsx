@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../Icon';
 import { getMyInvite, regenerateInvite } from '../../lib/friends/invites';
 import './friends-dm.css';
+import { ask } from '../../lib/ask';
 
 /**
  * Your personal invite link: copy it, share it (the phone's share sheet —
@@ -62,7 +63,7 @@ export default function InviteLinkSection({ open }) {
   }
 
   async function regenerate() {
-    if (!window.confirm('Make a new link? Your current link and QR code will stop working.')) return;
+    if (!(await ask({ title: 'Make a new link?', body: 'Your current link and QR code will stop working.', yes: 'Make a new link', classic: 'Make a new link? Your current link and QR code will stop working.' }))) return;
     setBusy(true);
     const res = await regenerateInvite();
     setBusy(false);

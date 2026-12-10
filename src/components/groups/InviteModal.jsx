@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import { backdropClose } from '../../utils/backdropClose';
+import { ask } from '../../lib/ask';
 
 export default function InviteModal({ group, seatsLeft, onRotate, onClose }) {
   const [copied, setCopied] = useState(false);
@@ -27,7 +28,7 @@ export default function InviteModal({ group, seatsLeft, onRotate, onClose }) {
   }
 
   async function rotate() {
-    if (!window.confirm('Change the code? The old one stops working immediately.')) return;
+    if (!(await ask({ title: 'Change the code?', body: 'The old one stops working straight away.', yes: 'Change the code', classic: 'Change the code? The old one stops working immediately.' }))) return;
     setRotating(true);
     try {
       const out = await onRotate();

@@ -24,6 +24,7 @@ import { announceBlocked } from './StayingSafe';
 import ConversationList, { FriendsTabs } from './ConversationList';
 import Overlay from '../ui/Overlay';
 import './friends-dm.css';
+import { ask } from '../../lib/ask';
 
 /** Remembered per viewer: which tab the rail opens on. */
 const TAB_KEY = 'vantage.friends.tab';
@@ -249,9 +250,10 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
     // Block is destructive — confirm via native dialog. The queries
     // module also drops the friendship row in the same call, so the user
     // is immediately removed from the list.
-    const ok = window.confirm(
-      `Block ${f.name}? They'll be removed from your friends and won't be able to find you again.`
-    );
+    const ok = await ask({
+      title: `Block ${f.name}?`, body: 'They’ll be removed from your friends and won’t be able to find you again.', yes: 'Block', danger: true,
+      classic: `Block ${f.name}? They'll be removed from your friends and won't be able to find you again.`,
+    });
     if (!ok) return;
     try {
       await friends.block(f.id);
@@ -270,7 +272,7 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
   } : {};
 
   async function handleUnfriend(f) {
-    const ok = window.confirm(`Remove ${f.name} from your friends?`);
+    const ok = await ask({ title: `Remove ${f.name} from your friends?`, yes: 'Remove', danger: true });
     if (!ok) return;
     try {
       await friends.unfriend(f.id);

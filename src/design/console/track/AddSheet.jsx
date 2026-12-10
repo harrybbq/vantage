@@ -30,6 +30,7 @@ import { useMoney } from '../../../lib/money/MoneyContext';
 import { payOf, setPayDay, clearPayDay } from '../../../lib/money/payday';
 import { addTrip, tripFromForm } from './trips';
 import { CoverField, SavingsPotField, STATUS_OPTIONS } from './TripFields';
+import { ask } from '../../../lib/ask';
 
 const KINDS = [
   { value: 'event', label: 'Event' },
@@ -180,14 +181,14 @@ export default function AddSheet({ S, update, date, kind: initialKindIn = 'event
     onClose();
   }
 
-  function del() {
+  async function del() {
     if (!editing) return;
     if (spanId) {
       const n = span ? spanLength(span.start, span.end) : event.dayCount;
-      if (!window.confirm(`Delete “${event.title}”${n > 1 ? `, all ${n} days` : ''}?`)) return;
+      if (!(await ask({ title: `Delete “${event.title}”${n > 1 ? `, all ${n} days` : ''}?`, yes: 'Delete', danger: true }))) return;
       update(prev => removeSpan(prev, spanId));
     } else {
-      if (!window.confirm(`Delete “${event.title}”?`)) return;
+      if (!(await ask({ title: `Delete “${event.title}”?`, yes: 'Delete', danger: true }))) return;
       update(prev => removeEvent(prev, date, event.id));
     }
     onClose();

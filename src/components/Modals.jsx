@@ -23,6 +23,7 @@ import { markManual } from '../lib/trackers/autoLog';
 import {
   emptyHolidayForm, HolidayTabBar, BasicsFields, ItineraryFields, BudgetFields, HOLIDAY_TABS,
 } from './holiday/HolidayFormTabs';
+import { ask } from '../lib/ask';
 
 /**
  * ImageField — URL input plus, on mobile, a photo-library picker.
@@ -549,8 +550,8 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
     onClose(openId);
   }
 
-  function handleDelete() {
-    if (!window.confirm('Delete this achievement? Any connections to/from it will be removed too. This cannot be undone.')) return;
+  async function handleDelete() {
+    if (!(await ask({ title: 'Delete this goal?', body: 'Its links to other goals go with it. This can’t be undone.', yes: 'Delete the goal', danger: true, classic: 'Delete this achievement? Any connections to/from it will be removed too. This cannot be undone.' }))) return;
     onDelete(achId);
     onClose(openId);
   }
@@ -880,8 +881,8 @@ function EditShopModal({ openId, onClose, shopItems, categories = [], onEdit, on
     });
     onClose(openId);
   }
-  function handleDelete() {
-    if (!window.confirm('Delete this item? This cannot be undone.')) return;
+  async function handleDelete() {
+    if (!(await ask({ title: 'Delete this reward?', body: 'This can’t be undone.', yes: 'Delete', danger: true, classic: 'Delete this item? This cannot be undone.' }))) return;
     onDelete(itemId);
     onClose(openId);
   }
@@ -1048,9 +1049,9 @@ function EditHolidayModal({ openId, onClose, holidays, onEdit, onDelete, S }) {
     onClose(openId);
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!holidayId) return;
-    if (!window.confirm('Delete this trip? This cannot be undone.')) return;
+    if (!(await ask({ title: 'Delete this trip?', body: 'This can’t be undone.', yes: 'Delete the trip', danger: true, classic: 'Delete this trip? This cannot be undone.' }))) return;
     onDelete(holidayId);
     onClose(openId);
   }
@@ -1423,9 +1424,9 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
     onClose(openId);
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!habitId) return;
-    if (!window.confirm('Delete this habit? This cannot be undone.')) return;
+    if (!(await ask({ title: 'Delete this habit?', body: 'This can’t be undone.', yes: 'Delete the habit', danger: true, classic: 'Delete this habit? This cannot be undone.' }))) return;
     onDelete(habitId);
     onClose(openId);
   }

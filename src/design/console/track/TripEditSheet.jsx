@@ -14,6 +14,7 @@ import { Sheet, Button, Segmented } from '../ui';
 import { ItineraryFields } from '../../../components/holiday/HolidayFormTabs';
 import { editTrip, deleteTrip } from './trips';
 import { BasicsFields, SavingsPotField } from './TripFields';
+import { ask } from '../../../lib/ask';
 
 const TABS = [
   { value: 'basics', label: 'Basics' },
@@ -45,8 +46,8 @@ export default function TripEditSheet({ trip, S, update, tab: initialTab = 'basi
     update(prev => editTrip(prev, trip.id, form));
     onClose();
   }
-  function del() {
-    if (!window.confirm('Delete this trip? This cannot be undone.')) return;
+  async function del() {
+    if (!(await ask({ title: 'Delete this trip?', body: 'This can’t be undone.', yes: 'Delete the trip', danger: true }))) return;
     update(prev => deleteTrip(prev, trip.id));
     onDeleted?.();
   }

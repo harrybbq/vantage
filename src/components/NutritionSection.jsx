@@ -17,6 +17,7 @@ import { planDayFor, planGoalFor, planBadge } from '../lib/plan/planDay';
 import { FLOOR_MACROS } from '../data/trainingProgramme';
 import { wasSaid, markSaid } from '../lib/diet/goalSaid';
 import { isKnownFood, isFloor } from '../lib/diet/foodDay';
+import { ask } from '../lib/ask';
 
 /** A food goal is announced for today only, and once a day on this device
  *  (it used to be said again on every visit to the page). */
@@ -464,7 +465,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   async function handleDeleteMacro(macro, { asked = false } = {}) {
     if (macro.is_default) return;
     // `asked`: the caller has its own confirm step (the console's targets sheet).
-    if (!asked && !window.confirm(`Delete "${macro.name}" macro?`)) return;
+    if (!asked && !(await ask({ title: `Delete the ${macro.name} target?`, yes: 'Delete', danger: true, classic: `Delete "${macro.name}" macro?` }))) return;
     await supabase.from('nutrition_macros').delete().eq('id', macro.id);
     setMenuMacro(null);
     reload();
@@ -561,7 +562,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
         onOpenGoals={() => setGoalsOpen(o => !o)}
         onQuickAdd={quickAdd}
         onDeleteEntry={async (entry) => {
-          if (!window.confirm(`Remove ${entry.food_name}?`)) return;
+          if (!(await ask({ title: `Remove ${entry.food_name}?`, yes: 'Remove', danger: true }))) return;
           await supabase.from('nutrition_log').delete().eq('id', entry.id);
           await recalcSummary(date);
           reload();

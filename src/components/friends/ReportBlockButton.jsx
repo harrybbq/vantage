@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ReportFriendModal from './ReportFriendModal';
 import { announceBlocked } from './StayingSafe';
 import { reportUser, blockUser, reportSnapshot } from '../../lib/friends/queries';
+import { ask } from '../../lib/ask';
 
 /**
  * Report + block for people who aren't (necessarily) friends — the
@@ -25,9 +26,12 @@ export default function ReportBlockButton({ userId, target, where, onBlocked, va
   const handle = target.handle || (typeof target.name === 'string' && target.name.startsWith('@') ? target.name.slice(1) : null);
 
   async function block() {
-    const ok = window.confirm(
-      `Block ${name}? They'll be removed from your friends if they're on your list, won't be able to message you, and won't be able to send you requests.`
-    );
+    const ok = await ask({
+      title: `Block ${name}?`,
+      body: 'They’ll be removed from your friends if they’re on your list, won’t be able to message you, and won’t be able to send you requests.',
+      yes: 'Block', danger: true,
+      classic: `Block ${name}? They'll be removed from your friends if they're on your list, won't be able to message you, and won't be able to send you requests.`,
+    });
     if (!ok) return;
     try {
       await blockUser(userId, target.id);

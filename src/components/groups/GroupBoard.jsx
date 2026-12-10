@@ -19,6 +19,7 @@ import Icon from '../Icon';
 import InviteModal from './InviteModal';
 import GroupCrest from './GroupCrest';
 import ReportBlockButton from '../friends/ReportBlockButton';
+import { ask } from '../../lib/ask';
 
 const CATS = [
   { id: 'fitness', label: 'Fitness', color: '#1a7a4a' },
@@ -228,8 +229,8 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
                   {group.isOwner && m.role !== 'owner' && (
                     <button type="button" className="grp-kick" disabled={busy}
                       title={`Remove ${m.name} from the group`}
-                      onClick={() => {
-                        if (window.confirm(`Remove ${m.name} from ${group.name}?`)) onKick(m.userId);
+                      onClick={async () => {
+                        if (await ask({ title: `Remove ${m.name} from ${group.name}?`, yes: 'Remove', danger: true })) onKick(m.userId);
                       }}>×</button>
                   )}
                 </div>
@@ -257,11 +258,16 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
               if (name && name.trim() && name.trim() !== group.name) onRename(name.trim());
             }}>Rename</button>
           )}
-          <button type="button" className="btn btn-sm grp-leave" disabled={busy} onClick={() => {
+          <button type="button" className="btn btn-sm grp-leave" disabled={busy} onClick={async () => {
             const msg = group.isOwner
               ? `Leave ${group.name}? The longest-standing member takes it over.`
               : `Leave ${group.name}?`;
-            if (window.confirm(msg)) onLeave();
+            const yes = await ask({
+              title: `Leave ${group.name}?`,
+              body: group.isOwner ? 'The longest-standing member takes it over.' : null,
+              yes: 'Leave', danger: true, classic: msg,
+            });
+            if (yes) onLeave();
           }}>
             <Icon name="log-out" size={13} /> Leave group
           </button>

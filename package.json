@@ -40,6 +40,7 @@
     "check:money": "node src/lib/money/gate.test.mjs",
     "check:notices": "node src/lib/notices/notice.test.mjs && node src/lib/league/lastWeek.test.mjs",
     "check:rewards": "node src/lib/shop/rewards.test.mjs",
+    "check:ask": "node src/lib/ask.test.mjs",
     "check:wearablestrip": "node src/lib/wearables/strip.test.mjs",
     "check:wearablerevoke": "node netlify/lib/wearableRevoke.test.mjs",
     "check:whoopbudget": "node netlify/lib/whoopBudget.test.mjs",

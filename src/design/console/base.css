@@ -409,3 +409,8 @@ html[data-design="console"] .cx-sheet-foot > * { flex: 1 1 auto; }
   html[data-design="console"] .cx-sheet,
   html[data-design="console"] .cx-sheet-scrim { animation: none; }
 }
+
+/* ── Asking a question (AskHost.jsx, lib/ask.js) ── */
+html[data-design="console"] .cx-ask .cx-ask-body { margin: 0 0 var(--cx-sp-8); font-size: var(--cx-fs-15); line-height: var(--cx-lh-15); color: var(--cx-mid); max-width: 52ch; }
+html[data-design="console"] .cx-ask .cx-ask-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cx-sp-8); margin-top: var(--cx-sp-12); }
+html[data-design="console"] .cx-ask .cx-ask-buttons .cx-btn { width: 100%; }

@@ -12,13 +12,14 @@ import { ruleChip, ruleLabel } from '../../../lib/trackers/autoLog';
 import { recoveryProvider } from '../../../lib/vitals/recoverySource';
 import { trackerWeeklyCoins } from '../../../utils/helpers';
 import TIcon from './icons';
+import { ask } from '../../../lib/ask';
 
 export default function ManageTrackers({ S, update, onClose, onOpenModal, onAuto }) {
   const trackers = S.trackers || [];
   // WHOOP Recovery / Oura Readiness by name on a recovery rule's chip.
   const recProvider = recoveryProvider(S);
-  function remove(t) {
-    if (!window.confirm(`Remove “${t.name}”? Its past ticks stay in your history.`)) return;
+  async function remove(t) {
+    if (!(await ask({ title: `Remove “${t.name}”?`, body: 'Its past ticks stay in your history.', yes: 'Remove', danger: true }))) return;
     update(prev => ({ ...prev, trackers: prev.trackers.filter(x => x.id !== t.id) }));
   }
   return (
