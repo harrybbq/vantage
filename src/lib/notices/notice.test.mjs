@@ -46,6 +46,19 @@ t('a problem is a problem and stays longer; anything else keeps its words', () =
   assert.equal(toNotice('Created 3 stepping-stone milestones', 'earn', { action: act }).action, act);
 });
 
+t('getting a reward reads as yours, with what it cost underneath', () => {
+  const one = toNotice('-400 ⬡ spent on Cinema night!', 'error');
+  assert.equal(one.kind, 'ok');
+  assert.equal(one.title, 'Cinema night is yours');
+  assert.equal(one.sub, '400 coins spent');
+  assert.equal(toNotice('-1500 ⬡ spent on Massage!').sub, '1,500 coins spent');
+  const many = toNotice('-1,200 ⬡ spent on 3 items');
+  assert.equal(many.title, '3 things are yours');
+  assert.equal(many.sub, '1,200 coins spent');
+  // a part-bought batch keeps its words
+  assert.equal(toNotice('-900 ⬡ spent on 2 items · 1 skipped, not enough ⬡').kind, 'note');
+});
+
 t('three at once are all shown, in order, and counted', () => {
   let q = emptyQueue();
   const a = toNotice('+25 ⬡ — Gym weekly goal!', 'earn'), b = toNotice('🔥 7 day streak on Gym!', 'earn'), c = toNotice('Protein goal hit!', 'spend');

@@ -39,7 +39,16 @@ export function toNotice(message, type, { duration, action } = {}) {
   const coin = raw.match(/^\+\s?(\d[\d,]*)\s*⬡\s*(?:[—–-]\s*)?(.*)$/);
   // "🔥 7 day streak on Gym!" · "🔥 30 day streak — incredible consistency!"
   const streak = raw.match(/(\d+) day streak(?: on (.+?))?!?(?:\s*[—–-]\s*.*)?$/);
-  if (coin) {
+  // Rewards: "-400 ⬡ spent on Cinema night!" · "-900 ⬡ spent on 3 items"
+  const spend = raw.match(/^-\s?(\d[\d,]*)\s*⬡\s*spent on ([^·⬡]+?)!?$/);
+  if (spend) {
+    kind = 'ok';
+    const what = tidy(spend[2]);
+    const many = what.match(/^(\d+) items?$/);
+    title = many ? `${many[1]} things are yours` : `${what} is yours`;
+    const paid = Number(spend[1].replace(/,/g, ''));
+    sub = `${paid.toLocaleString('en-GB')} ${paid === 1 ? 'coin' : 'coins'} spent`;
+  } else if (coin) {
     kind = 'coin';
     const n = coin[1];
     title = `+${n} ${n === '1' ? 'coin' : 'coins'}`;
