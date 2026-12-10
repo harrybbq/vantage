@@ -17,8 +17,8 @@ html[data-design="console"] .cx-pp-text b { font: 600 var(--cx-fs-15)/var(--cx-l
 html[data-design="console"] .cx-pp-text span { font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-design="console"] .cx-pp-row.is-unread .cx-pp-text span { color: var(--cx-text); }
 html[data-design="console"] .cx-pp-time { flex: none; font-size: var(--cx-fs-12); color: var(--cx-muted); }
-/* unread is the main button's colour: something for you to do */
-html[data-design="console"] .cx-pp-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--cx-go); color: var(--cx-on-go); font: 600 var(--cx-fs-12)/20px var(--cx-mono); text-align: center; }
+/* unread is what is waiting for you: burgundy, like every count */
+html[data-design="console"] .cx-pp-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--cx-wait); color: var(--cx-on-wait); font: 600 var(--cx-fs-12)/20px var(--cx-mono); text-align: center; }
 html[data-design="console"] .cx-pp-ovr { flex: none; min-width: 40px; height: 36px; padding: 0 6px; border-radius: var(--cx-r-cell); border: 1px solid color-mix(in srgb, var(--cx-accent) 45%, transparent); background: none; color: var(--cx-accent); font-size: var(--cx-fs-13); cursor: pointer; }
 html[data-design="console"] .cx-pp-ovr:hover { background: var(--cx-accent-tint); }
 html[data-design="console"] .cx-pp-list > li.is-quiet .cx-pp-text b { color: var(--cx-mid); font-weight: 500; }

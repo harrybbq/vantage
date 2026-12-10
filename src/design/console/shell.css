@@ -118,7 +118,7 @@ html[data-design="console"] .cx-shell-ni {
 }
 html[data-design="console"] .cx-shell-ni:hover { background: var(--cx-s2); color: var(--cx-text); }
 html[data-design="console"] .cx-shell-ni.is-on { background: var(--cx-s2); color: var(--cx-text); }
-html[data-design="console"] .cx-shell-ni.is-on svg { color: var(--cx-accent); }
+html[data-design="console"] .cx-shell-ni.is-on svg { color: var(--cx-here); }
 html[data-design="console"] .cx-shell-ni-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html[data-design="console"] .cx-shell-ni .cx-shell-kbd { margin-left: auto; }
 /* Labels, hints and the wordmark show only while the rail is open. */
@@ -262,7 +262,7 @@ html[data-design="console"] .cx-shell-tab {
 }
 html[data-design="console"] .cx-shell-tab-label { font: 500 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-sans); }
 html[data-design="console"] .cx-shell-tab.is-on { color: var(--cx-text); }
-html[data-design="console"] .cx-shell-tab.is-on svg { color: var(--cx-accent); }
+html[data-design="console"] .cx-shell-tab.is-on svg { color: var(--cx-here); }
 html[data-design="console"] .cx-shell-tab.is-on .cx-shell-tab-label { font-weight: 600; }
 html[data-design="console"] .cx-shell-tab-ico { position: relative; display: inline-flex; }
 html[data-design="console"] .cx-shell-tab-ico .cx-shell-badge { position: absolute; top: -5px; left: 14px; }
@@ -295,7 +295,7 @@ html[data-design="console"] .cx-shell-st:hover { color: var(--cx-text); }
 html[data-design="console"] .cx-shell-st:active { transform: none; }
 html[data-design="console"] .cx-shell-st.is-on { color: var(--cx-text); font-weight: 600; }
 html[data-design="console"] .cx-shell-st.is-on::after {
-  content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--cx-accent);
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--cx-here);
 }
 html[data-design="console"] .cx-shell-st:focus-visible { outline: 2px solid var(--cx-accent); outline-offset: -3px; }
 html[data-design="console"] .cx-shell-sub.is-row {
@@ -310,7 +310,7 @@ html[data-design="console"] .cx-shell-sub.is-row .cx-shell-st.is-on::after { lef
 html[data-design="console"] .cx-shell-sub { position: relative; }
 html[data-design="console"] .cx-shell-sub.has-line .cx-shell-st.is-on::after { display: none; }
 html[data-design="console"] .cx-shell-line { position: absolute; left: 0; bottom: 0; height: 2px; pointer-events: none; }
-html[data-design="console"] .cx-shell-line::after { content: ''; position: absolute; left: 12px; right: 12px; top: 0; bottom: 0; border-radius: 2px 2px 0 0; background: var(--cx-accent); }
+html[data-design="console"] .cx-shell-line::after { content: ''; position: absolute; left: 12px; right: 12px; top: 0; bottom: 0; border-radius: 2px 2px 0 0; background: var(--cx-here); }
 html[data-design="console"] .cx-shell-sub.is-row .cx-shell-line::after { left: 8px; right: 8px; }
 html[data-design="console"] .cx-shell-line.is-live { transition: transform 320ms cubic-bezier(.2, .7, .2, 1), width 320ms cubic-bezier(.2, .7, .2, 1); }
 @media (prefers-reduced-motion: reduce) { html[data-design="console"] .cx-shell-line.is-live { transition: none; } }
@@ -318,7 +318,7 @@ html[data-design="console"] .cx-shell-line.is-live { transition: transform 320ms
 /* What is waiting behind an entry: friend requests and unread messages. */
 html[data-design="console"] .cx-shell-badge {
   flex: none; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px;
-  background: var(--cx-gold); color: var(--cx-bg);
+  background: var(--cx-wait); color: var(--cx-on-wait);
   font: 600 11px/16px var(--cx-mono); text-align: center;
 }
 html[data-design="console"] .cx-shell-ni { position: relative; }
@@ -337,7 +337,7 @@ html[data-design="console"] .cx-shell-mi {
 }
 html[data-design="console"] .cx-shell-mi:hover { color: var(--cx-text); }
 html[data-design="console"] .cx-shell-mi.is-on { color: var(--cx-text); }
-html[data-design="console"] .cx-shell-mi.is-on > svg:first-child { color: var(--cx-accent); }
+html[data-design="console"] .cx-shell-mi.is-on > svg:first-child { color: var(--cx-here); }
 html[data-design="console"] .cx-shell-mi > svg:last-child { color: var(--cx-muted); }
 html[data-design="console"] .cx-shell-mi-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 html[data-design="console"] .cx-shell-mi-label { font: 600 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); color: var(--cx-text); }
@@ -511,3 +511,9 @@ html[data-design="console"] .cx-shell-coins.is-up > svg { color: var(--cx-gold);
 /* The Hub seat on the phone's tab bar is the brand tile (decided 2026-12-08). */
 html[data-design="console"] .cx-shell-tab-logo { display: block; opacity: 0.62; transition: opacity var(--cx-dur-fast) var(--cx-ease); }
 html[data-design="console"] .cx-shell-tab.is-on .cx-shell-tab-logo { opacity: 1; }
+
+/* The logo's top step after a page's name: the one place a page says whose it is. */
+html[data-design="console"] :is(.cx-shell-title, .cx-shell-appbar-title, .cx-shell-appbar-greet)::after {
+  content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 3px; border-radius: 1.5px;
+  background: var(--cx-here); vertical-align: 0.62em;
+}

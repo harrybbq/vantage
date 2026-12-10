@@ -57,6 +57,12 @@ html[data-design="console"] {
   --cx-go: #123524;
   --cx-on-go: #F3EBDD;
   --cx-mark: #800020;
+  /* "A little more burgundy" (owner, 2026-12-09): where you are (the open
+     tab's line, the lit seat, the step after a page's name) and what is
+     waiting for you (counts). Green keeps everything that is measured. */
+  --cx-here: #800020;
+  --cx-wait: #800020;
+  --cx-on-wait: #F3EBDD;
   --cx-shadow: 0 1px 2px rgba(20, 18, 14, 0.05);
   --cx-scrim: rgba(20, 18, 14, 0.4);
   color-scheme: light;
@@ -141,6 +147,9 @@ html[data-design="console"][data-theme="dark-os"] {
   --cx-go: #F3EBDD;
   --cx-on-go: #123524;
   --cx-mark: #C4455E;        /* burgundy cannot be seen on this ground (1.8:1); this is 3.7:1 */
+  --cx-here: #C4455E;
+  --cx-wait: #B83A55;         /* a fill: cream on it is 4.7:1, and it stands 3.4:1 off the ground */
+  --cx-on-wait: #F3EBDD;
   --cx-shadow: none;              /* hairlines do the elevation on dark */
   --cx-scrim: rgba(0, 0, 0, 0.5);
   color-scheme: dark;
