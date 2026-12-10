@@ -54,6 +54,8 @@ import { useMoney } from '../../../lib/money/MoneyContext';
 import TopBarActions from '../shell/TopBarActions';
 import FoodDay from './FoodDay';
 import FoodAdd from './FoodAdd';
+import FoodFind from './FoodFind';
+import FoodForm from './FoodForm';
 import Vitals from './Vitals';
 
 const VIEWS = [
@@ -271,7 +273,7 @@ export default function ConsoleTrack({
           {userId
             ? <NutritionSection userId={userId} S={S} update={update} selectedDate={selected === today ? null : selected}
                                 calYear={ay} calMonth={am} onShowCoinToast={onShowCoinToast} onMonthDataReady={noop} onOpenModal={onOpenModal}
-                                view={FoodDay} addView={FoodAdd} onDate={d => { setSelected(d); setAnchor(d); }} />
+                                view={FoodDay} addView={FoodAdd} findView={FoodFind} formView={FoodForm} onDate={d => { setSelected(d); setAnchor(d); }} />
             : <Panel className="cx-track-pad"><p className="cx-track-empty">Sign in to log food.</p></Panel>}
         </div>
       )}

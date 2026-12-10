@@ -288,7 +288,7 @@ function useDesktop() {
 }
 
 // ── Main NutritionSection ────────────────────────────────────────────────
-export default function NutritionSection({ userId, S, selectedDate, calYear, calMonth, onShowCoinToast, onMonthDataReady, onOpenModal, update, view: View = null, addView: AddView = null, onDate = null }) {
+export default function NutritionSection({ userId, S, selectedDate, calYear, calMonth, onShowCoinToast, onMonthDataReady, onOpenModal, update, view: View = null, addView: AddView = null, findView: FindView = null, formView: FormView = null, onDate = null }) {
   const date = selectedDate || getTodayStr();
   const { macros: rawMacros, summary, logEntries, monthSummary, loading, reload, recalcSummary, loadMonth } = useNutrition(userId, date);
 
@@ -320,6 +320,8 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   // allowance the server enforces (see lib/diet/aiScanQuota.js).
   const canUseCamera = true;
   const [freshId, setFreshId] = useState(null);
+  const FindSheet = FindView || FoodSearch;
+  const FormSheet = FormView || FoodLogSheet;
 
   /* Saved meals — one set of writes for both the phone sheet and the
      desktop panel. Re-saving a meal by the same name replaces the old
@@ -687,8 +689,11 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
         />
       )}
 
+      {/* The new design hands its own search (findView: search first) and
+          form (formView: the short one); both run on the same hooks as
+          classic's FoodSearch and FoodLogSheet, with the same props. */}
       {!desktop && showFoodSearch && (
-        <FoodSearch
+        <FindSheet
           onClose={() => setShowFoodSearch(false)}
           onOpenModal={onOpenModal}
           userId={userId}
@@ -721,7 +726,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
       )}
 
       {showFoodSheet && (
-        <FoodLogSheet
+        <FormSheet
           userId={userId}
           logDate={date}
           prefill={foodPrefill}
