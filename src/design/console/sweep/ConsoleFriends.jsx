@@ -11,6 +11,7 @@
  */
 import { Sheet } from '../ui';
 import People from './People';
+import './conversation.css';
 import FriendsRail from '../../../components/friends/FriendsRail';
 
 /** A friend's card, as a sheet: under the list it opened off screen on a phone. */

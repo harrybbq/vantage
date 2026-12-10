@@ -79,6 +79,9 @@ export default function MessagesModal(props) {
 function Conversation({
   userId, friend, onClose, onBlocked, inline = false, onBack = null,
   readOnlyNote: readOnlyNoteProp = null, onActivity, onRead,
+  // A host that shows the friend's card as a sheet (the new design)
+  // puts their rating in the header and opens the card from it.
+  ovr = null, onOpenCard = null,
 }) {
   const friendId = friend.id;
   // A suspended account reads its conversations but can't send (item
@@ -695,7 +698,12 @@ function Conversation({
               </div>
             </div>
           </div>
-          <div className="fc-menu-wrap" ref={headMenuRef} style={{ marginLeft: 'auto' }}>
+          {onOpenCard && ovr != null && (
+            <button type="button" className="dm-head-ovr" onClick={onOpenCard} aria-label={`${first}'s card, rated ${ovr}`} data-testid="dm-head-ovr">
+              {ovr}
+            </button>
+          )}
+          <div className="fc-menu-wrap" ref={headMenuRef} style={{ marginLeft: onOpenCard && ovr != null ? 0 : 'auto' }}>
             <button
               type="button"
               className="msg-close dm-iconbtn"

@@ -470,6 +470,14 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
     );
   }
 
+  // The new design (a host with a card sheet) shows the friend's rating in
+  // the conversation's header; it opens their card over the conversation.
+  const threadFriend = threadTarget?.friend || null;
+  const threadOvr = threadFriend ? (threadFriend.ovr ?? rows.find(r => r.id === threadFriend.id)?.ovr ?? null) : null;
+  const openThreadCard = CardSheet && threadFriend && rows.some(r => r.id === threadFriend.id)
+    ? () => setSelectedId(threadFriend.id)
+    : null;
+
   const threadNode = threadTarget && (
     layout === 'page' ? (
       <DMScreen>
@@ -483,6 +491,8 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
           onClose={() => setThreadTarget(null)}
           onActivity={onThreadActivity}
           onRead={onThreadRead}
+          ovr={threadOvr}
+          onOpenCard={openThreadCard}
           onBlocked={() => { setSelectedId(null); friends.refresh().catch(() => {}); pullConversations(); }}
         />
       </DMScreen>
@@ -495,6 +505,8 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
         onClose={() => setThreadTarget(null)}
         onActivity={onThreadActivity}
         onRead={onThreadRead}
+        ovr={threadOvr}
+        onOpenCard={openThreadCard}
         onBlocked={() => {
           // Blocked from inside the conversation — the friendship row is
           // gone, so drop the card and refresh the list.
