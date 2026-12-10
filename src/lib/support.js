@@ -87,6 +87,7 @@ export const PAGE_META = {
 export const SETTINGS_FOCUS = {
   support: 'settings-support',
   delete: 'settings-delete-account',
+  data: 'settings-data',
 };
 
 /** The Settings request App/Board hand to SettingsSection's requestedTab. */

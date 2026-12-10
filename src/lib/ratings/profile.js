@@ -11,6 +11,7 @@
  * so the words can never disagree with the numbers beside them.
  */
 import { trackerDone } from '../trackers/done.js';
+import { moneyNow } from '../money/gate.js';
 
 export const CATEGORY_LABELS = { brain: 'Brain', finance: 'Finance', fitness: 'Fitness', social: 'Social' };
 const ORDER = ['brain', 'finance', 'fitness', 'social'];
@@ -25,7 +26,7 @@ const SELF_CHECK_KEY = { brain: 'brainScore', finance: 'financeScore', fitness: 
  * so having a tracker and ticking it come first; the self-check and the
  * one-offs after. `today` is the local 'YYYY-MM-DD' the logs are keyed by.
  */
-export function nextStep(S, category, { today = '', friendCount = null } = {}) {
+export function nextStep(S, category, { today = '', friendCount = null, money = moneyNow() } = {}) {
   const label = CATEGORY_LABELS[category] || category;
   const lower = label.toLowerCase();
   const trackers = (S?.trackers || []).filter(t => t && t.category === category);
@@ -40,7 +41,8 @@ export function nextStep(S, category, { today = '', friendCount = null } = {}) {
   if (!S?.[SELF_CHECK_KEY[category]]?.result) {
     return { kind: 'self-check', text: `Take the ${label} self-check.` };
   }
-  if (category === 'finance' && !(S?.savings || []).some(g => (g?.target || 0) >= 10)) {
+  // Savings goals are the owner's only (lib/money/gate.js): nobody else is sent to them.
+  if (category === 'finance' && money && !(S?.savings || []).some(g => (g?.target || 0) >= 10)) {
     return { kind: 'savings', text: 'Set a savings goal and pay into it.' };
   }
   if (category === 'social' && friendCount != null && friendCount < 3) {

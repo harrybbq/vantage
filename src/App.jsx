@@ -45,6 +45,10 @@ import RecentSheet from './design/console/notices/RecentSheet';
 import { useNoticeQueue } from './hooks/useNoticeQueue';
 import { useLeagueResult } from './hooks/useLeagueResult';
 import { toNotice } from './lib/notices/notice';
+import { MoneyProvider } from './lib/money/MoneyContext';
+import { moneyShown } from './lib/money/build';
+import { hasMoneyData } from './lib/money/gate';
+import MoneyMovedNotice from './components/MoneyMovedNotice';
 import ConnectToast from './components/ConnectToast';
 import CommandPalette from './components/CommandPalette';
 import ShortcutsModal from './components/ShortcutsModal';
@@ -238,7 +242,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // itself, and every write, stays exactly as it was.
   const deviceEvents = useDeviceCalendar(hasPro);
   const calendarS = useMemo(() => withDeviceEvents(S, deviceEvents), [S, deviceEvents]);
-  const { isOwner } = useIsOwner(userId);
+  const { isOwner, checked: ownerChecked } = useIsOwner(userId);
   // ── Design switch (console redesign foundation; src/design/console/README.md) ──
   // 'classic' | 'console' from S.design. Accounts created from the Nov 2026
   // cut-over on default to console (lib/account/cohort.js); for earlier
@@ -532,6 +536,9 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   useCoinGrants(userId, update, showCoinToast);
   // Monday's league result, once (new design). Read from league_weeks; fails soft.
   const league = useLeagueResult(userId, isConsole && hydrated);
+  // Money is the owner's only (2026-12-09): an account that already holds
+  // some is told once, before anything else asks for attention.
+  const moneyNoticeDue = hydrated && ownerChecked && !moneyShown(isOwner) && !S.moneyNoticeAt && hasMoneyData(S);
 
   // Which Settings tab an incoming navigation asked for, if any. The
   // nonce means two consecutive requests for the same tab both land —
@@ -586,7 +593,9 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       setActiveSection('track');
       return;
     }
-    const sub = typeof view === 'string' && view ? view : null;
+    let sub = typeof view === 'string' && view ? view : null;
+    // Savings is the owner's only (lib/money/gate.js): the link lands on Goals.
+    if (id === 'achievements' && sub === 'savings' && !moneyShown(isOwner)) sub = null;
     if (id === 'track' && sub) setTrackTab({ tab: sub, n: Date.now() });
     if (id === 'track' || id === 'achievements' || id === 'friends') setSubTab(prev => ({ ...prev, [id]: sub }));
     setActiveSection(id);
@@ -963,6 +972,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
 
   return (
     <DesignProvider design={design}>
+    {/* Money (savings, bills, pay day) is the owner's only: lib/money/gate.js. */}
+    <MoneyProvider isOwner={isOwner}>
     {/* Mute (item 113): S.mutedUsers for every friend surface below. */}
     <MutesProvider mutedUsers={S.mutedUsers} update={update}>
       {/* Migration banner */}
@@ -1317,14 +1328,22 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         ? <NoticeBanner notice={notices.current} count={notices.count} onDone={notices.done} />
         : <CoinToast message={coinToast.message} type={coinToast.type}
                      visible={coinToast.visible} action={coinToast.action} />}
-      {isConsole && honourIds.length > 0 && (
+      {isConsole && !moneyNoticeDue && honourIds.length > 0 && (
         <HonourMoment ids={honourIds} S={S} onClose={closeHonours} onSeeAll={() => setVisionsOpen(true)} />
       )}
       {isConsole && recentOpen && (
         <RecentSheet S={S} onClose={() => setRecentOpen(false)} onSeeHonours={() => setVisionsOpen(true)} />
       )}
+      {/* Money is the owner's only (2026-12-09). Anyone else who already had some
+          is told once; nothing is deleted, and the data download has it all. */}
+      {moneyNoticeDue && (
+        <MoneyMovedNotice
+          onData={() => { update(prev => ({ ...prev, moneyNoticeAt: new Date().toISOString() })); setSettingsTab(settingsRequest('data')); setActiveSection('settings'); }}
+          onDone={() => update(prev => ({ ...prev, moneyNoticeAt: new Date().toISOString() }))}
+        />
+      )}
       {/* One thing at a time: an honour, then the push question it may raise, then the league. */}
-      {isConsole && honourIds.length === 0 && !pushPrePromptOpen && league.found && (
+      {isConsole && !moneyNoticeDue && honourIds.length === 0 && !pushPrePromptOpen && league.found && (
         <LeagueMoment found={league.found} onClose={league.dismiss} onSeeTable={() => navigate('leaderboard')} />
       )}
       <CommandPalette
@@ -1363,7 +1382,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         />
       )}
       <NotificationPermissionPrompt
-        open={pushPrePromptOpen}
+        open={pushPrePromptOpen && !moneyNoticeDue}
         onClose={() => setPushPrePromptOpen(false)}
         onPushToken={token => registerPushToken(userId, token, 'unknown')}
         onPushMessage={msg => handleIncomingPush(msg, {
@@ -1413,6 +1432,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* "Blocked" + who to talk to, after any block (item 113). */}
       <BlockedNoticeHost />
     </MutesProvider>
+    </MoneyProvider>
     </DesignProvider>
   );
 }

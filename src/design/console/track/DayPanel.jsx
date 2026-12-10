@@ -24,6 +24,7 @@ import { applyTick, tapValue } from './tick';
 import { itineraryOn, billsInRange, money, trackerCompletion } from './model';
 import { isPayDay, payOf, freqLabel } from '../../../lib/money/payday';
 import TIcon from './icons';
+import { useMoney } from '../../../lib/money/MoneyContext';
 
 const ITEM_ICON = { travel: 'plane', stay: 'bed', food: 'utensils', activity: 'ticket', other: 'circle-dot' };
 const longDate = iso => new Date(iso + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -109,11 +110,12 @@ function TrackerRow({ S, t, iso, onSet, award = null }) {
 export default function DayPanel({
   S, iso, today, update, onShowCoinToast, onOpenTrip, onEditEvent, onAdd, onManage, onPay, shift, compact, wide,
 }) {
+  const moneyOn = useMoney();   // bills and pay day are the owner's only
   const [all, setAll] = useState(false);
   const evs = useMemo(() => eventsOn(S, iso), [S, iso]);
   const items = useMemo(() => itineraryOn(S, iso), [S, iso]);
-  const bills = useMemo(() => billsInRange(S, iso, iso)[iso] || [], [S, iso]);
-  const payHere = isPayDay(S, iso);
+  const bills = useMemo(() => (moneyOn ? billsInRange(S, iso, iso)[iso] || [] : []), [S, iso, moneyOn]);
+  const payHere = moneyOn && isPayDay(S, iso);
   const pay = payHere ? payOf(S) : null;
   const trackers = S.trackers || [];
   const comp = trackerCompletion(S, iso);

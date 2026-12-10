@@ -4,8 +4,10 @@ import WidgetBoundary from './WidgetBoundary';
 import { readPhotoFile } from '../lib/image/compress';
 import { motion } from 'framer-motion';
 import { VitalsBody, BurnBody, MacrosBody } from './mobile/MobileWidget';
-import { BodyBody, SubscriptionsBody } from './widgets/LifeWidgets';
-import { SavingsPotsBody, SavingsProjectionBody } from './savings/SavingsWidgets';
+import { BodyBody } from './widgets/LifeWidgets';
+import { SavingsPotsBody, SavingsProjectionBody, SubscriptionsBody } from './savings/lazy';
+import { useMoney } from '../lib/money/MoneyContext';
+import { isMoneyWidget } from '../lib/money/gate';
 import { GoalsBody, BodyGoalBody } from './widgets/GoalsWidget';
 import { RotationBody } from './widgets/RotationWidget';
 import { tradingWidgetAvailable, TRADING_WIDGET_BUILD_EXCLUDED } from '../lib/trading/enabled';
@@ -727,13 +729,13 @@ export default function HubSection({ S, update, active, onOpenModal, onOpenPaywa
       case 'rotation': return <RotationBody S={S} navigate={onNavigate} />;
       case 'macros':   return <MacrosBody S={S} userId={userId} navigate={onNavigate} />;
       case 'calories': return <BurnBody S={S} update={update} userId={userId} />;
-      case 'savings-pots': return <SavingsPotsBody S={S} count={hw.count || 1} picks={hw.picks}
-        onSetCount={n => setHubWidgetCount(hw.id, n)} onSetPicks={p => setHubWidgetPicks(hw.id, p)} navigate={onNavigate} />;
+      case 'savings-pots': return SavingsPotsBody && <Suspense fallback={null}><SavingsPotsBody S={S} count={hw.count || 1} picks={hw.picks}
+        onSetCount={n => setHubWidgetCount(hw.id, n)} onSetPicks={p => setHubWidgetPicks(hw.id, p)} navigate={onNavigate} /></Suspense>;
       case 'goals':         return <GoalsBody S={S} picks={hw.picks} onSetPicks={p => setHubWidgetPicks(hw.id, p)} navigate={onNavigate} hasPro={hasPro} />;
       case 'body-goal':     return <BodyGoalBody S={S} update={update} navigate={onNavigate} userId={userId} hasPro={hasPro} onUpgrade={onUpgrade} />;
-      case 'savings-projection': return <SavingsProjectionBody S={S} navigate={onNavigate} />;
+      case 'savings-projection': return SavingsProjectionBody && <Suspense fallback={null}><SavingsProjectionBody S={S} navigate={onNavigate} /></Suspense>;
       case 'body':          return <BodyBody S={S} update={update} navigate={onNavigate} />;
-      case 'subscriptions': return <SubscriptionsBody S={S} navigate={onNavigate} />;
+      case 'subscriptions': return SubscriptionsBody && <Suspense fallback={null}><SubscriptionsBody S={S} navigate={onNavigate} /></Suspense>;
       case 'market':        return <MarketBody S={S} update={update} hasPro={hasPro} />;
       case 'news':          return <NewsBody S={S} update={update} hasPro={hasPro} />;
       case 'trading':       return (TradingBody && tradingWidgetAvailable())
@@ -1320,8 +1322,9 @@ export default function HubSection({ S, update, active, onOpenModal, onOpenPaywa
   // every single tick. Settings changes reach the island through the
   // sync effect above, which re-renders the mounted root with the fresh
   // hw — no rebuild needed.
+  const moneyOn = useMoney();
   const hubWidgetSig = (S.hubWidgets || [])
-    .filter(w => !isRetiredWidget(w.type))
+    .filter(w => !isRetiredWidget(w.type) && (moneyOn || !isMoneyWidget(w.type)))
     .map(w => `${w.id}:${w.type}`).join(',');
 
   // Render all widgets imperatively into the canvas
@@ -1478,6 +1481,8 @@ export default function HubSection({ S, update, active, onOpenModal, onOpenPaywa
       // is `|| META.habits`, so a retired type would otherwise render as
       // a second Habits card rather than disappearing.
       if (isRetiredWidget(hw.type)) return;
+      // Money widgets are the owner's only: skipped the same way, kept in the layout.
+      if (!moneyOn && isMoneyWidget(hw.type)) return;
       const wrapper = document.createElement('div');
       wrapper.className = 'widget-wrapper' + (hasPositions ? '' : ' snapping');
       wrapper.dataset.linkId = hw.id;

@@ -22,6 +22,7 @@ import { resizePhoto } from './photo';
 import { Cover, StatusTag, CountTag, tripDates } from './TripCard';
 import { money, cityOf } from './model';
 import TIcon from './icons';
+import { useMoney } from '../../../lib/money/MoneyContext';
 
 const ITEM_ICON = { travel: 'plane', stay: 'bed', food: 'utensils', activity: 'ticket', other: 'circle-dot' };
 
@@ -31,7 +32,8 @@ export default function TripSheet({ trip, S, update, today, onClose, onEdit, onS
   const iso2 = countryForTrip(trip);
   const country = COUNTRY_BY_ISO[iso2]?.name || '';
   const level = levelFor(getPolicy(S), iso2);
-  const sav = tripSavings(S, trip);
+  const moneyOn = useMoney();   // savings pots are the owner's only
+  const sav = moneyOn ? tripSavings(S, trip) : null;
   const nights = nightsOf(trip);
   const budget = parseBudget(trip.budget);
   const items = useMemo(() => [...(trip.items || [])]
@@ -106,7 +108,7 @@ export default function TripSheet({ trip, S, update, today, onClose, onEdit, onS
             ? (sav.current >= sav.target ? 'Fully saved.'
               : sav.perMonthNeeded != null ? `${money(Math.round(sav.target - sav.current))} to go. ${money(sav.perMonthNeeded)} a month covers it by departure.`
                 : `${money(Math.round(sav.target - sav.current))} still to go.`)
-            : <button type="button" className="cx-track-inline" onClick={() => onEdit(trip.id, 'budget')}>Link a savings pot</button>}
+            : moneyOn && <button type="button" className="cx-track-inline" onClick={() => onEdit(trip.id, 'budget')}>Link a savings pot</button>}
           {sav && budget != null && Number(sav.target) > 0 && budget > Number(sav.target) && ' The budget is more than the pot’s target.'}
         </span>
       </div>

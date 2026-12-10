@@ -38,6 +38,9 @@ import { VITAL_METRICS, fmtMetric, metricLabel } from '../vitals/metrics.js';
 import { visitedCountries, countryForTrip, ALL_COUNTRIES } from '../holiday/destinations.js';
 import { upcomingNew, visitedSummary } from '../holiday/visited.js';
 import { trackerDone } from '../trackers/done.js';
+import { moneyNow } from '../money/gate.js';
+// The budget block has a flag called money; the formatter keeps its own name there.
+const fmtMoney = n => money(n);
 
 /* ── Small shared shapes ──────────────────────────────────────────── */
 
@@ -520,20 +523,22 @@ const holidayBlocks = {
       return { d: { items: bars([['No budgets set', 0, PALETTE[4], 'add one in Holidays']]) },
                s: { fl: 'BUDGET', fv: 'none set' } };
     }
-    const goals = livePots(S.savings);
+    // Savings pots are the owner's only: anyone else sees the budgets alone.
+    const money = moneyNow();
+    const goals = money ? livePots(S.savings) : [];
     const items = bars(trips.slice(0, 5).map((h, i) => {
       const budget = Number(h.budget) || 0;
       const pot = goals.find(g => g.id === h.savingsGoalId);
       const saved = pot ? Number(pot.current) || 0 : 0;
       return [h.dest || 'Trip', pct(saved, budget), PALETTE[i % PALETTE.length],
-              `${money(saved)} / ${money(budget)}`];
+              money ? `${fmtMoney(saved)} / ${fmtMoney(budget)}` : fmtMoney(budget)];
     }));
     const totalB = trips.reduce((s, h) => s + (Number(h.budget) || 0), 0);
     const totalS = trips.reduce((s, h) => {
       const pot = goals.find(g => g.id === h.savingsGoalId);
       return s + (pot ? Number(pot.current) || 0 : 0);
     }, 0);
-    return { d: { items }, s: { fl: 'BUDGET', fv: `${money(totalS)} / ${money(totalB)}` } };
+    return { d: { items }, s: { fl: 'BUDGET', fv: money ? `${fmtMoney(totalS)} / ${fmtMoney(totalB)}` : fmtMoney(totalB) } };
   },
 
   trips(S) {

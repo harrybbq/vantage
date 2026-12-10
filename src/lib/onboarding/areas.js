@@ -27,7 +27,6 @@ import { PICKS, areasOf } from './onboarding.js';
 /** The navigation ids each pick turns on (ids as in design/console/shell/nav.js). */
 export const AREA_NAV = Object.freeze({
   fitness: Object.freeze([]),                         // Track is always there
-  money:   Object.freeze(['achievements']),           // savings live in Achievements
   habits:  Object.freeze(['habits']),
   goals:   Object.freeze(['achievements']),
   friends: Object.freeze(['leaderboard', 'friends']),

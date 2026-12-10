@@ -166,7 +166,7 @@ export default function DataExportCard({ S, userId, onOpenLegal }) {
   }
 
   return (
-    <SettingsGroup title="Your data">
+    <SettingsGroup title="Your data" id="settings-data">
       <p className="dx-sub">
         {summarise(S)}. Yours to take at any time — this is your right to data
         portability under UK GDPR.

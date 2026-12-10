@@ -81,14 +81,17 @@ export function useIsOwner(userId) {
     if (cache.has(userId)) return cache.get(userId);
     return readSession(userId) || false;
   });
+  // `checked`: the answer is final (no account, not in this build, cached, or the server replied).
+  const [checked, setChecked] = useState(() => !allowed || !userId || cache.has(userId));
 
   useEffect(() => {
-    if (!allowed || !userId) { setIsOwner(false); return undefined; }
-    if (cache.has(userId)) { setIsOwner(cache.get(userId)); return undefined; }
+    if (!allowed || !userId) { setIsOwner(false); setChecked(true); return undefined; }
+    if (cache.has(userId)) { setIsOwner(cache.get(userId)); setChecked(true); return undefined; }
     let live = true;
-    askServer(userId).then(v => { if (live) setIsOwner(v); });
+    setChecked(false);
+    askServer(userId).then(v => { if (live) { setIsOwner(v); setChecked(true); } });
     return () => { live = false; };
   }, [userId, allowed]);
 
-  return { isOwner: allowed && isOwner };
+  return { isOwner: allowed && isOwner, checked };
 }

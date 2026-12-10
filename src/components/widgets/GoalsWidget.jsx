@@ -21,6 +21,7 @@ import { bmrKcal } from '../../lib/burn';
 import { useBootFill } from '../../hooks/useBootFill';
 import { useIntakeAverage } from '../../hooks/useIntakeAverage';
 import './GoalsWidget.css';
+import { moneyNow } from '../../lib/money/gate';
 
 const mono = { fontFamily: 'var(--mono)' };
 const money = n => '£' + Math.round(n).toLocaleString('en-GB');
@@ -685,7 +686,8 @@ export function pinnableGoals(S, hasPro = false) {
     });
   }
 
-  for (const g of (S.savings || [])) {
+  // Savings goals are the owner's only (lib/money/gate.js). A stored pin is kept, just not drawn.
+  for (const g of (moneyNow() ? (S.savings || []) : [])) {
     if (!(g.target > 0)) continue;
     const pct = Math.max(0, Math.min(100, Math.round(((g.current || 0) / g.target) * 100)));
     out.push({

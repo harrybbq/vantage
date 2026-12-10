@@ -32,7 +32,8 @@ import { prestigeProgress, prestigeName } from '../../../lib/ratings/prestigeRew
 import { RATING_COLOURS, ratingShares } from '../../../lib/ratings/palette';
 import { donutSegments } from '../../../components/ratings/RatingsDonut';
 import { useDarkSurface } from '../../../hooks/useDarkSurface';
-import { VISIONS, VISIONS_BY_ID } from '../../../lib/visions/definitions';
+import { VISIONS_BY_ID } from '../../../lib/visions/definitions';
+import { shownVisions } from '../../../lib/visions/derive';
 import { timeAgo } from '../../../utils/helpers';
 import { eventColour, eventWhen, todayAgenda } from '../../../lib/calendar/events';
 import { Avatar, Diamonds } from './DivisionTable';
@@ -111,12 +112,12 @@ function usePlayer(S, visionState, hub) {
       .sort((a, b) => String(b[1]?.unlockedAt || '').localeCompare(String(a[1]?.unlockedAt || '')))
       .slice(0, 2)
       .map(([id, v]) => ({ id, title: VISIONS_BY_ID[id].title, when: v?.unlockedAt ? timeAgo(new Date(v.unlockedAt)) : '' }));
-    const nextHonour = VISIONS.filter(v => !stamped[v.id]).sort((a, b) => a.xp - b.xp)[0] || null;
+    const nextHonour = shownVisions(S).filter(v => !stamped[v.id]).sort((a, b) => a.xp - b.xp)[0] || null;
     const rows = boardRows(hub?.board);
     const me = rows.find(x => x.isSelf);
     return {
       settling, ovr, cats, pg,
-      honours: { have: vs.unlockedCount || 0, total: vs.totalCount || VISIONS.length, recent, next: nextHonour },
+      honours: { have: vs.unlockedCount || 0, total: vs.totalCount || shownVisions(S).length, recent, next: nextHonour },
       league: me && rows.length > 1 ? { pos: me.pos, of: rows.length, note: gapNote(rows) } : null,
       // Four rows for the strip's friends column: the top four, or the
       // top three and you when you are further down.

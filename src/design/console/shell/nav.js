@@ -50,7 +50,8 @@ export const GROUPS = Object.freeze([
   Object.freeze({ id: 'track', icon: 'calendar-days', label: 'Track', tabs: Object.freeze([
     Object.freeze({ id: 'calendar', label: 'Calendar', section: 'track', sub: 'calendar' }),
     Object.freeze({ id: 'goals', label: 'Goals', section: 'achievements', sub: 'goals', area: 'achievements' }),
-    Object.freeze({ id: 'money', label: 'Money', section: 'achievements', sub: 'savings', area: 'achievements' }),
+    // Money is the owner's only (2026-12-09, lib/money/gate.js); a store build has no owner.
+    Object.freeze({ id: 'money', label: 'Money', section: 'achievements', sub: 'savings', area: 'achievements', owner: true }),
     Object.freeze({ id: 'rewards', label: 'Rewards', section: 'shop', area: 'shop' }),
   ]) }),
   Object.freeze({ id: 'health', icon: 'activity', label: 'Health', tabs: Object.freeze([

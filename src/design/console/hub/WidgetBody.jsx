@@ -28,7 +28,7 @@ import { timeAgo } from '../../../utils/helpers';
 import TodayWidget from './TodayWidget';
 import LeagueWidget from './LeagueWidget';
 import UpNextWidget from './UpNextWidget';
-import UntilPayWidget from './UntilPayWidget';
+import { UntilPayWidget } from '../../../components/savings/lazy';
 import FriendsWidget from './FriendsWidget';
 
 const TradingBody = TRADING_WIDGET_BUILD_EXCLUDED ? null : lazy(() => import('../../../components/widgets/TradingWidget'));
@@ -70,7 +70,7 @@ export function renderBody(item, ctx) {
     case 'league':   return zoomed(<LeagueWidget S={S} navigate={navigate} size={size} isMobile={isMobile} friendsHub={ctx.friendsHub} />);
     case 'friends':  return zoomed(<FriendsWidget hub={ctx.friendsHub} size={size} isMobile={isMobile} navigate={navigate} />);
     case 'upnext':   return zoomed(<UpNextWidget S={S} navigate={navigate} size={size} />);
-    case 'untilpay': return zoomed(<UntilPayWidget S={S} navigate={navigate} size={size} />);
+    case 'untilpay': return UntilPayWidget ? zoomed(<Suspense fallback={null}><UntilPayWidget S={S} navigate={navigate} size={size} /></Suspense>) : null;
     case 'coins':    return zoomed(<CoinsBody S={S} navigate={navigate} size={size} />);
     case 'vitals':   return zoomed(<VitalsBody S={S} update={update} picks={item.picks} onSetPicks={setPicks} />);
     case 'calories': return zoomed(<BurnBody S={S} update={update} userId={userId} />);

@@ -37,6 +37,7 @@
     "check:console": "node scripts/check-console.mjs",
     "check:vitalsusual": "node src/lib/vitals/usual.test.mjs",
     "check:people": "node src/lib/friends/people.test.mjs",
+    "check:money": "node src/lib/money/gate.test.mjs",
     "check:notices": "node src/lib/notices/notice.test.mjs && node src/lib/league/lastWeek.test.mjs",
     "check:wearablestrip": "node src/lib/wearables/strip.test.mjs",
     "check:wearablerevoke": "node netlify/lib/wearableRevoke.test.mjs",

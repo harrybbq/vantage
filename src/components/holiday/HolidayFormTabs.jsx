@@ -1,6 +1,7 @@
 import Icon from '../Icon';
 import DestinationPanel from './DestinationPanel';
 import { selectableGoals, parseBudget } from '../../lib/holiday/savings';
+import { useMoney } from '../../lib/money/MoneyContext';
 
 /**
  * Shared field groups for the Add/Edit trip modals.
@@ -157,7 +158,8 @@ export function ItineraryFields({ form, setForm }) {
 }
 
 export function BudgetFields({ form, setForm, S }) {
-  const goals = selectableGoals(S);
+  const moneyOn = useMoney();   // savings goals are the owner's only; a stored link is kept
+  const goals = moneyOn ? selectableGoals(S) : [];
   const linked = goals.find(g => g.id === form.savingsGoalId) || null;
   const budgetNum = parseBudget(form.budget);
 
@@ -168,7 +170,7 @@ export function BudgetFields({ form, setForm, S }) {
         <input type="text" placeholder="£1,200" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} />
       </div>
 
-      <div className="fg">
+      {moneyOn && <div className="fg">
         <label>Link to a savings goal</label>
         <select value={form.savingsGoalId || ''} onChange={e => setForm(f => ({ ...f, savingsGoalId: e.target.value }))}>
           <option value="">Not linked</option>
@@ -176,15 +178,15 @@ export function BudgetFields({ form, setForm, S }) {
             <option key={g.id} value={g.id}>{g.icon || '💰'} {g.name}</option>
           ))}
         </select>
-      </div>
+      </div>}
 
-      {goals.length === 0 && (
+      {moneyOn && goals.length === 0 && (
         <p className="hol-budget-hint">
           No savings goals yet — create one under Savings and it'll appear here.
         </p>
       )}
 
-      {linked && (
+      {moneyOn && linked && (
         <div className="hol-budget-linked">
           <div className="hol-budget-linked-row">
             <span>Saved so far</span>

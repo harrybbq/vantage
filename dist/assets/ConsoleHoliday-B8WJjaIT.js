@@ -1,0 +1,1 @@
+import{j as r}from"./index-C2BgMT6j.js";import i from"./ConsoleTrack-B2U-RUML.js";import"./VitalsEntryModal-DGFFmmyT.js";import"./foodSearch-BCeP9YXh.js";import"./VisitedTab-CDxIpUUh.js";import"./payday-G0nVgsrZ.js";import"./TopBarActions-BEAzskz5.js";import"./useCountUp-Bjhg2P44.js";function f(o){return r.jsx(i,{...o,initialView:"year",forceTab:"calendar"})}export{f as default};

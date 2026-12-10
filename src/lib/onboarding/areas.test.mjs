@@ -38,7 +38,7 @@ t('Fitness + Friends: Hub, Track, Settings, Leaderboard, Friends', () => {
   assert.deepEqual(sorted(navScope(S)), sorted([...ALWAYS_NAV, 'leaderboard', 'friends']));
   assert.equal(inScope(navScope(S), 'habits'), false);
   assert.equal(inScope(navScope(S), 'achievements'), false);   // the seeded example goals are not use
-  assert.deepEqual(addableAreas(S).map(a => a.id), ['money', 'habits', 'goals', 'trips']);
+  assert.deepEqual(addableAreas(S).map(a => a.id), ['habits', 'goals', 'trips']);
 });
 
 t('Hub, Track and Settings are always there, whatever is picked', () => {
@@ -59,7 +59,7 @@ t('adding an area turns it on and puts its first thing on the Getting started ca
   assert.equal(inScope(navScope(next), 'habits'), true);
   assert.deepEqual(areasOf(next), ['fitness', 'habits']);
   assert.deepEqual(gettingStarted(next).items.map(i => i.id), ['fitness', 'habits']);
-  assert.deepEqual(addableAreas(next).map(a => a.id), ['money', 'goals', 'friends', 'trips']);
+  assert.deepEqual(addableAreas(next).map(a => a.id), ['goals', 'friends', 'trips']);
   // Unknown or repeated: the same object back, so no save is queued.
   assert.equal(addArea(next, 'habits'), next);
   assert.equal(addArea(next, 'fitness'), next);

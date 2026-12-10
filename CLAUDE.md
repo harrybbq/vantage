@@ -96,7 +96,8 @@ against it.
   plus THREE sections, with Settings behind the avatar and no More
   drawer on a phone.
   - **Track** — Calendar · Goals (today's Achievements) · Money (savings,
-    which lives inside Achievements today) · Rewards (today's Shopping).
+    which lives inside Achievements today; the owner's only since
+    2026-12-10) · Rewards (today's Shopping).
   - **Health** — Train (the gym tracker, out of the owner-only Upgrade
     area) · Food · Vitals · Habits.
   - **Social** — People · League (2026-12-08: Friends and Messages became one list, People; it was League · Friends · Messages).
@@ -135,10 +136,10 @@ two things; every earlier account is left exactly as it was.
   (the sidebar's row on desktop, an Add seat on the phone's tab bar). It is a view: routes, search and widgets reach every
   section, and the only state is `S.onboarding.scoped` / `.added`.
   "Show me everything" in the onboarding means everything.
-- Not done yet, on purpose: seeded trackers (`Amount Saved`) and the
-  example goals still arrive for everyone — removing them is a delete,
-  which the data rule forbids without a decision. Diet and Vitals tabs
-  inside Track are not scoped either.
+- Not done yet, on purpose: the seeded Gym and Protein trackers and the
+  running goals still arrive for everyone (the money examples stopped
+  on 2026-12-10, see Money below; existing accounts keep theirs). Diet
+  and Vitals tabs inside Track are not scoped either.
 
 ## Startup / store readiness
 `STARTUP_REQUIREMENTS.md` is the ordered checklist for getting Vantage
@@ -153,18 +154,35 @@ as that's a lot of responsibility, keep it owner-gated."
 - **What it covers:** savings goals, subscriptions and bills, pay day,
   the monthly plan, and their hub widgets: anything that holds a
   person's finances. Coins and Rewards are not money and stay.
-- **NOT BUILT YET.** Today the Money tab (Track), the onboarding's Money
-  pick and the savings and subscription widgets are open to everyone.
-  Until it is built, do not add to them or point new features at them.
-- **When it is built:** hide, never delete. An account that already has
-  savings data keeps it in its state untouched (data rule), and what
-  those accounts see is the owner's call, to be asked. The onboarding
-  loses its Money pick (`PICKS`, `AREA_NAV`, both tests), Track's tabs
-  become Calendar · Goals · Rewards for everyone else, and the seeded
-  `Amount Saved` tracker and "Save £10,000" example goal need a decision.
-- Same caveat as Open Banking and trading below: `useIsOwner` is a UI
-  gate. For the code to be absent from a store build it has to move into
-  the owner-only bundle that the native build compiles out.
+- **Built 2026-12-10.** Hide, never delete: rendering is filtered, state
+  never is. Whether money shows is `moneyShown(isOwner)` (`lib/money/build.js`:
+  the owner, and never in a native build), handed down by `MoneyProvider`
+  / `useMoney()` (`lib/money/MoneyContext.js`); plain functions that
+  React context cannot reach (classic's hub islands, `primeData`,
+  `nextStep`, `shownVisions`) read `moneyNow()` (`lib/money/gate.js`,
+  which also lists `MONEY_WIDGETS`, `MONEY_HONOURS` and `hasMoneyData`;
+  it runs in Node, `build.js` does not). For everyone else: Track is
+  Calendar · Goals · Rewards, the savings/bills/until-pay widgets and the
+  Savings prime are skipped (still in `S.hubGrid`, `S.hubWidgets`,
+  `S.mobileWidgets`), the calendar shows no bills or pay day, a trip
+  hides its savings pot (the link stays), the four savings honours show
+  only once earned, and links to the savings view land on Goals. The
+  onboarding has no Money pick. The Finance rating stays.
+- **Out of the store build.** Every money component is lazy behind
+  `MONEY_IN_BUILD` (`components/savings/lazy.js`, `SavingsModals.jsx`,
+  `Subscriptions.jsx`), so a native build has none of it;
+  `scripts/check-native-bundle.mjs` (CI, after the native build) fails
+  if any marker string from the money or Upgrade code is in `dist-native`.
+  A new money screen goes in one of those lazy files and adds a marker.
+- **Accounts that hold money data** (`hasMoneyData`) see `MoneyMovedNotice`
+  once, before any honour, league or push sheet: it says nothing was
+  deleted and offers the data download. Either button writes
+  `S.moneyNoticeAt`, the only new key.
+- **New accounts** no longer get "Save £10,000", "Buy a House" or the
+  "Amount Saved" tracker (`initialState.js`); existing accounts keep
+  theirs, and the old ids are still known as seeds.
+- Not changed: the privacy policy, terms, support pages and the export
+  card still mention savings (true of the data held); an owner's call.
 
 ## Back burner: Open Banking (owner-only) — decided 2026-09-09
 Money is the one place left where the app asks for data it could sense.

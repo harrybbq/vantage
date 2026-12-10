@@ -11,7 +11,7 @@ const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error(`✗ ${na
 const fresh = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
 
 t('six picks, each with a complete first thing', () => {
-  assert.deepEqual(PICK_IDS, ['fitness', 'money', 'habits', 'goals', 'friends', 'trips']);
+  assert.deepEqual(PICK_IDS, ['fitness', 'habits', 'goals', 'friends', 'trips'], 'no Money pick: Money is the owner\'s only (2026-12-09)');
   for (const p of PICKS) {
     for (const k of ['title', 'body', 'cta', 'section', 'check', 'doneTitle', 'doneBody']) assert.ok(p.first[k], `${p.id}.${k}`);
     assert.equal(typeof p.first.done, 'function');
@@ -31,7 +31,6 @@ t('each first thing counts once the state says so', () => {
   const S = fresh();
   assert.equal(isDone({ ...S, logs: { '2026-10-29': { t1: true } } }, 'fitness'), true);
   assert.equal(isDone({ ...S, logs: { '2026-10-29': { t1: false, t3: 0 } } }, 'fitness'), false, 'an untick is not a log');
-  assert.equal(isDone({ ...S, savings: [{ id: 's1' }] }, 'money'), true);
   assert.equal(isDone({ ...S, habits: [{ id: 'h1' }] }, 'habits'), true);
   assert.equal(isDone({ ...S, achievements: [...S.achievements, { id: 'mine' }] }, 'goals'), true, 'your own goal');
   assert.equal(isDone({ ...S, achievements: S.achievements.map(a => (a.id === 'a3' ? { ...a, completed: true } : a)) }, 'goals'), true, 'or a seeded one completed');
@@ -62,7 +61,7 @@ t('getting started: only for someone who picked, until done or hidden', () => {
   assert.deepEqual([g.visible, g.doneCount], [true, 1]);
   S = { ...S, logs: { d: { t1: true } } };
   assert.equal(gettingStarted(S).visible, false, 'all done → gone');
-  const hid = hideGettingStarted(setPicks(fresh(), ['money'], 1));
+  const hid = hideGettingStarted(setPicks(fresh(), ['goals'], 1));
   assert.equal(gettingStarted(hid).visible, false, 'hidden → gone');
   assert.equal(hideGettingStarted(hid), hid, 'hiding twice changes nothing');
 });

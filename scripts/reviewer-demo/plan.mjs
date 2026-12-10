@@ -267,37 +267,10 @@ export function buildProState(now = Date.now(), seed = 1220) {
   coinHistory.splice(14, 0, { type: 'spend', label: 'Bought: New running socks', amount: 80, ts: now - 31 * DAY });
   const coins = Math.max(0, coinHistory.reduce((s, c) => s + (c.type === 'earn' ? c.amount : -c.amount), 0));
 
-  const contrib = (prefix, n, amount, everyDays, from) => Array.from({ length: n }, (_, j) => ({
-    id: `${prefix}${j}`, amount, note: '', ts: now - (from - j * everyDays) * DAY,
-  })).reverse();
-  const savings = [
-    { id: 'sv1', name: 'Lisbon trip', icon: '✈️', image: null, target: 900, current: 540, targetDate: ymd(now + 150 * DAY), achievementId: 'a108', contributions: contrib('c1', 6, 90, 9, 54), createdAt: new Date(now - 60 * DAY).toISOString() },
-    { id: 'sv2', name: 'Emergency fund', icon: '🛡️', image: null, target: 4500, current: 4500, targetDate: null, achievementId: 'a102', contributions: contrib('c2', 3, 1500, 20, 58), createdAt: new Date(now - 62 * DAY).toISOString() },
-    { id: 'sv3', name: 'New road bike', icon: '🚲', image: null, target: 1400, current: 310, targetDate: null, achievementId: null, contributions: contrib('c3', 2, 155, 14, 20), createdAt: new Date(now - 25 * DAY).toISOString() },
-  ];
-  const savingsAccounts = [
-    { id: 'ac1', name: 'Easy-access saver', balance: 3120, apy: 3.9, balanceAt: now - 6 * DAY },
-    { id: 'ac2', name: 'Stocks & shares ISA', balance: 6840, apy: 0, balanceAt: now - 6 * DAY },
-  ];
-  const projection = {
-    items: [
-      { id: 'pi1', kind: 'income', label: 'Salary', amount: 2650, freq: 'month', payDay: 28 },
-      { id: 'pi2', kind: 'expense', label: 'Rent', amount: 1050, freq: 'month' },
-      { id: 'pi3', kind: 'expense', label: 'Groceries', amount: 280, freq: 'month' },
-      { id: 'pi4', kind: 'expense', label: 'Lisbon trip pot', amount: 90, freq: 'month', goalId: 'sv1' },
-    ],
-    groups: [], horizon: 12, startBalance: 1200,
-  };
   const nd = (d) => ymd(now + d * DAY);
-  const subscriptions = [
-    { id: 's1', name: 'Music streaming', amount: 11.99, freq: 'month', nextDate: nd(4), category: 'entertainment' },
-    { id: 's2', name: 'Gym membership', amount: 27.99, freq: 'month', nextDate: nd(11), category: 'health' },
-    { id: 's3', name: 'Cloud storage', amount: 2.99, freq: 'month', nextDate: nd(19), category: 'utilities' },
-    { id: 's4', name: 'Video streaming', amount: 10.99, freq: 'month', nextDate: nd(23), category: 'entertainment' },
-    { id: 's5', name: 'Running app', amount: 59.99, freq: 'year', nextDate: nd(140), category: 'health' },
-  ];
+  // No savings, accounts, plan or bills: Money is the owner's only (2026-12-09).
   const trip = (id, dest, fromD, toD, status, budget, accom, notes, items = []) => ({
-    id, dest, from: nd(fromD), to: nd(toD), accom, flight: '', budget, status, notes, imageUrl: '', items, savingsGoalId: id === 'h1' ? 'sv1' : '',
+    id, dest, from: nd(fromD), to: nd(toD), accom, flight: '', budget, status, notes, imageUrl: '', items, savingsGoalId: '',
   });
   const holidays = [
     trip('h1', 'Lisbon, Portugal', 150, 154, 'booked', '£900', 'Guesthouse in Alfama', 'Tram 28 early, before the queues.', [
@@ -326,7 +299,7 @@ export function buildProState(now = Date.now(), seed = 1220) {
     habits, coins, coinHistory, visions: {}, visionsBackfilled: false,
     vitalsLog, burnProfile: { heightCm: p.heightCm, age: p.age, sex: p.sex, weightKg: p.startKg },
     bodyGoal: { type: 'cut', targetKg: p.goalKg, startKg: p.startKg, startedAt: ymd(now - 56 * DAY), useMacros: true, weeklyWeights: 3, weeklyCardio: 2, gymTrackerId: 't1' },
-    savings, savingsAccounts, projection, subscriptions, holidays,
+    holidays,
     shopItems, shopCategories: [],
     mobileWidgets: widgets.map((type, i) => ({ id: 'w' + (9001 + i), type })),
     hubWidgets: widgets.slice(0, 6).map((type, i) => ({ id: 'hw' + (9001 + i), type })),

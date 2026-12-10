@@ -86,9 +86,10 @@ t('every tab is a place that resolves back to itself', () => {
 });
 
 t('a group opens on its last tab while that tab is still shown, else its first', () => {
-  const track = navGroups().find(g => g.id === 'track');
+  const track = navGroups({ isOwner: true }).find(g => g.id === 'track');
   assert.equal(groupTarget(track).id, 'calendar');
   assert.equal(groupTarget(track, 'money').id, 'money');
+  assert.equal(groupTarget(navGroups().find(g => g.id === 'track'), 'money').id, 'calendar', 'Money is the owner\'s only');
   assert.equal(groupTarget(track, 'habits').id, 'calendar', 'a tab from another group');
   const scoped = navGroups({ scope: new Set(['hub', 'track']) }).find(g => g.id === 'track');
   assert.equal(groupTarget(scoped, 'money').id, 'calendar', 'a tab the scope hides');
@@ -151,12 +152,18 @@ t('scoped: Fitness alone is Hub, Track (the calendar) and Health (Food, Vitals)'
   assert.deepEqual(g, { track: ['calendar'], health: ['food', 'vitals'] });
 });
 
-t('scoped: Fitness + Friends adds Social; Money adds Goals and Money', () => {
+t('Money is the owner\'s only: Track is Calendar, Goals and Rewards for everyone else', () => {
+  assert.deepEqual(ids(navGroups().find(x => x.id === 'track').tabs), ['calendar', 'goals', 'rewards']);
+  assert.deepEqual(ids(navGroups({ isOwner: true }).find(x => x.id === 'track').tabs), ['calendar', 'goals', 'money', 'rewards']);
+});
+
+t('scoped: Fitness + Friends adds Social; Goals data adds Goals (and Money, for the owner)', () => {
   const friends = new Set(['hub', 'track', 'settings', 'upgrade', 'leaderboard', 'friends']);
   assert.deepEqual(ids(tabItems({ scope: friends })), ['hub', 'track', 'health', 'social']);
   assert.deepEqual(ids(navGroups({ scope: friends }).find(x => x.id === 'social').tabs), ['people', 'league']);
   const money = new Set(['hub', 'track', 'settings', 'upgrade', 'achievements']);
-  assert.deepEqual(ids(navGroups({ scope: money }).find(x => x.id === 'track').tabs), ['calendar', 'goals', 'money']);
+  assert.deepEqual(ids(navGroups({ scope: money }).find(x => x.id === 'track').tabs), ['calendar', 'goals']);
+  assert.deepEqual(ids(navGroups({ scope: money, isOwner: true }).find(x => x.id === 'track').tabs), ['calendar', 'goals', 'money']);
   assert.ok(!ids(tabItems({ scope: money })).includes('social'));
 });
 

@@ -24,6 +24,7 @@ import { COUNTRY_BY_ISO, countryForTrip } from '../../lib/holiday/destinations';
 import { levelFor, POLICY_LEVELS } from '../../lib/holiday/policy';
 import { tripSavings } from '../../lib/holiday/savings';
 import { countdown, fmt, nightsOf, STATUS_LABEL, tripRef } from '../../lib/holiday/timeline';
+import { useMoney } from '../../lib/money/MoneyContext';
 
 const TONE_FOR_LEVEL = { restricted: 'red', notify: 'amber', cleared: 'green' };
 const money = n => '£' + Math.round(n).toLocaleString();
@@ -83,7 +84,8 @@ function PassFace({ trip, S, policy, onCycleStatus, onEdit, onItinerary, now = n
   const iso2 = countryForTrip(trip);
   const country = COUNTRY_BY_ISO[iso2]?.name || '';
   const level = levelFor(policy, iso2);
-  const sav = tripSavings(S, trip);
+  const moneyOn = useMoney();   // savings pots are the owner's only
+  const sav = moneyOn ? tripSavings(S, trip) : null;
   const c = countdown(trip, now);
   const nights = nightsOf(trip);
   const itin = (trip.items || []).length;
@@ -194,7 +196,7 @@ function PassFace({ trip, S, policy, onCycleStatus, onEdit, onItinerary, now = n
                 : sav.perMonthNeeded != null
                   ? `${money(sav.perMonthNeeded)}/mo to hit it by departure`
                   : `${money(sav.target - sav.current)} still to go`)
-              : 'No savings goal linked to this trip'}
+              : moneyOn ? 'No savings goal linked to this trip' : 'Your budget for the trip'}
           </div>
         </div>
 

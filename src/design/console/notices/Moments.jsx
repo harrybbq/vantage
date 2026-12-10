@@ -14,7 +14,8 @@
  */
 import { useEffect, useState } from 'react';
 import { Sheet, Button } from '../ui';
-import { VISIONS, VISIONS_BY_ID } from '../../../lib/visions/definitions';
+import { VISIONS_BY_ID } from '../../../lib/visions/definitions';
+import { shownVisions } from '../../../lib/visions/derive';
 import { resultCopy } from '../../../lib/league/lastWeek';
 import './notices.css';
 
@@ -31,7 +32,7 @@ function HonourMark() {
 
 export function HonourMoment({ ids, S, onClose, onSeeAll }) {
   const defs = ids.map(id => VISIONS_BY_ID[id]).filter(Boolean);
-  const total = VISIONS.length;
+  const total = shownVisions(S).length;
   const have = Math.min(total, Object.keys(S?.visions || {}).length);
   const before = Math.max(0, have - defs.length);
   // The case starts where it was and moves on once the mark has drawn.

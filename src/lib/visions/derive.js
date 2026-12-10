@@ -14,6 +14,7 @@
 
 import { VISIONS } from './definitions.js';
 import { shareableView } from '../wearables/strip.js';
+import { MONEY_HONOURS, moneyNow } from '../money/gate.js';
 
 // ── Pure helpers ──────────────────────────────────────────────────────
 
@@ -46,9 +47,17 @@ export function newlyUnlockedIds(S) {
 
 /** Honours earned so far, for the hub and the catalogue. Memoise
  *  upstream if hot. (Returned as `visionState`, a section-props key.) */
+/** The honours this account is shown: every one, except those that need
+ *  savings goals (the owner's only, lib/money/gate.js) unless already
+ *  earned. Stamps are never removed. */
+export function shownVisions(S, money = moneyNow()) {
+  const stamped = (S && S.visions) || {};
+  return VISIONS.filter(v => money || !MONEY_HONOURS.has(v.id) || stamped[v.id]);
+}
+
 export function deriveVisionState(S) {
   return {
     unlockedCount: Object.keys(S.visions || {}).length,
-    totalCount: VISIONS.length,
+    totalCount: shownVisions(S).length,
   };
 }

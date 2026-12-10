@@ -31,9 +31,10 @@ import { isRetiredWidget } from '../../../lib/widgets/retired';
 import { useHubGrid, makeId } from './useHubGrid';
 import { useFriendsHub } from './useFriendsHub';
 import { sizesFor, setItemSize, removeItem, addItem, patchItem, moveVisible, desktopCols } from './grid';
-import { metaOf, allowType } from './catalogue';
+import { metaOf, allowType, shownType } from './catalogue';
 import HubGrid from './HubGrid';
 import WidgetBody from './WidgetBody';
+import { useMoney } from '../../../lib/money/MoneyContext';
 import AddWidgetSheet from './AddWidgetSheet';
 import { PlayerStrip, PlayerCard } from './PlayerStrip';
 import PrestigeRewardsSheet from './PrestigeRewards';
@@ -64,7 +65,9 @@ export default function ConsoleHub(props) {
   const [primeEdit, setPrimeEdit] = useState(null);   // item id
   const [foodMenu, setFoodMenu] = useState(null);     // { rect } | null
 
-  const visible = useCallback(it => !!sizesFor(it.type, { presetIds }) && allowType(it.type, { isOwner }) && !isRetiredWidget(it.type), [presetIds, isOwner]);
+  // Money widgets are the owner's only: hidden here, kept in the grid.
+  const moneyOn = useMoney();
+  const visible = useCallback(it => !!sizesFor(it.type, { presetIds }) && shownType(it.type, { isOwner, money: moneyOn }) && !isRetiredWidget(it.type), [presetIds, isOwner, moneyOn]);
   const items = useMemo(() => grid.items.filter(visible), [grid.items, visible]);
 
   const metaFor = useCallback(item => {

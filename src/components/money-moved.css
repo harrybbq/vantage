@@ -1,0 +1,22 @@
+/* MoneyMovedNotice: the same in both designs, so its own colours (the
+   logo's cream and green), and a bottom sheet on a phone that never
+   fills the screen, so the dark above it stays tappable. */
+.mmn { position: fixed; inset: 0; z-index: 2100; display: flex; align-items: flex-end; justify-content: center; }
+.mmn-scrim { position: absolute; inset: 0; background: rgba(4, 10, 7, 0.55); }
+.mmn-sheet {
+  position: relative; box-sizing: border-box; width: min(520px, 100%); max-height: 86vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 22px max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 20px) max(20px, env(safe-area-inset-left, 0px));
+  border-radius: 18px 18px 0 0; background: #F3EBDD; color: #123524; outline: none;
+  font: 400 15px/1.5 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  animation: mmn-up 0.24s cubic-bezier(.2, .7, .2, 1) both;
+}
+@media (min-width: 640px) { .mmn { align-items: center; } .mmn-sheet { border-radius: 18px; } }
+.mmn-sheet h2 { margin: 0; font: 600 20px/1.25 'Space Grotesk', 'DM Sans', system-ui, sans-serif; letter-spacing: -0.01em; }
+.mmn-sheet p { margin: 0; color: #2E4A3C; }
+.mmn-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.mmn-btn { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid #8FA094; background: transparent; color: #123524; font: 600 15px/1 'DM Sans', system-ui, sans-serif; cursor: pointer; }
+.mmn-btn.is-main { background: #123524; border-color: #123524; color: #F3EBDD; }
+.mmn-btn:focus-visible { outline: 2px solid #800020; outline-offset: 2px; }
+@keyframes mmn-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mmn-sheet { animation: none; } }

@@ -20,6 +20,7 @@ import { monthMatrix, eventsForDays, rowBands, billsInRange, trackerCompletion, 
 import { photoOf } from './trips';
 import TIcon from './icons';
 import { payDaysBetween } from '../../../lib/money/payday';
+import { useMoney } from '../../../lib/money/MoneyContext';
 
 const fullDate = iso => new Date(iso + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -44,6 +45,7 @@ export function Band({ b, tripsById, onOpenTrip, onOpenSpan, wide }) {
 }
 
 export default function MonthGrid({ S, year, month, today, selected, onSelect, onOpenTrip, onOpenSpan, wide, shiftChips }) {
+  const moneyOn = useMoney();   // Money is the owner's only (lib/money/gate.js)
   const weeks = useMemo(() => monthMatrix(year, month), [year, month]);
   const allIsos = useMemo(() => weeks.flat().map(d => d.iso), [weeks]);
   const { events, layout } = useMemo(() => {
@@ -52,8 +54,8 @@ export default function MonthGrid({ S, year, month, today, selected, onSelect, o
     const r = eventsForDays(S, allIsos.filter(iso => iso.slice(0, 7) === `${year}-${String(month + 1).padStart(2, '0')}`));
     return r;
   }, [S, allIsos, year, month]);
-  const bills = useMemo(() => billsInRange(S, allIsos[0], allIsos[allIsos.length - 1]), [S, allIsos]);
-  const payDays = useMemo(() => new Set(payDaysBetween(S, allIsos[0], allIsos[allIsos.length - 1])), [S, allIsos]);
+  const bills = useMemo(() => (moneyOn ? billsInRange(S, allIsos[0], allIsos[allIsos.length - 1]) : {}), [S, allIsos, moneyOn]);
+  const payDays = useMemo(() => new Set(moneyOn ? payDaysBetween(S, allIsos[0], allIsos[allIsos.length - 1]) : []), [S, allIsos, moneyOn]);
   const tripsById = useMemo(() => Object.fromEntries((S.holidays || []).filter(t => t && t.id).map(t => [t.id, t])), [S.holidays]);
   const maxLanes = wide ? 3 : 2;
 
