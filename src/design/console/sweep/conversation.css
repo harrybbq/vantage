@@ -25,7 +25,6 @@ html[data-design="console"] .msg-modal.dm .dm-iconbtn:hover { background: var(--
 html[data-design="console"] .msg-modal.dm :is(.dm-iconbtn, .dm-head-ovr, .dm-send, .dm-earlier):focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
 html[data-design="console"] .dm-head-ovr { flex: none; margin-left: auto; min-width: 40px; height: 36px; padding: 0 6px; border-radius: var(--cx-r-cell); border: 1px solid color-mix(in srgb, var(--cx-accent) 45%, transparent); background: none; color: var(--cx-accent); font: 600 var(--cx-fs-13)/1 var(--cx-sans); font-variant-numeric: tabular-nums; cursor: pointer; }
 html[data-design="console"] .dm-head-ovr:hover { background: var(--cx-accent-tint); }
-html:not([data-design="console"]) .dm-head-ovr { display: none; }
 
 /* the thread */
 html[data-design="console"] .msg-modal.dm .dm-daysep { margin: 14px auto 6px; padding: 0; background: none; border-radius: 0; font: 500 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-sans); letter-spacing: 0; text-transform: none; color: var(--cx-muted); }
