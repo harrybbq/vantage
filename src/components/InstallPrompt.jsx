@@ -5,6 +5,7 @@ import {
   countSession, alreadyHandled, markShown, markDismissed, mayShowInstallPrompt,
 } from '../lib/native/installPrompt';
 import '../install-prompt.css';
+import { noticeAccepted } from '../lib/consent/cookieNotice';
 
 /* "Add to Home Screen", asked once per browser and only after the
    person has a reason to come back — the rules and their history live
@@ -39,8 +40,10 @@ export default function InstallPrompt({ engaged = false }) {
   const [visible, setVisible] = useState(false);
   const [blocked] = useState(() =>
     isNativeApp() || isInStandaloneMode() || alreadyHandled(safeStore('localStorage')));
+  // Visits are counted only once the cookie notice has had its "Got it"
+  // (legal audit, 2026-12-14): the counter is not strictly necessary.
   const [sessions] = useState(() =>
-    (blocked ? 0 : countSession(safeStore('localStorage'), safeStore('sessionStorage'))));
+    (blocked || !noticeAccepted() ? 0 : countSession(safeStore('localStorage'), safeStore('sessionStorage'))));
   const ios = useRef(isIOS()).current;
   const barRef = useRef(null);
 

@@ -382,7 +382,7 @@ html[data-design="console"] .lifts .lw-live.is-desktop .lw-head { top: var(--cx-
    area's page class for a narrow page (Settings, say). */
 html[data-design="console"] .cx-page {
   display: block;
-  min-height: 100vh; box-sizing: border-box;
+  min-height: 100vh; min-height: 100dvh; box-sizing: border-box;   /* dvh: the phone's visible height */
   margin-left: var(--cx-shell-side-w);
   padding-top: calc(var(--cx-shell-top-h) + var(--cx-sp-20));
   padding-bottom: 40px;
@@ -400,7 +400,7 @@ html[data-design="console"] .cx-page {
     padding-bottom: calc(var(--cx-shell-tab-h) + var(--cx-shell-tab-pad) + var(--cx-sp-16)) !important;
     padding-left: max(var(--cx-sp-16), env(safe-area-inset-left, 0px)) !important;
     padding-right: max(var(--cx-sp-16), env(safe-area-inset-right, 0px)) !important;
-    min-height: 100vh;
+    min-height: 100vh; min-height: 100dvh;
     overflow-x: clip;
   }
   /* Classic's "Not saved" pill sits at a fixed 84 px (inline style);

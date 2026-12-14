@@ -196,7 +196,8 @@ html[data-design="console"] .cx-seg {
   gap: 2px;
   padding: 3px;
   box-sizing: border-box;
-  border-radius: var(--cx-r-cell);
+  /* concentric: the option's radius plus the 4px between (3px padding + 1px border) */
+  border-radius: calc(var(--cx-r-chip) + 4px);
   background: var(--cx-s2);
   border: 1px solid var(--cx-line);
   min-width: 0;

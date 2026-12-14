@@ -36,8 +36,10 @@ html[data-design="console"] {
   --cx-text: #123524;
   --cx-mid: #2E4A3C;
   --cx-muted: #506257;
-  /* lines: decorative / inputs + controls (≥ 3:1) */
-  --cx-line: #DDD2BD;
+  /* lines: decorative / inputs + controls (≥ 3:1). The decorative line is
+     translucent (design audit, 2026-12-14) so it stays a fine line on any
+     surface, photo bars included: on s1 it draws as #DCD1BF, as before. */
+  --cx-line: rgb(110 80 30 / 0.22);
   --cx-line-strong: #717F75;
   /* accent (overridden inline per scheme) */
   --cx-accent: #166940;
@@ -132,7 +134,7 @@ html[data-design="console"][data-theme="dark-os"] {
   --cx-text: #F3EBDD;
   --cx-mid: #BCC6BB;
   --cx-muted: #8A968C;
-  --cx-line: #22302A;
+  --cx-line: rgb(190 255 220 / 0.10);   /* translucent: draws as #213129 on s1 */
   --cx-line-strong: #62726A;
   --cx-accent: #3FBF7F;
   --cx-accent-fill: #1A7A4A;

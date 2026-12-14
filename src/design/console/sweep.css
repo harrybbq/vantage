@@ -493,3 +493,19 @@ html[data-design="console"] :is(.sb-detail-bar-fill, .sb-headline-bar-fill) { tr
 @media (prefers-reduced-motion: reduce) {
   html[data-design="console"] :is(.sb-vessel-fill, .sb-detail-bar-fill, .sb-headline-bar-fill) { transition: none; }
 }
+
+/* Rows that scroll sideways fade at their end, so you can see there is more
+   (design audit, 2026-12-14). The last item keeps clear of the fade. */
+html[data-design="console"] :is(.cx-fd-chips, .cx-rw-chips, .cx-sweep-div-rail) {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+html[data-design="console"] :is(.cx-fd-chips, .cx-rw-chips, .cx-sweep-div-rail) > :last-child { margin-right: 20px; }
+
+/* Product and food pictures shot on white: on cream the white melts into
+   the tile; on dark, where that would sink them, they sit on a cream plate. */
+html[data-design="console"]:not([data-theme="dark-os"]) .cx-rw-thumb img { mix-blend-mode: multiply; object-fit: contain; padding: 3px; box-sizing: border-box; }
+html[data-design="console"][data-theme="dark-os"] .cx-rw-thumb:has(img) { background: #FBF6EC; }
+html[data-design="console"][data-theme="dark-os"] .cx-rw-thumb img { object-fit: contain; padding: 3px; box-sizing: border-box; }
+html[data-design="console"]:not([data-theme="dark-os"]) .cx-ff-row > div:first-child img { mix-blend-mode: multiply; }
+html[data-design="console"][data-theme="dark-os"] .cx-ff-row > div:first-child:has(img) { background: #FBF6EC !important; }

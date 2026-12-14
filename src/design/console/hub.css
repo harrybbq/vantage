@@ -348,7 +348,7 @@ html[data-design="console"] .cx-hub-grip[aria-pressed="true"] { background: var(
 html[data-design="console"] .cx-hub-menu {
   position: absolute; z-index: 2100; min-width: 220px; max-width: calc(100vw - 16px);
   padding: 6px; box-sizing: border-box; display: flex; flex-direction: column;
-  background: var(--cx-s1); border: 1px solid var(--cx-line-strong); border-radius: var(--cx-r-cell);
+  background: var(--cx-s1); border: 1px solid var(--cx-line-strong); border-radius: var(--cx-r-panel); /* concentric round its 6px items */
   box-shadow: 0 8px 24px rgba(0, 0, 0, .22); /* one-off: popover lift */
   font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-text);
 }

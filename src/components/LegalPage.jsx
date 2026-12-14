@@ -38,7 +38,8 @@ const LAST_UPDATED = '21 October 2026';
 function Updated() {
   return (
     <P>
-      <span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'rgba(255,255,255,.4)' }}>
+      {/* .62, not .4: the date is text a person reads (4.5 to 1 at least; .4 was 3.8) */}
+      <span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'rgba(255,255,255,.62)' }}>
         Last updated: {LAST_UPDATED}
       </span>
     </P>
