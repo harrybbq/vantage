@@ -142,6 +142,24 @@ export function perMonthLine(pkg) {
  * the same currency and the yearly plan is actually cheaper — a saving
  * is only claimed when it can be computed.
  */
+/**
+ * A yearly plan's price a day, for the line under it ("about 8p a day").
+ * Rounded to the nearest unit and always said with "about", so it is
+ * neither overstated nor dressed up. Pence for GBP under £1; otherwise the
+ * currency's own format. null unless the store gave a real yearly price.
+ * The amount billed stays the biggest price on the sheet: this is the
+ * small print under it, never the headline.
+ */
+export function perDayLine(pkg) {
+  if (packagePeriod(pkg) !== 'year') return null;
+  const p = pkg?.product;
+  if (!p || typeof p.price !== 'number' || !(p.price > 0)) return null;
+  const day = p.price / 365;
+  const cur = p.currencyCode || null;
+  if (cur === 'GBP' && day < 1) return `about ${Math.max(1, Math.round(day * 100))}p a day`;
+  return `about ${money(Math.round(day * 100) / 100, cur)} a day`;
+}
+
 export function yearlySaving(monthlyPkg, annualPkg) {
   const m = monthlyPkg?.product, a = annualPkg?.product;
   if (!m || !a) return null;

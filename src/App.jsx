@@ -30,6 +30,7 @@ import {
   ConsoleHabits, ConsoleSettings, ConsoleAchievements, ConsoleShop, ConsoleLeaderboard, ConsoleFriends,
   ConsolePaywall, ConsoleAuth,
 } from './design/console/sweep';
+import { ownCounts } from './design/console/sweep/paywallCopy';
 // Console chrome (SHELL): sidebar, top bar, phone app bar, tab bar, More.
 // Lazy, so classic never downloads it.
 const ConsoleShell = lazy(() => import('./design/console/shell/ConsoleShell'));
@@ -1303,6 +1304,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         // How many of the capped thing exist now, so the console sheet can
         // say "5 of 5". Read-only; null for ids that are not a counted cap.
         count: paywallCount(openModal, S),
+        // The person's own counts for the top of the sheet. Read-only.
+        mine: typeof openModal === 'string' && openModal.startsWith('paywall:') ? ownCounts(S, openModal.slice('paywall:'.length)) : null,
         onClose: handleCloseModal,
         onManage: () => { handleCloseModal(); navigate('settings'); },
         onShowToast: showCoinToast,

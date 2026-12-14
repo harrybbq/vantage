@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {
   packagePeriod, priceLine, renewalLine, yearlySaving, storeName, money,
-  introOffer, introLine, perMonthLine,
+  introOffer, introLine, perMonthLine, perDayLine,
 } from './renewalWording.js';
 
 let n = 0;
@@ -87,6 +87,16 @@ const annual  = { identifier: '$rc_annual',  product: { priceString: '£34.99', 
   eq(perMonthLine(annual), '£2.91 / month', '34.99 / 12');
   eq(perMonthLine(monthly), null, 'only yearly plans');
   eq(perMonthLine({ identifier: '$rc_annual', product: { priceString: '£39.99' } }), null, 'no numeric price → nothing');
+}
+
+// ── Per-day equivalent of a yearly plan (small print under the billed price) ──
+{
+  eq(perDayLine({ identifier: '$rc_annual', product: { price: 29.99, currencyCode: 'GBP' } }), 'about 8p a day', '29.99 / 365, nearest penny, said with about');
+  eq(perDayLine({ identifier: '$rc_annual', product: { price: 39.99, currencyCode: 'GBP' } }), 'about 11p a day', '10.96p rounds to 11p');
+  eq(perDayLine({ identifier: '$rc_annual', product: { price: 1.2, currencyCode: 'GBP' } }), 'about 1p a day', 'never 0p');
+  eq(perDayLine({ identifier: '$rc_annual', product: { price: 29.99, currencyCode: 'USD' } }), `about ${money(0.08, 'USD')} a day`, 'other currencies use their own format');
+  eq(perDayLine(monthly), null, 'only yearly plans');
+  eq(perDayLine({ identifier: '$rc_annual', product: { priceString: '£29.99' } }), null, 'no numeric price → nothing');
 }
 
 console.log(`renewalWording: ${n} checks passed`);
