@@ -39,6 +39,17 @@ import PaywallModal from './components/PaywallModal';
 import HubFooter from './components/HubFooter';
 import { isRetiredWidget } from './lib/widgets/retired';
 import CoinToast from './components/CoinToast';
+import NoticeBanner from './design/console/notices/NoticeBanner';
+import { HonourMoment, LeagueMoment } from './design/console/notices/Moments';
+import RecentSheet from './design/console/notices/RecentSheet';
+import AskHost from './design/console/AskHost';
+import { useNoticeQueue } from './hooks/useNoticeQueue';
+import { useLeagueResult } from './hooks/useLeagueResult';
+import { toNotice } from './lib/notices/notice';
+import { MoneyProvider } from './lib/money/MoneyContext';
+import { moneyShown } from './lib/money/build';
+import { hasMoneyData } from './lib/money/gate';
+import MoneyMovedNotice from './components/MoneyMovedNotice';
 import ConnectToast from './components/ConnectToast';
 import CommandPalette from './components/CommandPalette';
 import ShortcutsModal from './components/ShortcutsModal';
@@ -232,7 +243,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // itself, and every write, stays exactly as it was.
   const deviceEvents = useDeviceCalendar(hasPro);
   const calendarS = useMemo(() => withDeviceEvents(S, deviceEvents), [S, deviceEvents]);
-  const { isOwner } = useIsOwner(userId);
+  const { isOwner, checked: ownerChecked } = useIsOwner(userId);
   // ── Design switch (console redesign foundation; src/design/console/README.md) ──
   // 'classic' | 'console' from S.design. Accounts created from the Nov 2026
   // cut-over on default to console (lib/account/cohort.js); for earlier
@@ -435,8 +446,17 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [S.theme]);
 
+  // The new design keeps notices in a line and shows them one at a time
+  // under the page title (design/console/notices). Classic keeps its pill.
+  // Every caller still comes through showCoinToast with the same string.
+  const notices = useNoticeQueue();
   function showCoinToast(msg, isEarn, duration, action) {
     const type = isEarn ? 'earn' : (msg.includes('Need') ? 'error' : 'spend');
+    if (isConsole) {
+      if (isEarn) haptic('HEAVY');
+      notices.push(toNotice(msg, type, { duration, action }));
+      return;
+    }
     // 30-day streak toast stays 4 s; default 2.6 s
     const ms = duration ?? (msg.includes('30 day streak') ? 4000 : 2600);
     if (isEarn) haptic('HEAVY');
@@ -458,13 +478,29 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // is the only place a vision is ever mentioned and the list itself is
   // three taps deep in Settings — which is exactly how a playtester
   // ended up unlocking one and never finding where it lived.
-  const showVisionToast = (msg, isEarn, duration) => showCoinToast(
-    msg, isEarn, duration,
-    { label: 'See all', onClick: () => setVisionsOpen(true) },
-  );
-  const visionState = useVisions(S, update, showVisionToast, () => {
+  // In the new design an honour is a moment, not a line of text: the ids
+  // earned are collected here and HonourMoment shows them (several at
+  // once are one sheet). The push pre-prompt waits for that sheet to
+  // close, so two things never open on top of each other.
+  const [honourIds, setHonourIds] = useState([]);
+  const prePromptWaiting = useRef(false);
+  const showVisionToast = (msg, isEarn, duration) => {
+    if (isConsole) return;
+    showCoinToast(msg, isEarn, duration, { label: 'See all', onClick: () => setVisionsOpen(true) });
+  };
+  const visionState = useVisions(S, update, showVisionToast, id => {
+    if (isConsole) {
+      haptic('HEAVY');
+      setHonourIds(prev => (prev.includes(id) ? prev : [...prev, id]));
+      if (!hasAskedPushPrePrompt()) prePromptWaiting.current = true;
+      return;
+    }
     if (!hasAskedPushPrePrompt()) setPushPrePromptOpen(true);
   });
+  const closeHonours = () => {
+    setHonourIds([]);
+    if (prePromptWaiting.current) { prePromptWaiting.current = false; setPushPrePromptOpen(true); }
+  };
 
   // Publish the user's friend-facing slice (display_name, level,
   // public_stats heatmap + wins) to Supabase so friends can see it.
@@ -499,6 +535,11 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // coin_grants and the client credits itself once — coins live in the
   // state JSON, which the server does not rewrite. See the hook.
   useCoinGrants(userId, update, showCoinToast);
+  // Monday's league result, once (new design). Read from league_weeks; fails soft.
+  const league = useLeagueResult(userId, isConsole && hydrated);
+  // Money is the owner's only (2026-12-09): an account that already holds
+  // some is told once, before anything else asks for attention.
+  const moneyNoticeDue = hydrated && ownerChecked && !moneyShown(isOwner) && !S.moneyNoticeAt && hasMoneyData(S);
 
   // Which Settings tab an incoming navigation asked for, if any. The
   // nonce means two consecutive requests for the same tab both land —
@@ -553,12 +594,18 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       setActiveSection('track');
       return;
     }
-    const sub = typeof view === 'string' && view ? view : null;
+    let sub = typeof view === 'string' && view ? view : null;
+    // Savings is the owner's only (lib/money/gate.js): the link lands on Goals.
+    if (id === 'achievements' && sub === 'savings' && !moneyShown(isOwner)) sub = null;
     if (id === 'track' && sub) setTrackTab({ tab: sub, n: Date.now() });
     if (id === 'track' || id === 'achievements' || id === 'friends') setSubTab(prev => ({ ...prev, [id]: sub }));
     setActiveSection(id);
   }
+  // The coin balance opens Recent in the new design (coins and honours by
+  // day); classic keeps its Coin Wallet modal.
+  const [recentOpen, setRecentOpen] = useState(false);
   function handleOpenModal(id) {
+    if (isConsole && id === 'coinHistoryModal') { setRecentOpen(true); return; }
     // Intercept add-flows that have a free-tier cap. If the user is over,
     // open the paywall modal instead of the add modal.
     const baseId = typeof id === 'string' ? id.split(':')[0] : id;
@@ -926,6 +973,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
 
   return (
     <DesignProvider design={design}>
+    {/* Money (savings, bills, pay day) is the owner's only: lib/money/gate.js. */}
+    <MoneyProvider isOwner={isOwner}>
     {/* Mute (item 113): S.mutedUsers for every friend surface below. */}
     <MutesProvider mutedUsers={S.mutedUsers} update={update}>
       {/* Migration banner */}
@@ -1276,8 +1325,30 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
           <LiftsMiniBar S={S} isMobile={isMobile} onOpen={() => navigate(isConsole ? 'train' : 'upgrade')} />
         </Suspense>
       )}
-      <CoinToast message={coinToast.message} type={coinToast.type}
-                 visible={coinToast.visible} action={coinToast.action} />
+      {isConsole
+        ? <NoticeBanner notice={notices.current} count={notices.count} onDone={notices.done} />
+        : <CoinToast message={coinToast.message} type={coinToast.type}
+                     visible={coinToast.visible} action={coinToast.action} />}
+      {isConsole && !moneyNoticeDue && honourIds.length > 0 && (
+        <HonourMoment ids={honourIds} S={S} onClose={closeHonours} onSeeAll={() => setVisionsOpen(true)} />
+      )}
+      {/* Every question the new design asks is this one sheet (lib/ask.js). */}
+      {isConsole && <AskHost />}
+      {isConsole && recentOpen && (
+        <RecentSheet S={S} onClose={() => setRecentOpen(false)} onSeeHonours={() => setVisionsOpen(true)} />
+      )}
+      {/* Money is the owner's only (2026-12-09). Anyone else who already had some
+          is told once; nothing is deleted, and the data download has it all. */}
+      {moneyNoticeDue && (
+        <MoneyMovedNotice
+          onData={() => { update(prev => ({ ...prev, moneyNoticeAt: new Date().toISOString() })); setSettingsTab(settingsRequest('data')); setActiveSection('settings'); }}
+          onDone={() => update(prev => ({ ...prev, moneyNoticeAt: new Date().toISOString() }))}
+        />
+      )}
+      {/* One thing at a time: an honour, then the push question it may raise, then the league. */}
+      {isConsole && !moneyNoticeDue && honourIds.length === 0 && !pushPrePromptOpen && league.found && (
+        <LeagueMoment found={league.found} onClose={league.dismiss} onSeeTable={() => navigate('leaderboard')} />
+      )}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
@@ -1314,7 +1385,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         />
       )}
       <NotificationPermissionPrompt
-        open={pushPrePromptOpen}
+        open={pushPrePromptOpen && !moneyNoticeDue}
         onClose={() => setPushPrePromptOpen(false)}
         onPushToken={token => registerPushToken(userId, token, 'unknown')}
         onPushMessage={msg => handleIncomingPush(msg, {
@@ -1364,6 +1435,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* "Blocked" + who to talk to, after any block (item 113). */}
       <BlockedNoticeHost />
     </MutesProvider>
+    </MoneyProvider>
     </DesignProvider>
   );
 }

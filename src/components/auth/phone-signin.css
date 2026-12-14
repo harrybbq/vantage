@@ -6,8 +6,8 @@
  * The font is the one index.html already loads.
  */
 .psi {
-  --psi-bg: #0E0E0C; --psi-s1: #151513; --psi-s2: #1D1D1A; --psi-line: #2F2E2A;
-  --psi-text: #E6E1D6; --psi-mid: #B1AB9F; --psi-muted: #928C81; --psi-link: #6FD3A0;
+  --psi-bg: #0A120E; --psi-s1: #101A15; --psi-s2: #16221C; --psi-line: #2A3A32;
+  --psi-text: #F3EBDD; --psi-mid: #BCC6BB; --psi-muted: #8A968C; --psi-link: #6FD3A0;
   --psi-cream: #F3EBDD; --psi-green: #123524; --psi-burgundy: #800020;
   position: fixed; inset: 0; z-index: 50;
   display: flex; flex-direction: column;

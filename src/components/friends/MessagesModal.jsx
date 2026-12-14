@@ -25,6 +25,7 @@ import { useMutes } from '../../lib/friends/useMutes';
 import { ClanInviteMenuItem, ClanInviteBubble } from './ClanInvite';
 import { parseInvite } from '../../lib/friends/clanInvite';
 import './friends-dm.css';
+import { ask } from '../../lib/ask';
 
 /**
  * MessagesModal — the 1:1 conversation, as an overlay or `inline`.
@@ -79,6 +80,9 @@ export default function MessagesModal(props) {
 function Conversation({
   userId, friend, onClose, onBlocked, inline = false, onBack = null,
   readOnlyNote: readOnlyNoteProp = null, onActivity, onRead,
+  // A host that shows the friend's card as a sheet (the new design)
+  // puts their rating in the header and opens the card from it.
+  ovr = null, onOpenCard = null,
 }) {
   const friendId = friend.id;
   // A suspended account reads its conversations but can't send (item
@@ -433,7 +437,7 @@ function Conversation({
 
   async function unsend(m) {
     closeMenu();
-    if (!window.confirm('Unsend this message? It will be removed for both of you.')) return;
+    if (!(await ask({ title: 'Unsend this message?', body: 'It will be removed for both of you.', yes: 'Unsend', danger: true, classic: 'Unsend this message? It will be removed for both of you.' }))) return;
     const before = msgsRef.current;
     setMessages(list => removeMessage(list, m.id));
     try { await unsendMessage(m.id); }
@@ -524,9 +528,12 @@ function Conversation({
 
   async function handleBlock() {
     setMenuOpen(false);
-    const ok = window.confirm(
-      `Block ${name}? They'll be removed from your friends, won't be able to message you, and won't be able to find you again.`
-    );
+    const ok = await ask({
+      title: `Block ${name}?`,
+      body: 'They’ll be removed from your friends, won’t be able to message you, and won’t be able to find you again.',
+      yes: 'Block', danger: true,
+      classic: `Block ${name}? They'll be removed from your friends, won't be able to message you, and won't be able to find you again.`,
+    });
     if (!ok) return;
     try {
       await blockUser(userId, friendId);
@@ -695,7 +702,12 @@ function Conversation({
               </div>
             </div>
           </div>
-          <div className="fc-menu-wrap" ref={headMenuRef} style={{ marginLeft: 'auto' }}>
+          {onOpenCard && ovr != null && (
+            <button type="button" className="dm-head-ovr" onClick={onOpenCard} aria-label={`${first}'s card, rated ${ovr}`} data-testid="dm-head-ovr">
+              {ovr}
+            </button>
+          )}
+          <div className="fc-menu-wrap" ref={headMenuRef} style={{ marginLeft: onOpenCard && ovr != null ? 0 : 'auto' }}>
             <button
               type="button"
               className="msg-close dm-iconbtn"

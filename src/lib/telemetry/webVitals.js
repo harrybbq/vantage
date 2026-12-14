@@ -20,6 +20,7 @@
 import { shouldSample, clsFromShifts, makeInpTracker, deviceClass, shapeBeacon } from './vitalsShape.js';
 import { apiUrl } from '../authFetch.js';
 import { isNativeApp } from '../native/platform';
+import { whenNoticeAccepted } from '../consent/cookieNotice.js';
 
 const ENDPOINT = '/.netlify/functions/vitals-beacon';
 const SAMPLE_RATE = 0.2;
@@ -84,6 +85,9 @@ function install() {
   window.addEventListener('pagehide', send, { capture: true });
 }
 
+// Not strictly necessary, so it waits for the cookie notice's "Got it"
+// (legal audit, 2026-12-14). Entries are buffered, so a page that is
+// accepted after it loaded still reports its paint timings.
 try {
-  if (import.meta.env.PROD && !isNativeApp()) install();
+  if (import.meta.env.PROD && !isNativeApp()) whenNoticeAccepted(install);
 } catch { /* never let measurement throw */ }

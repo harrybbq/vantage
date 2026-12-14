@@ -62,7 +62,14 @@ const TIME_SPACING_MS = 7 * DAY_MS;
 const SAVINGS_MIN_TARGET = 10;     // £
 const SAVINGS_TOTAL_CAP = 25_000;  // £
 const TRACKER_HISTORY_DAYS = 30;   // window for log-density signal
-const CATEGORIES = ['brain', 'finance', 'fitness', 'social'];
+// Finance left the rating on 2026-12-14 (owner: the public app is about
+// health, habits, planning and organising; money is the owner's only).
+// Its points are still worked out (derivePoints, categoryBreakdown) so
+// old prestige baselines and the record read the same, but they count
+// toward nothing: OVR is built from these three, and `finance` reads 1
+// wherever a rating object is passed around, so the snapshot column and
+// older app versions keep their shape. Nothing in anyone's state changes.
+const CATEGORIES = ['brain', 'fitness', 'social'];
 
 function clamp(n, lo = 1, hi = 99) {
   return Math.max(lo, Math.min(hi, Math.round(n)));
@@ -112,9 +119,11 @@ function ymd(d) {
  * is why FORMULA_EPOCH_ISO in get-leaderboard.js is bumped with them.
  */
 const OVR_FULL = 170;
-const BREADTH_WEIGHTS = [1, 0.5, 0.35, 0.25];
-// An even all-rounder's four categories reach 99 together with OVR.
-const PILLAR_FULL = OVR_FULL / BREADTH_WEIGHTS.reduce((a, b) => a + b, 0);
+const BREADTH_WEIGHTS = [1, 0.5, 0.35];
+// Set when there were four categories (OVR_FULL / 2.1, where an even
+// all-rounder's four reached 99 together with OVR) and kept when Finance
+// left, so nobody's Brain, Fitness or Social number moved.
+const PILLAR_FULL = OVR_FULL / 2.1;
 const CURVE = 0.75;
 
 // Rounded DOWN, so 99 means the bar is full — every point of the climb
@@ -500,7 +509,7 @@ export function ratingsFromPoints(pts, baseline = {}) {
   const adj = climbPoints(pts, baseline);
   return {
     brain:   toRating(adj.brain, PILLAR_FULL),
-    finance: toRating(adj.finance, PILLAR_FULL),
+    finance: 1,   // retired 2026-12-14, see CATEGORIES
     fitness: toRating(adj.fitness, PILLAR_FULL),
     social:  toRating(adj.social, PILLAR_FULL),
     ovr:     toRating(ovrPoints(adj), OVR_FULL),

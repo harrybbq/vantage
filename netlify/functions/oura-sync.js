@@ -69,7 +69,9 @@ exports.handler = async (event) => {
       statusCode: 502,
       headers: CORS,
       body: JSON.stringify({
-        error: e.message || 'oura sync failed',
+        // Only messages written for people (they carry an Oura status) reach
+        // the app; anything unexpected stays in the log (security audit).
+        error: e.ouraStatus !== undefined ? e.message : 'Oura sync failed. Try again in a little while.',
         reconnect: e.ouraStatus === 400 || e.ouraStatus === 401,
       }),
     };

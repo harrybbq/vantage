@@ -111,9 +111,39 @@ export function dayLabel(iso, today) {
 }
 
 /**
+ * The calorie bar cut into the day's blocks (mockup "Notices, Food, Vitals,
+ * Social", Food A): the bar said how much and never when. One piece a
+ * block, in the order eaten, on the same scale as barOf (the target is
+ * MARK of the way along). A day far past its target is squeezed to fit the
+ * track, pieces keeping their proportions.
+ * → [{ key, w }] with w a fraction of the track; [] with no target.
+ */
+export function segmentsOf(groups, goal) {
+  const g = num(goal);
+  const rows = (Array.isArray(groups) ? groups : []).filter(x => x && num(x.kcal) > 0);
+  if (!(g > 0) || !rows.length) return [];
+  const raw = rows.map(x => ({ key: x.key, w: (num(x.kcal) / g) * MARK }));
+  const total = raw.reduce((s, x) => s + x.w, 0);
+  const k = total > 1 ? 1 / total : 1;
+  return raw.map(x => ({ key: x.key, w: x.w * k }));
+}
+
+/** What the page leads with: what is left, or how far over. */
+export function leftOf(value, goal) {
+  const g = num(goal);
+  if (!(g > 0)) return null;
+  const d = Math.round(g - Math.max(0, num(value)));
+  return { n: Math.abs(d), over: d < 0 };
+}
+
+/**
  * The seven days ending at `day`, from the % history the food section
- * writes (S.macroHistory[date].cal) → [{ key, label, pct | null, on, sel, future }].
- * `on`: within 15 % of the calorie target, DietPanel's own band.
+ * writes (S.macroHistory[date] = { cal, pro, … }) →
+ * [{ key, label, pct | null, on, state, pro, sel, future }].
+ * `on`: within 15 % of the calorie target, DietPanel's own band; `state`
+ * says which side a day outside it fell ('under' | 'on' | 'over' | 'none').
+ * `pro`: protein reached its target that day (true / false), or null when
+ * the history has none.
  */
 export function weekOf(history, day, today = day) {
   const hist = history && typeof history === 'object' ? history : {};
@@ -122,7 +152,93 @@ export function weekOf(history, day, today = day) {
     const key = shiftDay(day, -i);
     const raw = hist[key] && hist[key].cal;
     const pct = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw);
-    out.push({ key, label: DOW[parse(key).getDay()], pct, on: pct != null && pct >= 85 && pct <= 115, sel: key === day, future: key > today });
+    const on = pct != null && pct >= 85 && pct <= 115;
+    const p = hist[key] && hist[key].pro;
+    out.push({
+      key, label: DOW[parse(key).getDay()], pct, on,
+      state: pct == null ? 'none' : on ? 'on' : pct > 115 ? 'over' : 'under',
+      pro: p == null || !Number.isFinite(Number(p)) ? null : Number(p) >= 100,
+      sel: key === day, future: key > today,
+    });
   }
   return out;
+}
+
+/**
+ * The week in words (Food C): the chart made you judge seven bars against
+ * a line by eye. Counts only days that have a record.
+ * → { days, on, pro, proDays, title, sub } ; title '' when nothing is logged.
+ */
+export function weekWords(week) {
+  const has = (Array.isArray(week) ? week : []).filter(w => w && w.pct != null);
+  const on = has.filter(w => w.on).length;
+  const proHas = has.filter(w => w.pro != null);
+  const pro = proHas.filter(w => w.pro).length;
+  const avg = has.length ? Math.round(has.reduce((s, w) => s + w.pct, 0) / has.length) : null;
+  if (!has.length) return { days: 0, on: 0, pro: 0, proDays: 0, title: '', sub: '' };
+  const n = has.length;
+  const title = `${on} of ${n} ${n === 1 ? 'day' : 'days'} on target`;
+  const parts = [];
+  if (proHas.length) parts.push(`Protein met on ${pro}`);
+  parts.push(`Averaging ${avg}% of target`);
+  return { days: n, on, pro, proDays: proHas.length, title, sub: `${parts.join('. ')}.` };
+}
+
+/** One day of the week, said: "Sat 5 Dec: 109% of target, protein met." */
+export function dayWords(w) {
+  if (!w || w.pct == null) return 'Nothing logged.';
+  const cal = w.state === 'on' ? `${w.pct}% of target, on target` : w.state === 'over' ? `${w.pct}% of target, over` : `${w.pct}% of target, under`;
+  return `${cal}${w.pro == null ? '' : w.pro ? ', protein met' : ', protein short'}.`;
+}
+
+/* ── Adding a known food (Food B): see it before you add it ── */
+
+const FOOD_FIELDS = ['calories', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g', 'sugar_g', 'sodium_mg'];
+const r1 = v => Math.round(v * 10) / 10;
+
+/**
+ * Does this food carry its own numbers? A search result, a recent or a
+ * barcode does; a blank "type it in", a saved meal of several items or a
+ * row with no serving does not, and those keep the full form.
+ */
+export function isKnownFood(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f.items)) return false;
+  const name = typeof f.food_name === 'string' && f.food_name.trim();
+  const serving = Number(f.serving_g), kcal = Number(f.calories);
+  return !!name && Number.isFinite(serving) && serving > 0 && f.calories != null && f.calories !== '' && Number.isFinite(kcal) && kcal >= 0;
+}
+
+/** The same food at another amount: every number moves in proportion. Calories whole, the rest to 0.1. */
+export function scaleFood(f, amount) {
+  const base = Number(f && f.serving_g) > 0 ? Number(f.serving_g) : 100;
+  const a = Math.max(0, num(amount));
+  const k = a / base;
+  const out = { ...f, serving_g: a };
+  for (const key of FOOD_FIELDS) {
+    const v = num(f && f[key]) * k;
+    out[key] = key === 'calories' || key === 'sodium_mg' ? Math.round(v) : r1(v);
+  }
+  return out;
+}
+
+/** A few amounts to tap, worked out from the food's own serving: half, one, one and a half, two. Rounded to 5. */
+export function amountsFor(base) {
+  const b = Math.max(1, Math.round(num(base)) || 100);
+  const five = v => Math.max(5, Math.round(v / 5) * 5);
+  return [...new Set([five(b / 2), b, five(b * 1.5), five(b * 2)])].sort((x, y) => x - y);
+}
+
+/**
+ * Where the day lands if `add` is logged.
+ * rows: [{ name, unit, value, goal, floor, field }] (the day so far).
+ * → [{ name, unit, goal, cur, next, from, to, state }] with from/to as
+ * fractions of the track (barOf's scale) and state as barOf's for `next`.
+ */
+export function previewOf(rows, add) {
+  return (Array.isArray(rows) ? rows : []).map(r => {
+    const cur = Math.max(0, num(r.value)), plus = Math.max(0, num(add && add[r.field]));
+    const next = cur + plus;
+    const a = barOf(cur, r.goal, { floor: !!r.floor }), b = barOf(next, r.goal, { floor: !!r.floor });
+    return { name: r.name, unit: r.unit || '', goal: num(r.goal), cur, next, from: a.fill, to: b.fill, state: b.state };
+  });
 }

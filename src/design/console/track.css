@@ -77,7 +77,7 @@ html[data-design="console"] .cx-track-viewchip { height: 36px; color: var(--cx-t
 html[data-design="console"] .cx-track-menu {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 150px;
   display: flex; flex-direction: column; padding: 4px;
-  background: var(--cx-s1); border: 1px solid var(--cx-line-strong); border-radius: var(--cx-r-cell); box-shadow: var(--cx-shadow);
+  background: var(--cx-s1); border: 1px solid var(--cx-line-strong); border-radius: var(--cx-r-panel); box-shadow: var(--cx-shadow);
 }
 html[data-design="console"] .cx-track-menu button {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

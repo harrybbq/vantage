@@ -99,7 +99,7 @@ const RULES = {
   // goal. Any one of the three gives it something to pin.
   'goals': {
     ready: S => has(S.achievements) || has(S.savings) || !!(S.bodyGoal && S.bodyGoal.targetKg),
-    need: 'Add an achievement or a savings goal first',
+    need: 'Add a goal first',
     where: WHERE.achievements,
   },
   // Mirrors MacrosBody. The widget reads the nutrition tables, which

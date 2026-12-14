@@ -264,11 +264,11 @@ html[data-design="console"] .cx-sweep-swatch { position: relative; display: bloc
 html[data-design="console"] .cx-sweep-swatch > i { position: absolute; display: block; border-radius: 4px; }
 html[data-design="console"] .cx-sweep-swatch > i:first-child { left: 10px; top: 10px; right: 40%; height: 14px; }
 html[data-design="console"] .cx-sweep-swatch > i:last-child { left: 10px; top: 30px; width: 30%; height: 10px; }
-html[data-design="console"] .cx-sweep-swatch.is-cream-pro { background: #EEEDE9; border: 1px solid #DDDAD3; }        /* Paper bg / line */
-html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:first-child { background: #FBFBF9; border: 1px solid #DDDAD3; } /* Paper s1 */
+html[data-design="console"] .cx-sweep-swatch.is-cream-pro { background: #F3EBDD; border: 1px solid #DDD2BD; }        /* Paper bg / line */
+html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:first-child { background: #FBF6EC; border: 1px solid #DDD2BD; } /* Paper s1 */
 html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:last-child { background: #1A7A4A; }                      /* default accent fill */
-html[data-design="console"] .cx-sweep-swatch.is-dark-os { background: #0E0E0C; border: 1px solid #2A2926; }           /* Dark bg / line */
-html[data-design="console"] .cx-sweep-swatch.is-dark-os > i:first-child { background: #151513; border: 1px solid #2A2926; }  /* Dark s1 */
+html[data-design="console"] .cx-sweep-swatch.is-dark-os { background: #0A120E; border: 1px solid #22302A; }           /* Dark bg / line */
+html[data-design="console"] .cx-sweep-swatch.is-dark-os > i:first-child { background: #101A15; border: 1px solid #22302A; }  /* Dark s1 */
 html[data-design="console"] .cx-sweep-swatch.is-dark-os > i:last-child { background: #1A7A4A; }                       /* default accent fill */
 html[data-design="console"] .cx-sweep-schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--cx-sp-8); }
 html[data-design="console"] .cx-sweep-scheme {
@@ -493,3 +493,19 @@ html[data-design="console"] :is(.sb-detail-bar-fill, .sb-headline-bar-fill) { tr
 @media (prefers-reduced-motion: reduce) {
   html[data-design="console"] :is(.sb-vessel-fill, .sb-detail-bar-fill, .sb-headline-bar-fill) { transition: none; }
 }
+
+/* Rows that scroll sideways fade at their end, so you can see there is more
+   (design audit, 2026-12-14). The last item keeps clear of the fade. */
+html[data-design="console"] :is(.cx-fd-chips, .cx-rw-chips, .cx-sweep-div-rail) {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+html[data-design="console"] :is(.cx-fd-chips, .cx-rw-chips, .cx-sweep-div-rail) > :last-child { margin-right: 20px; }
+
+/* Product and food pictures shot on white: on cream the white melts into
+   the tile; on dark, where that would sink them, they sit on a cream plate. */
+html[data-design="console"]:not([data-theme="dark-os"]) .cx-rw-thumb img { mix-blend-mode: multiply; object-fit: contain; padding: 3px; box-sizing: border-box; }
+html[data-design="console"][data-theme="dark-os"] .cx-rw-thumb:has(img) { background: #FBF6EC; }
+html[data-design="console"][data-theme="dark-os"] .cx-rw-thumb img { object-fit: contain; padding: 3px; box-sizing: border-box; }
+html[data-design="console"]:not([data-theme="dark-os"]) .cx-ff-row > div:first-child img { mix-blend-mode: multiply; }
+html[data-design="console"][data-theme="dark-os"] .cx-ff-row > div:first-child:has(img) { background: #FBF6EC !important; }

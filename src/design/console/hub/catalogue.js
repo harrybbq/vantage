@@ -10,6 +10,7 @@
  */
 import { WIDGET_META } from '../../../components/mobile/MobileWidget';
 import { PRIMES, PRIME_IDS, primeOf, primeType } from '../../../lib/hub/primeBlocks';
+import { isMoneyWidget } from '../../../lib/money/gate';
 import { APP_PRESETS, visibleAppPresets } from '../../../data/appPresets';
 import { tradingWidgetAvailable } from '../../../lib/trading/enabled';
 
@@ -55,6 +56,18 @@ export function allowType(type, { isOwner = false } = {}) {
   if (PRESET_IDS.has(type)) return visibleAppPresets().some(p => p.id === type);
   return true;
 }
+
+/**
+ * Is this item drawn on the hub? Build and owner gates, plus Money, which
+ * is the owner's only. A hidden item is KEPT in the stored grid: this
+ * decides drawing, never storage (seedHubGrid still uses allowType).
+ */
+export function shownType(type, { isOwner = false, money = false } = {}) {
+  return allowType(type, { isOwner }) && (money || !isMoneyWidget(type));
+}
+
+/** The section cards this account may add (Savings is the owner's only). */
+export const pickablePrimes = money => PRIME_IDS.filter(k => money || !isMoneyWidget(primeType(k)));
 
 /** The classic types offered in the Add sheet, in the classic pickers' order. */
 export function classicPickerTypes({ isOwner = false } = {}) {

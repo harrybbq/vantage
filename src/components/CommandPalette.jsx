@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useMoney } from '../lib/money/MoneyContext';
 import { Command } from 'cmdk';
 import { motion, AnimatePresence } from 'framer-motion';
 import { backdropClose } from '../utils/backdropClose';
@@ -36,6 +37,7 @@ function Cmd({ label, hint, onSelect }) {
 }
 
 export default function CommandPalette({ open, onClose, navigate, openModal, S, sections = false }) {
+  const moneyOn = useMoney();   // Money is the owner's only
   const [search, setSearch] = useState('');
 
   // Reset search on open
@@ -111,7 +113,7 @@ export default function CommandPalette({ open, onClose, navigate, openModal, S, 
                     <>
                       <Cmd label="Go to Calendar" hint={['3']} onSelect={() => go(() => navigate('track'))} />
                       <Cmd label="Go to Goals" hint={['2']} onSelect={() => go(() => navigate('achievements'))} />
-                      <Cmd label="Go to Money" onSelect={() => go(() => navigate('achievements', 'savings'))} />
+                      {moneyOn && <Cmd label="Go to Money" onSelect={() => go(() => navigate('achievements', 'savings'))} />}
                       <Cmd label="Go to Rewards" hint={['4']} onSelect={() => go(() => navigate('shop'))} />
                       <Cmd label="Go to Food" onSelect={() => go(() => navigate('diet'))} />
                       <Cmd label="Go to Vitals" onSelect={() => go(() => navigate('vitals'))} />

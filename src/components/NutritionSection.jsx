@@ -15,6 +15,20 @@ import { useSubscriptionContext } from '../context/SubscriptionContext';
 import { backdropClose } from '../utils/backdropClose';
 import { planDayFor, planGoalFor, planBadge } from '../lib/plan/planDay';
 import { FLOOR_MACROS } from '../data/trainingProgramme';
+import { wasSaid, markSaid } from '../lib/diet/goalSaid';
+import { isKnownFood, isFloor } from '../lib/diet/foodDay';
+import { ask } from '../lib/ask';
+
+/** A food goal is announced for today only, and once a day on this device
+ *  (it used to be said again on every visit to the page). */
+function saysGoal(date, which) {
+  if (date !== getTodayStr()) return false;
+  let storage = null;
+  try { storage = window.localStorage; } catch { /* no storage: say it, as before */ }
+  if (wasSaid(storage, date, which)) return false;
+  markSaid(storage, date, which);
+  return true;
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function fmt(n) {
@@ -275,7 +289,7 @@ function useDesktop() {
 }
 
 // ── Main NutritionSection ────────────────────────────────────────────────
-export default function NutritionSection({ userId, S, selectedDate, calYear, calMonth, onShowCoinToast, onMonthDataReady, onOpenModal, update, view: View = null, onDate = null }) {
+export default function NutritionSection({ userId, S, selectedDate, calYear, calMonth, onShowCoinToast, onMonthDataReady, onOpenModal, update, view: View = null, addView: AddView = null, findView: FindView = null, formView: FormView = null, onDate = null }) {
   const date = selectedDate || getTodayStr();
   const { macros: rawMacros, summary, logEntries, monthSummary, loading, reload, recalcSummary, loadMonth } = useNutrition(userId, date);
 
@@ -297,6 +311,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [showFoodSheet, setShowFoodSheet] = useState(false);
   const [showFoodSearch, setShowFoodSearch] = useState(false);
+  const [knownFood, setKnownFood] = useState(null);   // a food with its own numbers, for the host's short add (addView)
   const [foodPrefill, setFoodPrefill] = useState(null);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const goalHitRef = useRef({});
@@ -306,6 +321,8 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   // allowance the server enforces (see lib/diet/aiScanQuota.js).
   const canUseCamera = true;
   const [freshId, setFreshId] = useState(null);
+  const FindSheet = FindView || FoodSearch;
+  const FormSheet = FormView || FoodLogSheet;
 
   /* Saved meals — one set of writes for both the phone sheet and the
      desktop panel. Re-saving a meal by the same name replaces the old
@@ -331,8 +348,9 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
 
   /** Re-log a frequent food exactly as it was last logged. No sheet:
       the whole point of the list is that it takes one tap. */
-  async function quickAdd(row) {
+  async function quickAdd(row, opts) {
     if (!userId || !row) return;
+    const source = opts && typeof opts.source === 'string' ? opts.source : 'again';
     const { error } = await supabase.from('nutrition_log').insert({
       user_id: userId,
       log_date: date,
@@ -348,7 +366,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
       sugar_g: row.sugar_g || 0,
       sodium_mg: row.sodium_mg || 0,
       additional_nutrients: row.additional_nutrients || {},
-      source: 'again',
+      source,
     });
     if (error) { window.alert('Could not log that — try again.'); return; }
     await recalcSummary(date);
@@ -378,26 +396,28 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
     onMonthDataReady?.(monthSummary);
   }, [monthSummary, onMonthDataReady]);
 
-  // Goal hit detection
+  // Goal hit detection. A host view (the new design's food page) says a
+  // goal on its own bars (the tick, the mark), so it sends no notice.
   useEffect(() => {
+    if (View) return;
     if (!summary || !macros.length) return;
     const calMacro = macros.find(m => m.name === 'Calories');
     const protMacro = macros.find(m => m.name === 'Protein');
     if (calMacro && calMacro.daily_goal > 0) {
       const ratio = summary.calories / calMacro.daily_goal;
-      if (ratio >= 0.8 && ratio <= 1.1 && !goalHitRef.current[date + '_cal']) {
+      if (ratio >= 0.8 && ratio <= 1.1 && !goalHitRef.current[date + '_cal'] && saysGoal(date, 'cal')) {
         goalHitRef.current[date + '_cal'] = true;
         onShowCoinToast?.('Calorie goal hit!', false);
       }
     }
     if (protMacro && protMacro.daily_goal > 0) {
       const ratio = summary.protein_g / protMacro.daily_goal;
-      if (ratio >= 0.9 && !goalHitRef.current[date + '_prot']) {
+      if (ratio >= 0.9 && !goalHitRef.current[date + '_prot'] && saysGoal(date, 'prot')) {
         goalHitRef.current[date + '_prot'] = true;
         onShowCoinToast?.('Protein goal hit!', false);
       }
     }
-  }, [summary, macros, date, onShowCoinToast]);
+  }, [summary, macros, date, onShowCoinToast, View]);
 
   // Macro % history — simplify each day's summary to "% of goal hit"
   // per core macro and persist it in synced state
@@ -445,7 +465,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   async function handleDeleteMacro(macro, { asked = false } = {}) {
     if (macro.is_default) return;
     // `asked`: the caller has its own confirm step (the console's targets sheet).
-    if (!asked && !window.confirm(`Delete "${macro.name}" macro?`)) return;
+    if (!asked && !(await ask({ title: `Delete the ${macro.name} target?`, yes: 'Delete', danger: true, classic: `Delete "${macro.name}" macro?` }))) return;
     await supabase.from('nutrition_macros').delete().eq('id', macro.id);
     setMenuMacro(null);
     reload();
@@ -542,7 +562,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
         onOpenGoals={() => setGoalsOpen(o => !o)}
         onQuickAdd={quickAdd}
         onDeleteEntry={async (entry) => {
-          if (!window.confirm(`Remove ${entry.food_name}?`)) return;
+          if (!(await ask({ title: `Remove ${entry.food_name}?`, yes: 'Remove', danger: true }))) return;
           await supabase.from('nutrition_log').delete().eq('id', entry.id);
           await recalcSummary(date);
           reload();
@@ -670,8 +690,11 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
         />
       )}
 
+      {/* The new design hands its own search (findView: search first) and
+          form (formView: the short one); both run on the same hooks as
+          classic's FoodSearch and FoodLogSheet, with the same props. */}
       {!desktop && showFoodSearch && (
-        <FoodSearch
+        <FindSheet
           onClose={() => setShowFoodSearch(false)}
           onOpenModal={onOpenModal}
           userId={userId}
@@ -679,14 +702,32 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
           onDeleteMeal={deleteMeal}
           onSelectFood={(prefill) => {
             setShowFoodSearch(false);
+            // A host may give known foods a shorter way in (the new design's
+            // FoodAdd: an amount and a preview). Anything without its own
+            // numbers, and "type it in", keeps the form.
+            if (AddView && isKnownFood(prefill)) { setKnownFood(prefill); return; }
             setFoodPrefill(prefill || null);
             setShowFoodSheet(true);
           }}
         />
       )}
 
+      {AddView && knownFood && (
+        <AddView
+          food={knownFood}
+          rows={['Calories', 'Protein', 'Carbs', 'Fat'].map(name => macros.find(m => m.name === name)).filter(Boolean).map(m => ({
+            name: m.name, unit: m.unit, value: getMacroValue(summary, m), goal: m.daily_goal,
+            floor: isFloor(m.name, { planned: !!m.plannedGoal, planFloors: FLOOR_MACROS }),
+            field: { Calories: 'calories', Protein: 'protein_g', Carbs: 'carbs_g', Fat: 'fat_g' }[m.name],
+          }))}
+          onClose={() => setKnownFood(null)}
+          onDetails={() => { const f = knownFood; setKnownFood(null); setFoodPrefill(f); setShowFoodSheet(true); }}
+          onAdd={async row => { await quickAdd({ ...row, meal_type: row.meal_type || 'snack' }, { source: row.source || 'search' }); setKnownFood(null); }}
+        />
+      )}
+
       {showFoodSheet && (
-        <FoodLogSheet
+        <FormSheet
           userId={userId}
           logDate={date}
           prefill={foodPrefill}

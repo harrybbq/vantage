@@ -72,6 +72,14 @@ export default function PaywallModal({ openId, onClose, onManage, onShowToast, o
   const capKey = isOpen ? openId.split(':')[1] : null;
   const cap = capKey ? FREE_CAPS[capKey] : null;
 
+  // Escape closes it, like every other sheet.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const k = e => { if (e.key === 'Escape') onClose?.(); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [isOpen, onClose]);
+
   const [offerings, setOfferings] = useState(null);
   const [offeringsLoading, setOfferingsLoading] = useState(false);
   const [purchasingId, setPurchasingId] = useState(null);
@@ -255,7 +263,7 @@ export default function PaywallModal({ openId, onClose, onManage, onShowToast, o
               <PaywallFeature icon={<Icon name="zap" size={15} />} title="Proactive nudges" sub="Coach spots patterns in your week and nudges before you slip." />
               <PaywallFeature icon={<Icon name="sparkles" size={15} />} title="Daily brief + weekly review" sub="3-line focus / watch / micro action every morning. Sundays: a deep look back." />
               <PaywallFeature icon={<Icon name="infinity" size={15} />} title="No caps on your lists" sub="Habits, achievements, trackers, holidays, links — no free-plan limits. AI features keep a fair daily limit." />
-              <PaywallFeature icon={<Icon name="palette" size={15} />} title="Accent colours + full history" sub="Twelve accents, a colour of your own, your entire year of data." />
+              <PaywallFeature icon={<Icon name="palette" size={15} />} title="Accent colours" sub="Twelve accents and a colour of your own." />
             </div>
 
             {/* Storefront — three package cards. Replaces the single
@@ -308,6 +316,12 @@ export default function PaywallModal({ openId, onClose, onManage, onShowToast, o
                   </button>
                 )}
               </div>
+            )}
+
+            {/* Once the prices show there was no way out but the backdrop
+                (legal audit, 2026-12-14): a plain one, every time. */}
+            {useStorefront && !hasPro && (
+              <button type="button" className="btn btn-ghost paywall-notnow" onClick={onClose}>Not now</button>
             )}
 
             {error && (

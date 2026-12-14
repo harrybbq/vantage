@@ -15,6 +15,10 @@ import { useCallback, useEffect, useState } from 'react';
 // can do it without mounting this hook and fetching a whole board.
 import { callGroups as call, boardCache as cache, CACHE_TTL_MS } from '../lib/groups/api';
 
+/** A board being fetched, by cache key: two views of the same board on one
+ *  page (the League's group and its division) share the request. */
+const inflight = new Map();
+
 export function useGroups(division = null) {
   const key = String(division ?? 'mine');
   const cached = cache.get(key);
@@ -31,7 +35,12 @@ export function useGroups(division = null) {
     }
     setLoading(true); setError(null);
     try {
-      const body = await call(division ? { action: 'board', division } : { action: 'board' });
+      let pending = inflight.get(key);
+      if (!pending) {
+        pending = call(division ? { action: 'board', division } : { action: 'board' }).finally(() => inflight.delete(key));
+        inflight.set(key, pending);
+      }
+      const body = await pending;
       cache.set(key, { ts: Date.now(), data: body });
       setData(body);
     } catch (e) {

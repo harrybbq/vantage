@@ -489,7 +489,11 @@ function UndoToast({ undo, onUndo, onDone, btnRef }) {
   );
 }
 
-export default function ShopSection({ S, update, active, onOpenModal, onShowCoinToast }) {
+// `view`: the new design hands its own page in (design/console/sweep/
+// Rewards.jsx), the way FoodDay is handed to NutritionSection. This
+// section keeps every write (the one coin path, the price checks,
+// delete with Undo); the view only draws, and calls back.
+export default function ShopSection({ S, update, active, onOpenModal, onShowCoinToast, view: View = null }) {
   const { shopItems, shopCategories, shopFilter, coins } = S;
   // Settings → Goals → Shopping coins. Absent means required, so no
   // existing account changes behaviour.
@@ -1116,6 +1120,26 @@ export default function ShopSection({ S, update, active, onOpenModal, onShowCoin
       ))}
     </div>
   );
+
+  if (View) {
+    return (
+      <section id="shop" className={`section${active ? ' active' : ''}`}>
+        <View
+          items={shopItems}
+          categories={shopCategories}
+          coins={coins}
+          requireCoins={requireCoins}
+          onGet={id => applyBought([id], true)}
+          onPutBack={id => applyBought([id], false)}
+          onEdit={handleEditItem}
+          onAdd={() => onOpenModal('addShopModal')}
+          onAddCategory={() => onOpenModal('addCategoryModal')}
+          onDeleteCategory={handleDeleteCategory}
+        />
+        <UndoToast undo={undo} onUndo={runUndo} onDone={clearUndo} btnRef={undoBtnRef} />
+      </section>
+    );
+  }
 
   return (
     <section id="shop" className={`section${active ? ' active' : ''}`}>

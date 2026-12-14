@@ -2,16 +2,17 @@ export const DEFAULT_STATE = {
   profile: { name: '', tagline: '', photo: null },
   links: [],
   achievements: [
-    { id: 'a1', name: 'Save £10,000', desc: 'Build emergency fund', icon: '💰', x: 40, y: 40, completed: false, coins: 100, category: 'finance' },
-    { id: 'a2', name: 'Buy a House', desc: 'Get on the property ladder', icon: '🏠', x: 370, y: 40, completed: false, locked: true, coins: 500, category: 'finance' },
-    { id: 'a3', name: 'Run 5K', desc: 'Complete a 5K run', icon: '🏃', x: 40, y: 210, completed: false, coins: 50, category: 'fitness' },
-    { id: 'a4', name: 'Run 10K', desc: 'Build up to 10K', icon: '🏅', x: 370, y: 210, completed: false, locked: true, coins: 80, category: 'fitness' },
+    // New accounts only. The money examples (a1 "Save £10,000", a2 "Buy a
+    // House") and the "Amount Saved" tracker (t3) stopped being seeded on
+    // 2026-12-09, when Money became the owner's only. Accounts that have
+    // them keep them; their ids stay known as seeds (lib/state/meaningful.js).
+    { id: 'a3', name: 'Run 5K', desc: 'Complete a 5K run', icon: '🏃', x: 40, y: 40, completed: false, coins: 50, category: 'fitness' },
+    { id: 'a4', name: 'Run 10K', desc: 'Build up to 10K', icon: '🏅', x: 370, y: 40, completed: false, locked: true, coins: 80, category: 'fitness' },
   ],
-  connections: [['a1', 'a2'], ['a3', 'a4']],
+  connections: [['a3', 'a4']],
   trackers: [
     { id: 't1', name: 'Gym Session', type: 'boolean', color: '#1a7a4a', weeklyTarget: 3, weeklyCoins: 15, category: 'fitness' },
     { id: 't2', name: 'Protein Goal', type: 'boolean', color: '#2a9e62', weeklyTarget: 5, weeklyCoins: 10, category: 'fitness' },
-    { id: 't3', name: 'Amount Saved', type: 'number', unit: '£', goal: 500, color: '#c8970a', category: 'finance' },
   ],
   logs: {},
   // Where a log entry came from, parallel to `logs`:

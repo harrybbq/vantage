@@ -4,7 +4,7 @@
   functions = "netlify/functions"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"   # 20 reached end of life in April 2026; CI already builds on 22
   # Netlify's secrets scanner (enabled by default since 2024) blocks
   # deploys when it finds env-var values in the build output. That's
   # the right behavior for server secrets, but VITE_* vars are

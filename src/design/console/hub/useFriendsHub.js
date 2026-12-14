@@ -25,6 +25,7 @@ import { bumpConversation, clearUnread, previewText } from '../../../lib/friends
 import { useMutes } from '../../../lib/friends/useMutes';
 import { silenceFriends } from '../../../lib/friends/mutes';
 import { announceBlocked } from '../../../components/friends/StayingSafe';
+import { ask } from '../../../lib/ask';
 
 const POLL_MS = 60_000;
 
@@ -157,12 +158,12 @@ export function useFriendsHub({ userId, hasPro }) {
   }, []);
 
   const block = useCallback(async f => {
-    if (!window.confirm(`Block ${f.name}? They'll be removed from your friends and won't be able to find you again.`)) return;
+    if (!(await ask({ title: `Block ${f.name}?`, body: 'They’ll be removed from your friends and won’t be able to find you again.', yes: 'Block', danger: true }))) return;
     try { await friends.block(f.id); setSelectedId(null); setThread(null); announceBlocked(f); }
     catch (e) { window.alert(e.message || 'Could not block.'); }
   }, [friends]);
   const unfriend = useCallback(async f => {
-    if (!window.confirm(`Remove ${f.name} from your friends?`)) return;
+    if (!(await ask({ title: `Remove ${f.name} from your friends?`, yes: 'Remove', danger: true }))) return;
     try { await friends.unfriend(f.id); setSelectedId(null); }
     catch (e) { window.alert(e.message || 'Could not unfriend.'); }
   }, [friends]);

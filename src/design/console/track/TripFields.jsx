@@ -13,6 +13,7 @@ import { selectableGoals } from '../../../lib/holiday/savings';
 import { resizePhoto } from './photo';
 import { photoOf } from './trips';
 import TIcon from './icons';
+import { useMoney } from '../../../lib/money/MoneyContext';
 
 export const STATUS_OPTIONS = [
   { value: 'planning', label: 'Planning' },
@@ -53,7 +54,10 @@ export function CoverField({ value, onChange, idPrefix }) {
 }
 
 export function SavingsPotField({ S, value, onChange, idPrefix }) {
-  const goals = selectableGoals(S);
+  // Savings pots are the owner's only (lib/money/gate.js). A stored link is kept, not cleared.
+  const moneyOn = useMoney();
+  const goals = moneyOn ? selectableGoals(S) : [];
+  if (!moneyOn) return null;
   const linked = goals.find(g => g.id === value) || null;
   return (
     <div className="cx-field">

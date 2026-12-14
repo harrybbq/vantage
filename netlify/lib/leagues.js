@@ -145,7 +145,9 @@ async function fetchBaselines(userIds, { supabaseUrl, serviceKey }, from = weekS
   return out;
 }
 
-const CATEGORIES = ['brain', 'finance', 'fitness', 'social'];
+// Finance left the rating on 2026-12-14: it reads 1 for everyone, so it
+// has no climb. The `finance` key stays in the split (at 0) for older apps.
+const CATEGORIES = ['brain', 'fitness', 'social'];
 
 /**
  * Did this member join on or before the week began?
@@ -185,7 +187,7 @@ function memberScore(profile, baseline, joinedAt = null, from = weekStart()) {
   }
   // Across a prestige: the climb to 99 plus the climb since (ratingsEpoch.js).
   const climb = Math.max(0, climbSince(current, baseOvr, profile?.prestiged_at, baseline?.snapshotted_at));
-  const split = {};
+  const split = { finance: 0 };   // retired category, shape kept for older apps
   const p = Date.parse(profile?.prestiged_at || ''), t = Date.parse(baseline?.snapshotted_at || '');
   const prestigedSince = Number.isFinite(p) && Number.isFinite(t) && p > t;
   for (const c of CATEGORIES) {

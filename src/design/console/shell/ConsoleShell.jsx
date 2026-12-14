@@ -71,7 +71,7 @@ function CoinsChip({ S, onOpen }) {
   }, [total]);
   return (
     <button type="button" className={cx('cx-shell-chip cx-shell-coins', up && 'is-up')} onClick={onOpen} data-admin-target="coins"
-            aria-label={`${fmt(total)} coins${todayLabel ? `, ${todayLabel} today` : ''}. Open coin history`}>
+            aria-label={`${fmt(total)} coins${todayLabel ? `, ${todayLabel} today` : ''}. Open recent`}>
       <Icon name="coin" size={14} strokeWidth={1.75} />
       <span className="cx-num cx-shell-coins-n">{fmt(shown)}</span>
       {todayLabel && <span className={cx('cx-num cx-shell-coins-today', today < 0 && 'is-down')}>{todayLabel}</span>}
@@ -123,8 +123,7 @@ function SocialChips({ counts, navigate }) {
 function waiting(id, counts) {
   if (!counts) return 0;
   if (id === 'social') return counts.requests + counts.unread;
-  if (id === 'friends') return counts.requests;
-  if (id === 'messages') return counts.unread;
+  if (id === 'people') return counts.requests + counts.unread;
   return 0;
 }
 
@@ -280,7 +279,10 @@ function TabBar({ lit, tabs, navigate, goGroup, counts, canAdd, onAdd }) {
                   aria-current={lit === t.id ? 'page' : undefined} data-cx-nav={t.id}
                   onClick={() => { haptic('LIGHT'); if (t.tabs) goGroup(t); else navigate(t.id); }}>
             <span className="cx-shell-tab-ico">
-              <Icon name={t.icon} size={22} strokeWidth={1.75} />
+              {/* The Hub seat is the brand tile: the logo is on screen on every page. */}
+              {t.id === 'hub'
+                ? <Logo tile size={24} className="cx-shell-tab-logo" />
+                : <Icon name={t.icon} size={22} strokeWidth={1.75} />}
               {!!n && <span className="cx-shell-badge cx-num" aria-label={`${n} waiting`}>{upTo9(n)}</span>}
             </span>
             <span className="cx-shell-tab-label">{t.label}</span>

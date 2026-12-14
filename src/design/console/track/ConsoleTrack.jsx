@@ -17,16 +17,17 @@
  * writers (lib/calendar, trips.js ≙ the Holiday section, tick.js ≙
  * QuickLog/TrackSection), so every key written is one classic writes.
  *
- * Vitals is the classic VitalsPanel, mounted as it is and re-skinned
- * from outside by track.css. Food is the classic NutritionSection for
+ * Vitals is its own page since 2026-12-08 (Vitals.jsx: readings against
+ * the usual range, a detail chart, the fortnight in strips, findings in
+ * words); classic's VitalsPanel is no longer mounted here, only its
+ * entry modal. Food is the classic NutritionSection for
  * its data and every way of logging, with the day itself drawn by
  * FoodDay (bars, the day grouped by time, its own day switcher, which
  * moves the same selected day the calendar uses).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { Panel, Button, Segmented, Sheet } from '../ui';
 import NutritionSection from '../../../components/NutritionSection';
-import VitalsPanel from '../../../components/track/VitalsPanel';
 import AutoFillModal from '../../../components/track/AutoFillModal';
 import VisitedTab from '../../../components/holiday/VisitedTab';
 import { getTodayStr } from '../../../utils/helpers';
@@ -48,9 +49,14 @@ import AddSheet from './AddSheet';
 import ManageTrackers from './ManageTrackers';
 import TIcon from './icons';
 import { openInDeviceCalendar } from '../../../lib/calendar/deviceSource';
-import PayIndicator from '../../../components/pay/PayIndicator';
+import { PayIndicator } from '../../../components/savings/lazy';
+import { useMoney } from '../../../lib/money/MoneyContext';
 import TopBarActions from '../shell/TopBarActions';
 import FoodDay from './FoodDay';
+import FoodAdd from './FoodAdd';
+import FoodFind from './FoodFind';
+import FoodForm from './FoodForm';
+import Vitals from './Vitals';
 
 const VIEWS = [
   { value: 'month', label: 'Month' },
@@ -103,6 +109,7 @@ function ViewMenu({ value, onChange }) {
 export default function ConsoleTrack({
   S, update, userId, isOwner, onOpenModal, onOpenPaywall, onShowCoinToast, activeSub = null, initialView = 'month', forceTab = null,
 }) {
+  const moneyOn = useMoney();   // bills and pay day are the owner's only
   const wide = useWide(1024);
   const today = getTodayStr();
   // forceTab: the 'holiday' route is always the calendar (ConsoleHoliday).
@@ -203,7 +210,7 @@ export default function ConsoleTrack({
                 <h2 className="cx-track-title" aria-live="polite">{title}</h2>
                 <Button variant="ghost" iconOnly icon="chevron-right" label={`Next ${unit}`} onClick={() => step(1)} />
                 {wide && <Button className="cx-track-todaybtn" onClick={goToday}>Today</Button>}
-                {wide && view !== 'year' && <PayIndicator S={S} onEdit={d => add(d, 'pay')} />}
+                {moneyOn && wide && view !== 'year' && <Suspense fallback={null}><PayIndicator S={S} onEdit={d => add(d, 'pay')} /></Suspense>}
                 <span className="cx-track-sp" />
                 {owner && wide && shiftToggle}
                 {wide
@@ -213,8 +220,8 @@ export default function ConsoleTrack({
                   <Button variant="ghost" onClick={goToday}>Today</Button>
                 )}
               </div>
-              {!wide && view !== 'year' && (
-                <div className="cx-track-payrow"><PayIndicator S={S} onEdit={d => add(d, 'pay')} /></div>
+              {moneyOn && !wide && view !== 'year' && (
+                <div className="cx-track-payrow"><Suspense fallback={null}><PayIndicator S={S} onEdit={d => add(d, 'pay')} /></Suspense></div>
               )}
               {view === 'month' && (
                 <MonthGrid S={S} year={ay} month={am} today={today} selected={selected} onSelect={selectDay}
@@ -233,7 +240,7 @@ export default function ConsoleTrack({
                   {view === 'month' && (
                     <span className="cx-track-legend is-inline" aria-hidden="true">
                       {['training', 'social', 'appointment'].map(k => <span key={k}><i style={{ background: kindColour(k) }} />{EVENT_KINDS.find(x => x.id === k).label}</span>)}
-                      <span><i className="is-bill" />Bills</span>
+                      {moneyOn && <span><i className="is-bill" />Bills</span>}
                     </span>
                   )}
                   <p><i aria-hidden="true" />The line under a day is how many trackers you ticked. Trips and multi-day events run across the days they cover.</p>
@@ -244,7 +251,7 @@ export default function ConsoleTrack({
               <div className="cx-track-legend">
                 <span aria-hidden="true"><i className="is-trip" />Trip</span>
                 {['training', 'social'].map(k => <span key={k} aria-hidden="true"><i className="is-dot" style={{ background: kindColour(k) }} />{EVENT_KINDS.find(x => x.id === k).label}</span>)}
-                <span aria-hidden="true"><i className="is-dot is-bill" />Bills</span>
+                {moneyOn && <span aria-hidden="true"><i className="is-dot is-bill" />Bills</span>}
                 <span aria-hidden="true"><i className="is-line" />Trackers done</span>
                 {shiftToggle}
               </div>
@@ -266,14 +273,12 @@ export default function ConsoleTrack({
           {userId
             ? <NutritionSection userId={userId} S={S} update={update} selectedDate={selected === today ? null : selected}
                                 calYear={ay} calMonth={am} onShowCoinToast={onShowCoinToast} onMonthDataReady={noop} onOpenModal={onOpenModal}
-                                view={FoodDay} onDate={d => { setSelected(d); setAnchor(d); }} />
+                                view={FoodDay} addView={FoodAdd} findView={FoodFind} formView={FoodForm} onDate={d => { setSelected(d); setAnchor(d); }} />
             : <Panel className="cx-track-pad"><p className="cx-track-empty">Sign in to log food.</p></Panel>}
         </div>
       )}
       {tab === 'vitals' && (
-        <div className="cx-track-classic cx-track-reskin cx-track-vitals">
-          <VitalsPanel S={S} update={update} />
-        </div>
+        <Vitals S={S} update={update} />
       )}
 
       {sheet?.type === 'add' && (

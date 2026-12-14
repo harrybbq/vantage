@@ -20,7 +20,8 @@ import { widgetReadiness } from '../../../lib/widgets/readiness';
 import { isSuperseded } from '../../../lib/hub/primeBlocks';
 import { visiblePresets } from '../../../lib/savings/visibleAccounts';
 import { useShowAccounts } from '../../../hooks/useShowAccounts';
-import { CONSOLE_META, PRIMES, PRIME_IDS, primeType, metaOf, classicPickerTypes, isProWidget } from './catalogue';
+import { CONSOLE_META, PRIMES, primeType, metaOf, classicPickerTypes, isProWidget, pickablePrimes } from './catalogue';
+import { useMoney } from '../../../lib/money/MoneyContext';
 import { sizesFor, SIZE_LABEL, SIZE_DIMS } from './grid';
 import { hasUpcoming } from './useHubGrid';
 import { payOf } from '../../../lib/money/payday';
@@ -78,13 +79,16 @@ export default function AddWidgetSheet({ S, items, hasPro, isOwner, presetIds, o
   const go = where => { onClose(); if (where) navigate?.(where); };
   const add = spec => { onAdd(spec); onClose(); };
   const classic = classicPickerTypes({ isOwner }).filter(t => !isSuperseded(t));
+  // Until pay and the Savings card are the owner's only.
+  const moneyOn = useMoney();
+  const order = CONSOLE_ORDER.filter(t => moneyOn || t !== 'untilpay');
   return (
     <Sheet title="Add a widget" onClose={onClose} className="cx-hub-add" testId="cx-hub-add-sheet" width={520}>
       <p className="cx-hub-add-lede">Three sizes: <b>Small</b> 1×1, <b>Medium</b> 2×1 and <b>Large</b> 2×2. Change a widget’s size from its ⋯ menu.</p>
 
       <h3 className="cx-hub-add-h">Hub</h3>
       <ul className="cx-hub-picks">
-        {CONSOLE_ORDER.map(type => {
+        {order.map(type => {
           const m = CONSOLE_META[type];
           const added = have.has(type);
           const r = consoleReady(type, S);
@@ -101,7 +105,7 @@ export default function AddWidgetSheet({ S, items, hasPro, isOwner, presetIds, o
       <h3 className="cx-hub-add-h">Cards</h3>
       <p className="cx-hub-add-sub">One card per section. Pick a starting layout; change its blocks later from the ⋯ menu.</p>
       <ul className="cx-hub-picks">
-        {PRIME_IDS.map(k => <PrimeRow key={k} k={k} count={items.filter(i => i.type === primeType(k)).length} onAdd={add} />)}
+        {pickablePrimes(moneyOn).map(k => <PrimeRow key={k} k={k} count={items.filter(i => i.type === primeType(k)).length} onAdd={add} />)}
       </ul>
 
       <h3 className="cx-hub-add-h">Widgets</h3>

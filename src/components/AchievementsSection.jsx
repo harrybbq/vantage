@@ -1,16 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, Suspense } from 'react';
 import Icon from './Icon';
 import { motion } from 'framer-motion';
 import { fireAchievement } from '../utils/confetti';
 import SectionHelp from './SectionHelp';
-import SavingsBoard from './savings/SavingsBoard';
 import PathPlayer from './achievements/PathPlayer';
 import LinkProgress from './achievements/LinkProgress';
 import { linkProgressMap } from '../lib/achievements/trackerLink';
 import { wouldCycle } from '../lib/achievements/pathPlayer';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { SubscriptionsManager } from './widgets/LifeWidgets';
-import { VISIONS } from '../lib/visions/definitions';
+// Money is the owner's only (lib/money/gate.js): loaded lazily, absent from a store build.
+import { SavingsBoard, SubscriptionsManager } from './savings/lazy';
+import { useMoney } from '../lib/money/MoneyContext';
+import { shownVisions } from '../lib/visions/derive';
 import { achievementCreditState, achievementCreditStatus } from '../lib/ratings/derive';
 
 /**
@@ -620,7 +621,10 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
   // switch (the console's Track › Goals and Track › Money, with hideTabs).
   // Left out, the section keeps its own switch and state, as classic does.
   const [ownTab, setActiveTab] = useState('goals');
-  const activeTab = tab === 'goals' || tab === 'savings' ? tab : ownTab;
+  // Savings is the owner's only: anyone else asking for it gets Goals.
+  const moneyOn = useMoney();
+  const wanted = tab === 'goals' || tab === 'savings' ? tab : ownTab;
+  const activeTab = wanted === 'savings' && !moneyOn ? 'goals' : wanted;
   // Tracks the live position of a node currently being dragged so the
   // SVG connections re-render without committing to global state on
   // every mousemove. AchNode commits position on mouseup; in between
@@ -873,7 +877,7 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
           onCancelConnect={handleCancelConnect}
           onNew={() => onOpenModal('addAchievementModal')}
           onOpenVisions={onOpenVisions}
-          visions={{ unlocked: visionsUnlocked, total: VISIONS.length }}
+          visions={{ unlocked: visionsUnlocked, total: shownVisions(S).length }}
           credit={credit}
         />
       </section>
@@ -906,8 +910,10 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
               title="Achievements"
               rows={[
                 { term: 'Goals', def: 'Map goals on a canvas. Finishing one pays coins and unlocks whatever hangs off it.' },
-                { term: 'Savings', def: 'Money goals with a target date and a monthly figure to hit.' },
-                { term: 'Bills', def: 'Recurring outgoings, totalled into your monthly burn.' },
+                ...(moneyOn ? [
+                  { term: 'Savings', def: 'Money goals with a target date and a monthly figure to hit.' },
+                  { term: 'Bills', def: 'Recurring outgoings, totalled into your monthly burn.' },
+                ] : []),
               ]}
             />
           </div>
@@ -947,7 +953,7 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
             transition={{ type: 'spring', stiffness: 400, damping: 17 }}
           >
             <span aria-hidden="true">◆</span> Honours
-            <span className="ach-visions-count">{visionsUnlocked}/{VISIONS.length}</span>
+            <span className="ach-visions-count">{visionsUnlocked}/{shownVisions(S).length}</span>
           </motion.button>
         )}
         {activeTab === 'goals' && (
@@ -977,12 +983,12 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
             className={`ach-tab${activeTab === 'goals' ? ' is-active' : ''}`}
             onClick={() => setActiveTab('goals')}
           >Goals</button>
-          <button
+          {moneyOn && <button
             role="tab"
             aria-selected={activeTab === 'savings'}
             className={`ach-tab${activeTab === 'savings' ? ' is-active' : ''}`}
             onClick={() => setActiveTab('savings')}
-          >Savings</button>
+          >Savings</button>}
         </div>
         )}
         {activeTab === 'goals' && (
@@ -1055,12 +1061,12 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
       </div>
 
       {activeTab === 'savings' ? (
-        <>
+        <Suspense fallback={null}>
           <SavingsBoard S={S} update={update} onOpenModal={onOpenModal} />
           {/* Recurring outgoings — the spending counterpart to the
               savings goals above; feeds the Subscriptions hub widget. */}
           <SubscriptionsManager S={S} update={update} />
-        </>
+        </Suspense>
       ) : isMobile ? (
         /* Phones get the same graph as a derived vertical layout. The
            canvas is a hand-placed 2D arrangement built on a 1440px

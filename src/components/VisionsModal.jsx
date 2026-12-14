@@ -9,7 +9,7 @@
  * locked ones grey out (but the title/desc/icon stay visible so the
  * user knows what to chase). Sorted unlocked-first.
  */
-import { VISIONS } from '../lib/visions/definitions';
+import { shownVisions } from '../lib/visions/derive';
 import { backdropClose } from '../utils/backdropClose';
 
 function fmtDate(iso) {
@@ -24,7 +24,7 @@ export default function VisionsModal({ open, S, onClose }) {
 
   // Sort: unlocked first (newest unlock at top), then locked by ascending
   // weight (`xp` is now only a ratings weight, never shown), easiest first.
-  const rows = VISIONS.slice().sort((a, b) => {
+  const rows = shownVisions(S).sort((a, b) => {
     const ua = unlocked[a.id]?.unlockedAt;
     const ub = unlocked[b.id]?.unlockedAt;
     if (ua && !ub) return -1;
@@ -34,7 +34,7 @@ export default function VisionsModal({ open, S, onClose }) {
   });
 
   const unlockedCount = Object.keys(unlocked).length;
-  const total = VISIONS.length;
+  const total = shownVisions(S).length;
 
   return (
     <div className="modal-overlay open" {...backdropClose(() => onClose())}>

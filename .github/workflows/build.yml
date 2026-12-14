@@ -41,3 +41,5 @@ jobs:
         run: npx vite build --outDir dist-native
         env:
           VITE_NATIVE_BUILD: 'true'
+      - name: Native bundle has no owner-only code (Money, Upgrade)
+        run: node scripts/check-native-bundle.mjs dist-native

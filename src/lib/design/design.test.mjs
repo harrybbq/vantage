@@ -99,7 +99,7 @@ t('accent: the default green lands on the Direction A table where the table allo
   assert.equal(d['--cx-accent'], '#2CCE7D', 'bright accent text on near-black (table: #3FBF7F, 7.22:1)');
   const p = consoleAccentVars('#1a7a4a', 'cream-pro');
   assert.equal(p['--cx-accent-fill'], '#1A7A4A');
-  assert.equal(p['--cx-accent'], '#1A7A4A', 'already ≥ 4.5 on Paper (table: #17744A)');
+  assert.equal(p['--cx-accent'], '#166940', 'darkened a step to hold 4.5 on the cream s2 (2026-12-08; was #1A7A4A on Paper)');
   assert.deepEqual(consoleAccentVars('garbage', 'dark-os'), d, 'unreadable → default green');
   assert.deepEqual(consoleAccentVars(undefined, 'dark-os'), d);
   assert.deepEqual(consoleAccentVars('#1a7a4a', 'cream'), p, 'unknown theme → Paper');
