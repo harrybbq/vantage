@@ -2,8 +2,12 @@
  * The console hub (desktop and phone) — mounted by App.jsx through the
  * ConsoleHub slot (hub/index.js) with the SectionProps bag.
  *
- *   1. The player first: the strip (desktop) / compact card (phone), with
- *      prestige progress; it opens the Prestige rewards sheet.
+ *   1. The day line (Hub B, owner's pick 2026-12-13): one row of chips
+ *      about today, built from the widgets you have (lib/hub/dayLine.js):
+ *      what is left to tick, to eat, unread messages, and the rating. A
+ *      chip jumps to its widget; the rating chip opens the rating card
+ *      (the compact player card, which used to sit fixed up here) in a
+ *      sheet, with its prestige, honours and ratings links.
  *   2. The widget grid: fixed size families, one shared order in S.hubGrid.
  *   3. The "Add widget" bar naming the three sizes.
  *
@@ -36,7 +40,11 @@ import HubGrid from './HubGrid';
 import WidgetBody from './WidgetBody';
 import { useMoney } from '../../../lib/money/MoneyContext';
 import AddWidgetSheet from './AddWidgetSheet';
-import { PlayerStrip, PlayerCard } from './PlayerStrip';
+import { PlayerCard } from './PlayerStrip';
+import DayLine from './DayLine';
+import { lineSources, ticksToday, foodToday, dayLineChips } from '../../../lib/hub/dayLine';
+import { useDaySummary } from '../../../lib/diet/daySummary';
+import { getTodayStr } from '../../../utils/helpers';
 import PrestigeRewardsSheet from './PrestigeRewards';
 import { resolveCardStyle } from '../../../lib/ratings/prestigeRewards';
 import { FriendTakeover, FriendsOverlays, friendsMeta } from './FriendsWidget';
@@ -60,6 +68,7 @@ export default function ConsoleHub(props) {
   const { grid, commit, presetIds } = useHubGrid(S, update, { isOwner });
   const hub = useFriendsHub({ userId, hasPro });
   const [ratingsOpen, setRatingsOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [primeEdit, setPrimeEdit] = useState(null);   // item id
@@ -100,6 +109,32 @@ export default function ConsoleHub(props) {
     />
   );
 
+  // The day line: only what the widgets on this hub can answer.
+  const sources = useMemo(() => lineSources(items), [items]);
+  const todayKey = getTodayStr();
+  const dayData = useDaySummary(sources.food ? userId : null);
+  const chips = useMemo(() => dayLineChips({
+    sources,
+    ticks: sources.tick ? ticksToday(S, todayKey) : null,
+    food: sources.food ? foodToday(S, dayData, todayKey) : null,
+    unread: sources.unread ? hub.unreadTotal : 0,
+    ovr: S.__slim ? null : (S.ratings?.ovr || null),
+    prestige: S.prestige,
+  }), [sources, S, todayKey, dayData, hub.unreadTotal]);
+  const flashTimer = useRef(0);
+  const onChip = useCallback(chip => {
+    if (chip.target === 'rating') { setCardOpen(true); return; }
+    const el = hubRef.current?.querySelector(`[data-id="${CSS.escape(chip.target)}"]`);
+    if (!el) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    el.classList.remove('is-flash');
+    void el.offsetWidth;   // restart the pulse on a second tap
+    el.classList.add('is-flash');
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => el.classList.remove('is-flash'), 1400);
+  }, []);
+
   const editing = primeEdit && items.find(i => i.id === primeEdit);
   const patchEditing = fn => commit(g => patchItem(g, primeEdit, fn));
   const openRatings = () => setRatingsOpen(true);
@@ -127,11 +162,7 @@ export default function ConsoleHub(props) {
   return (
     <section className={`section active cx-page cx-hub-page${isMobile ? ' is-phone' : ' is-desk'}`} aria-label="Hub">
       <div className="cx-hub" data-cx-card={cardStyle} ref={hubRef}>
-        {isMobile
-          ? <PlayerCard S={S} visionState={visionState} hub={hub} navigate={navigate} onOpenVisions={onOpenVisions} onOpenRatings={openRatings} onOpenRewards={openRewards} />
-          /* Drawn at its design size and zoomed by the screen scale (.cx-uizoom): the ring,
-             avatars, bars and row heights grow with the type, not behind it. */
-          : <div className="cx-uizoom"><PlayerStrip S={S} visionState={visionState} hub={hub} navigate={navigate} onOpenVisions={onOpenVisions} onOpenRatings={openRatings} onOpenRewards={openRewards} /></div>}
+        <DayLine chips={chips} onChip={onChip} />
 
         {/* Onboarding's Getting started: renders nothing unless this
             account picked (S.onboarding.picks) and has items left. */}
@@ -182,6 +213,14 @@ export default function ConsoleHub(props) {
         )}
       </div>
 
+      {cardOpen && (
+        <Sheet title="Your rating" onClose={() => setCardOpen(false)} className="cx-hub-cardsheet" testId="cx-hub-card-sheet" width={480}>
+          <PlayerCard S={S} visionState={visionState} hub={hub} navigate={navigate}
+                      onOpenVisions={() => { setCardOpen(false); onOpenVisions?.(); }}
+                      onOpenRatings={() => { setCardOpen(false); openRatings(); }}
+                      onOpenRewards={() => { setCardOpen(false); openRewards(); }} />
+        </Sheet>
+      )}
       {ratingsOpen && (
         <Sheet title="Ratings" onClose={() => setRatingsOpen(false)} className="cx-hub-ratings" testId="cx-hub-ratings-sheet" width={520}>
           <RatingsPanel S={S} update={update} />
