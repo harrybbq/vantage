@@ -50,9 +50,14 @@ export function newlyUnlockedIds(S) {
 /** The honours this account is shown: every one, except those that need
  *  savings goals (the owner's only, lib/money/gate.js) unless already
  *  earned. Stamps are never removed. */
+// The Finance category's own honours, retired with it from the rating on
+// 2026-12-14 (the savings ones are MONEY_HONOURS). Shown only once earned.
+export const RETIRED_HONOURS = Object.freeze(new Set(['check-finance', 'finance-30', 'finance-100']));
+
 export function shownVisions(S, money = moneyNow()) {
   const stamped = (S && S.visions) || {};
-  return VISIONS.filter(v => money || !MONEY_HONOURS.has(v.id) || stamped[v.id]);
+  return VISIONS.filter(v => stamped[v.id]
+    || ((money || !MONEY_HONOURS.has(v.id)) && !RETIRED_HONOURS.has(v.id)));
 }
 
 export function deriveVisionState(S) {

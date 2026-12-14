@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { MONEY_WIDGETS, isMoneyWidget, MONEY_HONOURS, hasMoneyData, setMoneyNow, moneyNow } from './gate.js';
-import { shownVisions, deriveVisionState } from '../visions/derive.js';
+import { shownVisions, deriveVisionState, RETIRED_HONOURS } from '../visions/derive.js';
 import { VISIONS } from '../visions/definitions.js';
 import { nextStep } from '../ratings/profile.js';
 import { DEFAULT_STATE } from '../../data/initialState.js';
@@ -36,17 +36,21 @@ t('what counts as holding money data', () => {
 t('honours that need savings: hidden from everyone else unless already earned', () => {
   assert.equal(MONEY_HONOURS.size, 4);
   for (const id of MONEY_HONOURS) assert.ok(VISIONS.some(v => v.id === id), `${id} is a real honour`);
+  // Finance's own three honours left with it (2026-12-14): hidden for everyone unless earned.
+  const R = RETIRED_HONOURS.size;
+  assert.equal(R, 3);
   const none = shownVisions({ visions: {} }, false);
-  assert.equal(none.length, VISIONS.length - 4);
+  assert.equal(none.length, VISIONS.length - 4 - R);
   assert.ok(!none.some(v => MONEY_HONOURS.has(v.id)));
   const earned = shownVisions({ visions: { 'savings-first': { unlockedAt: '2026-11-01' } } }, false);
-  assert.equal(earned.length, VISIONS.length - 3, 'one already earned stays in the case');
-  assert.equal(shownVisions({}, true).length, VISIONS.length, 'the owner sees all of them');
+  assert.equal(earned.length, VISIONS.length - 3 - R, 'one already earned stays in the case');
+  assert.equal(shownVisions({}, true).length, VISIONS.length - R, 'the owner sees every money honour');
+  assert.ok(shownVisions({ visions: { 'finance-30': { unlockedAt: '2026-11-01' } } }, true).some(v => v.id === 'finance-30'), 'an earned retired honour stays');
   setMoneyNow(false);
-  assert.equal(deriveVisionState({ visions: {} }).totalCount, VISIONS.length - 4);
+  assert.equal(deriveVisionState({ visions: {} }).totalCount, VISIONS.length - 4 - R);
   setMoneyNow(true);
   assert.equal(moneyNow(), true);
-  assert.equal(deriveVisionState({ visions: {} }).totalCount, VISIONS.length);
+  assert.equal(deriveVisionState({ visions: {} }).totalCount, VISIONS.length - R);
   setMoneyNow(false);
 });
 

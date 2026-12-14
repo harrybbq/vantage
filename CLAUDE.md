@@ -186,6 +186,7 @@ as that's a lot of responsibility, keep it owner-gated."
   theirs, and the old ids are still known as seeds.
 - Not changed: the privacy policy, terms, support pages and the export
   card still mention savings (true of the data held); an owner's call.
+- **Finance left the rating (owner, 2026-12-14):** "drop the Finance sector … focus this app on the health, habits, planning, organising focus with macro logging and now gym session tracking." OVR is built from Brain, Fitness and Social (`CATEGORIES` in `lib/ratings/derive.js` and its server mirror `netlify/lib/recompute.js`, weights 1 / 0.5 / 0.35); `PILLAR_FULL` keeps its four-category value so no one's category numbers moved. `finance` still reads 1 in every rating object, snapshot and league split, so the `rating_snapshots.finance` column and older app versions keep their shape; Finance points are still derived but count toward nothing. The category picker offers Finance only to an item that already has it; the three Finance honours (Books Open, Thirty and Hundred in the Black) show only once earned (`RETIRED_HONOURS`). `FORMULA_EPOCH_ISO` (`netlify/lib/ratingsEpoch.js`) must be the day this DEPLOYS. Measured before the change: 2 of the 7 accounts with snapshots had any Finance, the highest 18, never their best category.
 
 ## Back burner: Open Banking (owner-only) — decided 2026-09-09
 Money is the one place left where the app asks for data it could sense.

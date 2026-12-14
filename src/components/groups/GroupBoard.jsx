@@ -24,7 +24,6 @@ import { ask } from '../../lib/ask';
 const CATS = [
   { id: 'fitness', label: 'Fitness', color: '#1a7a4a' },
   { id: 'brain',   label: 'Brain',   color: '#2563eb' },
-  { id: 'finance', label: 'Finance', color: '#c8970a' },
   { id: 'social',  label: 'Social',  color: '#7c3aed' },
 ];
 

@@ -39,7 +39,8 @@ import { eventColour, eventWhen, todayAgenda } from '../../../lib/calendar/event
 import { Avatar, Diamonds } from './DivisionTable';
 import { boardRows, gapNote, ordinal } from './LeagueWidget';
 
-const CATS = [{ id: 'brain', label: 'Brain' }, { id: 'finance', label: 'Finance' }, { id: 'fitness', label: 'Fitness' }, { id: 'social', label: 'Social' }];
+// Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
+const CATS = [{ id: 'brain', label: 'Brain' }, { id: 'fitness', label: 'Fitness' }, { id: 'social', label: 'Social' }];
 const CAT_LABEL = { brain: 'Brain', finance: 'Finance', fitness: 'Fitness', social: 'Social' };
 const fmt = n => Number(n || 0).toLocaleString('en-GB');
 

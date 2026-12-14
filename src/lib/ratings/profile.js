@@ -14,7 +14,8 @@ import { trackerDone } from '../trackers/done.js';
 import { moneyNow } from '../money/gate.js';
 
 export const CATEGORY_LABELS = { brain: 'Brain', finance: 'Finance', fitness: 'Fitness', social: 'Social' };
-const ORDER = ['brain', 'finance', 'fitness', 'social'];
+// Finance left the rating on 2026-12-14; its label stays for old records.
+const ORDER = ['brain', 'fitness', 'social'];
 const SELF_CHECK_KEY = { brain: 'brainScore', finance: 'financeScore', fitness: 'fitnessScore', social: 'socialScore' };
 
 /**

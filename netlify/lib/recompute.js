@@ -38,10 +38,13 @@ function ymd(ms) {
    the machine of the person it flatters; `npm run check:parity` fails
    the build if the two ever disagree. */
 const OVR_FULL = 170;
-const BREADTH_WEIGHTS = [1, 0.5, 0.35, 0.25];
-const PILLAR_FULL = OVR_FULL / BREADTH_WEIGHTS.reduce((a, b) => a + b, 0);
+const BREADTH_WEIGHTS = [1, 0.5, 0.35];
+// The four-category value, kept when Finance left (derive.js says why).
+const PILLAR_FULL = OVR_FULL / 2.1;
 const CURVE = 0.75;
-const CATEGORIES = ['brain', 'finance', 'fitness', 'social'];
+// Finance left the rating on 2026-12-14 (mirror of derive.js): its points
+// are still derived but count toward nothing, and `finance` reads 1.
+const CATEGORIES = ['brain', 'fitness', 'social'];
 function toRating(points, full) {
   if (!Number.isFinite(points) || points <= 0) return 1;
   // Rounded down: 99 only when the bar is full (mirrors derive.js).
@@ -401,7 +404,7 @@ function deriveRatings(state, friendCount = 0, baseline = {}, macroDays = 0, cre
     .reduce((sum, v, i) => sum + v * BREADTH_WEIGHTS[i], 0);
   return {
     brain:   toRating(adj.brain, PILLAR_FULL),
-    finance: toRating(adj.finance, PILLAR_FULL),
+    finance: 1,   // retired 2026-12-14
     fitness: toRating(adj.fitness, PILLAR_FULL),
     social:  toRating(adj.social, PILLAR_FULL),
     ovr:     toRating(total, OVR_FULL),

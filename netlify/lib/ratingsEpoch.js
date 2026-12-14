@@ -16,6 +16,8 @@
  *   2026-09-14  RATING_SCALE 6 → 8, server vision prices corrected
  *   2026-10-21  OVR from the weighted total instead of the mean, a new
  *               curve, even days across categories (derive.js toRating)
+ *   2026-12-14  Finance left the rating; OVR from Brain, Fitness and
+ *               Social (weights 1, 0.5, 0.35). SET THIS TO THE DEPLOY DAY.
  *
  * Set to the day the change DEPLOYS, not the day it was written.
  *
@@ -28,7 +30,7 @@
  * cooldown (prestige-up.js) means at most one falls between snapshots
  * a week apart.
  */
-const FORMULA_EPOCH_ISO = '2026-10-21T00:00:00.000Z';
+const FORMULA_EPOCH_ISO = '2026-12-14T00:00:00.000Z';
 
 /**
  * OVR growth from `then` (taken at `thenAt`) to `now`, across a prestige

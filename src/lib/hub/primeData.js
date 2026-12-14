@@ -458,7 +458,7 @@ const achievementBlocks = {
       return { d: { items: bars([['No honours yet', 0, PALETTE[2], '', 'keep logging']]) },
                s: { fl: 'HONOURS', fv: 'none yet' } };
     }
-    const cats = ['brain', 'finance', 'fitness', 'social'];
+    const cats = ['brain', 'fitness', 'social'];   // Finance left the rating (2026-12-14)
     const r = S.ratings || {};
     const items = bars(cats.map((c, i) => [
       c.charAt(0).toUpperCase() + c.slice(1),

@@ -20,7 +20,8 @@ import { apiUrl } from '../lib/authFetch';
 import { PRESTIGE_MAX } from '../lib/ratings/prestige';
 import { backdropClose } from '../utils/backdropClose';
 
-const CATEGORIES = ['brain', 'finance', 'fitness', 'social'];
+// Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
+const CATEGORIES = ['brain', 'fitness', 'social'];
 
 export default function AdminEditModal({ open, target, userId, S, update, onClose }) {
   const isRating = target === 'rating';

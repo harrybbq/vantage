@@ -42,7 +42,8 @@ import { bandClass } from '../../../lib/ratings/bands';
 import { frameAttrs, solidBadgeStyle } from '../../../lib/ratings/prestigeRewards';
 import '../../../components/prestige-frame.css';
 
-const CATS = [['brain', 'Brn', 'Brain'], ['finance', 'Fin', 'Finance'], ['fitness', 'Fit', 'Fitness'], ['social', 'Soc', 'Social']];
+// Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
+const CATS = [['brain', 'Brn', 'Brain'], ['fitness', 'Fit', 'Fitness'], ['social', 'Soc', 'Social']];
 
 export function initialsOf(name) {
   const s = String(name || '?').replace(/^@/, '').trim();

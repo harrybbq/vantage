@@ -301,7 +301,9 @@ const PRESET_EMOJIS = [
 const CATEGORY_OPTIONS = [
   { id: 'general', label: 'General',  desc: 'Not tied to a category — won\'t count toward ratings.' },
   { id: 'brain',   label: 'Brain',    desc: 'Knowledge, cognition, learning.' },
-  { id: 'finance', label: 'Finance',  desc: 'Saving, earning, money management.' },
+  // Finance left the rating on 2026-12-14: offered only to an item that
+  // already has it, so editing one never silently changes its category.
+  { id: 'finance', label: 'Finance',  desc: 'No longer counts toward ratings.', retired: true },
   { id: 'fitness', label: 'Fitness',  desc: 'Movement, health, physical practice.' },
   { id: 'social',  label: 'Social',   desc: 'Friends, connection, community.' },
 ];
@@ -311,7 +313,7 @@ function CategoryPicker({ value, onChange }) {
     <div className="fg">
       <label>Category</label>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {CATEGORY_OPTIONS.map(c => {
+        {CATEGORY_OPTIONS.filter(c => !c.retired || value === c.id).map(c => {
           const active = (value || 'general') === c.id;
           return (
             <button

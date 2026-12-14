@@ -14,9 +14,10 @@ assert.deepEqual(categoryProfile({}, { today: T }), { best: null, workOn: null }
   const S = { ratings: { brain: 40, finance: 3, fitness: 72, social: 20 }, trackers: [tr('f', 'fitness', 'Gym')] };
   const p = categoryProfile(S, { today: T });
   assert.equal(p.best.id, 'fitness');
-  assert.equal(p.workOn.id, 'finance');
+  // Finance left the rating (2026-12-14): never offered as the thing to work on.
+  assert.equal(p.workOn.id, 'social');
   assert.equal(p.workOn.step.kind, 'add-tracker');
-  assert.match(p.workOn.step.text, /finance tracker/);
+  assert.match(p.workOn.step.text, /social tracker/);
 }
 
 // Ties are stable: earlier category wins both ways.
