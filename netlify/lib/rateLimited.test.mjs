@@ -120,10 +120,20 @@ async function seenV2(res) {
   return { status: res.status, headers, body: await res.text() };
 }
 
+// Written as v2 from the start, not converted: ESM because they import
+// src/lib, with no lib/handlers twin. Each has its own test, which checks
+// its config literal and drives it through the adapter.
+//   gym-week — the owner's read-only muscle tally for JUBLIS (gymWeek.test.mjs)
+const NATIVE_V2 = ['gym-week'];
+
 // ── Static checks on the entry sources ─────────────────────────────────
 {
   const mjs = readdirSync(FN_DIR).filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4)).sort();
-  deq(mjs, Object.keys(CONVERTED).sort(), 'the .mjs entries are exactly the converted set');
+  deq(mjs, [...Object.keys(CONVERTED), ...NATIVE_V2].sort(), 'the .mjs entries are exactly the converted set plus the native v2 ones');
+  for (const name of NATIVE_V2) {
+    eq(existsSync(join(FN_DIR, `${name}.js`)), false, `${name}: no .js twin`);
+    eq(NEVER.includes(name), false, `${name}: not in the never-limited list`);
+  }
 
   for (const [name, want] of Object.entries(CONVERTED)) {
     eq(existsSync(join(FN_DIR, `${name}.js`)), false, `${name}: old .js removed (no name collision with the .mjs)`);
