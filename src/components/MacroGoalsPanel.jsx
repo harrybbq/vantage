@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Icon from './Icon';
 import SettingsGroup from './settings/SettingsGroup';
 import { supabase } from '../lib/supabase';
+import { ask } from '../lib/ask';
 
 const UNIT_OPTIONS = ['g', 'mg', 'µg', 'kcal', 'ml', 'IU'];
 
@@ -93,7 +94,7 @@ export default function MacroGoalsPanel({ userId }) {
   }
 
   async function handleDelete(macro) {
-    if (!window.confirm(`Delete "${macro.name}"? This removes it from all future logs.`)) return;
+    if (!(await ask({ title: `Delete ${macro.name}?`, body: 'It comes off every day from now on.', yes: 'Delete', danger: true, classic: `Delete "${macro.name}"? This removes it from all future logs.` }))) return;
     await supabase.from('nutrition_macros').delete().eq('id', macro.id);
     load();
   }

@@ -9,6 +9,7 @@ import { tripSavings } from '../../../lib/holiday/savings';
 import { photoOf } from './trips';
 import { tripHue, money } from './model';
 import TIcon from './icons';
+import { useMoney } from '../../../lib/money/MoneyContext';
 
 export const statusLabel = s => (s === 'completed' ? 'Done' : STATUS_LABEL[s] || 'Planning');
 
@@ -53,10 +54,11 @@ export function CountTag({ trip, now }) {
 }
 
 export default function NextTripCard({ trip, S, today, onOpen, compact }) {
+  const moneyOn = useMoney();   // savings pots are the owner's only
   if (!trip) return null;
   const now = dayAt(today) || new Date();
   const c = countdown(trip, now);
-  const sav = tripSavings(S, trip);
+  const sav = moneyOn ? tripSavings(S, trip) : null;
   return (
     <section className="cx-panel cx-track-next">
       <button type="button" className="cx-track-next-btn" onClick={() => onOpen(trip.id)} aria-label={`${trip.dest || 'Trip'}, ${c.big} ${c.unit}. Open trip`}>

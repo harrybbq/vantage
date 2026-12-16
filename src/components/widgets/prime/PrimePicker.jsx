@@ -21,6 +21,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../../Icon';
 import { PRIMES, PRIME_IDS, primeOf, primeType } from '../../../lib/hub/primeBlocks';
+import { isMoneyWidget } from '../../../lib/money/gate';
+import { useMoney } from '../../../lib/money/MoneyContext';
 import PrimeCard from './PrimeCard';
 import { useDaySummary } from '../../../lib/diet/daySummary';
 import { useShowAccounts } from '../../../hooks/useShowAccounts';
@@ -126,6 +128,8 @@ export default function PrimePicker({ S, widgets = [], onAdd, compact = false, u
     const k = primeOf(w);
     if (k) counts[k] = (counts[k] || 0) + 1;
   });
+  // The Savings card is the owner's only (lib/money/gate.js).
+  const moneyOn = useMoney();
   return (
     <section className="pp" aria-label="Prime cards">
       <header className="pp-head">
@@ -133,7 +137,7 @@ export default function PrimePicker({ S, widgets = [], onAdd, compact = false, u
         <span className="pp-sub">One card per section — you choose what’s on it and in what order.</span>
       </header>
       <div className={`pp-grid${compact ? ' is-compact' : ''}`}>
-        {PRIME_IDS.map(k => (
+        {PRIME_IDS.filter(k => moneyOn || !isMoneyWidget(primeType(k))).map(k => (
           <PrimeTile key={k} keyId={k} S={S} count={counts[k] || 0} onAdd={onAdd} compact={compact}
                      ext={k === 'nutrition' ? day : null} />
         ))}

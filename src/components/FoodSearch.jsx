@@ -3,11 +3,10 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { BrandMark } from './food/BrandMark';
 import CameraScanner from './CameraScanner';
-import { supabase } from '../lib/supabase';
 import { backdropClose } from '../utils/backdropClose';
 import { useSubscriptionContext } from '../context/SubscriptionContext';
 import { useAiScanQuota, quotaLine } from '../lib/diet/aiScanQuota';
-import { searchByBarcode, searchByName, readCommunityPref, writeCommunityPref } from '../lib/diet/foodSearch';
+import { useFoodFinder } from '../hooks/useFoodFinder';
 
 export default function FoodSearch({ onSelectFood, onClose, onOpenModal, savedMeals = [], onDeleteMeal, userId }) {
   // The camera is open to everyone: barcode scanning runs on the device
@@ -19,12 +18,7 @@ export default function FoodSearch({ onSelectFood, onClose, onOpenModal, savedMe
   const canUseCamera = true;
   const quota = useAiScanQuota(!hasPro);
 
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
-  const [community, setCommunity] = useState(readCommunityPref);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [recent, setRecent] = useState([]);
+  const { query, change: handleQueryChange, results, loading, error, setError, recent, community, toggleCommunity, lookupBarcode, clear } = useFoodFinder(userId);
   // mode: 'search' | 'camera' | 'meals' | 'recent'
   // Barcodes are scan-only now — searchByBarcode is still used, but only
   // by the camera scanner's detection callback, never a typed-in number.
@@ -32,51 +26,16 @@ export default function FoodSearch({ onSelectFood, onClose, onOpenModal, savedMe
   // fastest path for a repeat log; otherwise Recent if we have history,
   // else the name search.
   const [mode, setMode] = useState(savedMeals.length ? 'meals' : 'search');
-  const debounceRef = useRef(null);
   const inputRef = useRef(null);
   const cameraRef = useRef(null);
   const [identifying, setIdentifying] = useState(false);
 
-  // Recent foods — the user's own last-logged items, deduped by name so
-  // repeat meals are one tap to re-log (the biggest daily friction point).
-  // RLS scopes nutrition_log to this user; we still filter for perf.
+  // If the user has no saved meals but does have history, open on
+  // Recent — it's the fastest repeat-log path.
   useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    (async () => {
-      let data;
-      try {
-        ({ data } = await supabase
-          .from('nutrition_log')
-          .select('food_name,brand,serving_g,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,additional_nutrients,log_date,id')
-          .eq('user_id', userId)
-          .order('log_date', { ascending: false })
-          .order('id', { ascending: false })
-          .limit(80));
-      } catch { return; } // fail soft — the Recent tab just won't appear
-      if (cancelled || !Array.isArray(data)) return;
-      const seen = new Set();
-      const out = [];
-      for (const r of data) {
-        const key = String(r.food_name || '').toLowerCase().trim();
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        out.push({
-          food_name: r.food_name, brand: r.brand || '',
-          serving_g: r.serving_g, serving_unit: r.additional_nutrients?.serving_unit === 'ml' ? 'ml' : 'g',
-          calories: r.calories, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g,
-          fibre_g: r.fibre_g, sugar_g: r.sugar_g, sodium_mg: r.sodium_mg,
-        });
-        if (out.length >= 15) break;
-      }
-      setRecent(out);
-      // If the user has no saved meals but does have history, open on
-      // Recent — it's the fastest repeat-log path.
-      if (!savedMeals.length && out.length) setMode(m => (m === 'search' ? 'recent' : m));
-    })();
-    return () => { cancelled = true; };
+    if (!savedMeals.length && recent.length) setMode(m => (m === 'search' ? 'recent' : m));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [recent]);
 
   useEffect(() => {
     if (mode !== 'camera' && mode !== 'meals' && mode !== 'recent') inputRef.current?.focus();
@@ -90,56 +49,10 @@ export default function FoodSearch({ onSelectFood, onClose, onOpenModal, savedMe
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  /* Flipping the toggle re-runs the search there and then rather than
-     waiting for the next keystroke — the whole point of the switch is to
-     see what it changes about the list you are looking at. */
-  function toggleCommunity() {
-    const next = !community;
-    setCommunity(next);
-    writeCommunityPref(next);
-    const q = query.trim();
-    if (q.length >= 2) doSearch(q, next);
-  }
-
-  function handleQueryChange(val) {
-    setQuery(val);
-    setError('');
-    clearTimeout(debounceRef.current);
-    if (!val.trim() || val.trim().length < 2) { setResults([]); return; }
-    debounceRef.current = setTimeout(() => doSearch(val.trim()), 500);
-  }
-
-  async function doSearch(q, communityOverride) {
-    setLoading(true);
-    try {
-      const res = await searchByName(q, communityOverride ?? community);
-      if (res.length === 0) setError('No results found. Try a different search or add manually.');
-      setResults(res);
-    } catch (e) {
-      // Surface what actually went wrong. The old blanket "check your
-      // connection" hid 401s, rate limits and upstream timeouts behind
-      // the one message that was almost never the real cause.
-      setError(e?.message ? `Search failed — ${e.message}` : 'Search failed — check your connection.');
-    }
-    setLoading(false);
-  }
-
   // Called when CameraScanner detects a barcode
-  async function handleCameraBarcode(code) {
+  function handleCameraBarcode(code) {
     setMode('search'); // switch away from camera to show results
-    setLoading(true);
-    setError('');
-    try {
-      const res = await searchByBarcode(code);
-      if (res.length === 0) {
-        setError(`Barcode ${code} not found — add manually.`);
-      } else {
-        setResults(res);
-      }
-    } catch {
-      setError('Barcode lookup failed — check your connection.');
-    }
-    setLoading(false);
+    lookupBarcode(code);
   }
 
   // Called when CameraScanner returns AI-identified food
@@ -154,9 +67,7 @@ export default function FoodSearch({ onSelectFood, onClose, onOpenModal, savedMe
 
   function switchMode(m) {
     setMode(m);
-    setQuery('');
-    setResults([]);
-    setError('');
+    clear();
   }
 
   const inputStyle = {

@@ -348,7 +348,7 @@ html[data-design="console"] .cx-hub-grip[aria-pressed="true"] { background: var(
 html[data-design="console"] .cx-hub-menu {
   position: absolute; z-index: 2100; min-width: 220px; max-width: calc(100vw - 16px);
   padding: 6px; box-sizing: border-box; display: flex; flex-direction: column;
-  background: var(--cx-s1); border: 1px solid var(--cx-line-strong); border-radius: var(--cx-r-cell);
+  background: var(--cx-s1); border: 1px solid var(--cx-line-strong); border-radius: var(--cx-r-panel); /* concentric round its 6px items */
   box-shadow: 0 8px 24px rgba(0, 0, 0, .22); /* one-off: popover lift */
   font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-text);
 }
@@ -844,8 +844,8 @@ html[data-design="console"] .cx-gs-pick { flex: none; font: 400 var(--cx-fs-13)/
 html[data-design="console"] .cx-gs-do {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   height: 32px; padding: 0 var(--cx-sp-12); box-sizing: border-box;
-  border-radius: var(--cx-r-cell); border: 1px solid var(--cx-accent-fill);
-  background: var(--cx-accent-fill); color: var(--cx-on-accent);
+  border-radius: var(--cx-r-cell); border: 1px solid var(--cx-go);
+  background: var(--cx-go); color: var(--cx-on-go);
   font: 600 var(--cx-fs-13)/1 var(--cx-sans); white-space: nowrap; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: filter var(--cx-dur-fast) var(--cx-ease);
@@ -871,3 +871,41 @@ html[data-design="console"] .cx-gs.is-phone .cx-gs-hide { min-height: 44px; min-
 
 /* Until pay (UntilPayWidget): the date column of its rows. */
 html[data-design="console"] .cx-hub-untilpay-d { min-width: 78px; }
+
+/* ── The day line (DayLine.jsx, Hub B) ── */
+html[data-design="console"] .cx-hub-day { display: flex; align-items: center; gap: var(--cx-sp-8); min-width: 0; margin: 0 0 var(--cx-sp-4); }
+html[data-design="console"] .cx-hub-day-scroll {
+  flex: 1 1 auto; min-width: 0; display: flex; gap: var(--cx-sp-8); padding: 2px 0;
+  overflow-x: auto; scrollbar-width: none;
+  /* chips wider than the row scroll under a fade, so you can see there are more */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+html[data-design="console"] .cx-hub-day-scroll::-webkit-scrollbar { display: none; }
+html[data-design="console"] .cx-hub-day-scroll > :last-child { margin-right: 24px; }
+html[data-design="console"] .cx-hub-daychip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px;
+  border: 1px solid var(--cx-line); border-radius: 20px; background: var(--cx-s1); color: var(--cx-text);
+  font: 600 var(--cx-fs-13)/1 var(--cx-sans); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+}
+html[data-design="console"] .cx-hub-daychip:hover { background: var(--cx-s2); }
+html[data-design="console"] .cx-hub-daychip:focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
+html[data-design="console"] .cx-hub-daychip.is-done { color: var(--cx-accent); }
+html[data-design="console"] .cx-hub-daychip.is-warn { color: var(--cx-warn); border-color: color-mix(in srgb, var(--cx-warn) 45%, var(--cx-line)); }
+html[data-design="console"] .cx-hub-daychip.is-rating { margin-left: auto; font-family: var(--cx-display); }
+html[data-design="console"] .cx-hub-day-scroll + .cx-hub-daychip.is-rating { margin-left: 0; }
+html[data-design="console"] .cx-hub-daychip.is-rating svg { color: var(--cx-muted); margin-right: -4px; }
+@media (pointer: coarse) { html[data-design="console"] .cx-hub-daychip { height: 44px; border-radius: 22px; } }
+
+/* the widget a chip jumped to: one pulse of the accent round it */
+html[data-design="console"] .cx-hub-cell.is-flash { border-radius: var(--cx-r-panel); animation: cx-hub-flash 1.3s ease-out; }
+@keyframes cx-hub-flash {
+  0%, 30% { box-shadow: 0 0 0 2px var(--cx-accent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="console"] .cx-hub-cell.is-flash { animation: none; box-shadow: 0 0 0 2px var(--cx-accent); }
+}
+
+/* the rating card, now in a sheet */
+html[data-design="console"] .cx-hub-cardsheet .cx-hub-pcard { border: 0; padding: 0; background: none; }

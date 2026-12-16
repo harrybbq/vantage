@@ -133,7 +133,9 @@ exports.handler = async (event) => {
       statusCode: 502,
       headers: CORS,
       body: JSON.stringify({
-        error: e.message || 'whoop sync failed',
+        // Only messages written for people (they carry a WHOOP status) reach
+        // the app; anything unexpected stays in the log (security audit).
+        error: e.whoopStatus !== undefined ? e.message : 'WHOOP sync failed. Try again in a little while.',
         reconnect: e.whoopStatus === 400 || e.whoopStatus === 401 || e.whoopStatus === 403,
       }),
     };

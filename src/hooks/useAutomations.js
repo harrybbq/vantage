@@ -26,14 +26,20 @@ import { useEffect, useRef } from 'react';
 import { rollSubscriptions } from '../lib/money/recurring';
 import { armPlanLedger } from '../lib/savings/planPost';
 import { proposeAutoLogs, applyAutoLogs, applyStepRules, recentDays } from '../lib/trackers/autoLog';
+import { MONEY_IN_BUILD } from '../lib/money/build';
 
 const recentTwo = () => recentDays(2);
 
 /** The whole pass, as a pure function, so it can be reasoned about
  *  (and tested) without a React tree. */
 export function runAutomations(prev, now = new Date()) {
-  let next = rollSubscriptions(prev, now);
-  next = armPlanLedger(next, now);
+  // Money keeps its own dates moving for whoever holds it (never a
+  // delete). A store build has no Money, so it leaves this out.
+  let next = prev;
+  if (MONEY_IN_BUILD) {
+    next = rollSubscriptions(next, now);
+    next = armPlanLedger(next, now);
+  }
   next = applyStepRules(next, { now });
   next = applyAutoLogs(next, proposeAutoLogs(next, { now }), { now });
   return next;

@@ -10,11 +10,13 @@ import { isBarEvent } from '../../../lib/calendar/spans';
 import { weekDays, eventsForDays, rowBands, billsInRange, itineraryOn, trackerCompletion, money } from './model';
 import { Band } from './MonthGrid';
 import TIcon from './icons';
+import { useMoney } from '../../../lib/money/MoneyContext';
 
 export default function WeekGrid({ S, monday, today, selected, onSelect, onOpenTrip, onOpenSpan, onEditEvent, wide, shiftChipsFor }) {
+  const moneyOn = useMoney();   // Money is the owner's only (lib/money/gate.js)
   const days = useMemo(() => weekDays(monday), [monday]);
   const { events, layout } = useMemo(() => eventsForDays(S, days.map(d => d.iso)), [S, days]);
-  const bills = useMemo(() => billsInRange(S, days[0].iso, days[6].iso), [S, days]);
+  const bills = useMemo(() => (moneyOn ? billsInRange(S, days[0].iso, days[6].iso) : {}), [S, days, moneyOn]);
   const tripsById = useMemo(() => Object.fromEntries((S.holidays || []).filter(t => t && t.id).map(t => [t.id, t])), [S.holidays]);
   const bands = wide ? rowBands(days, layout) : [];
   const lanes = bands.reduce((n, b) => Math.max(n, b.lane + 1), 0);

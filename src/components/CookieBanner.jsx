@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { isNativeApp } from '../lib/native/platform';
-
-const KEY = 'vb4_cookie_consent';
+import { COOKIE_KEY as KEY, acceptNotice } from '../lib/consent/cookieNotice';
 
 // Web only. The app shell sets no cookies and has no third-party
 // browser context to consent to; its storage is covered by the privacy
@@ -10,8 +9,9 @@ const KEY = 'vb4_cookie_consent';
 export default function CookieBanner({ onOpenLegal }) {
   const [visible, setVisible] = useState(() => !isNativeApp() && !localStorage.getItem(KEY));
 
+  // "Got it" also starts the two things that wait for it (cookieNotice.js).
   function accept() {
-    localStorage.setItem(KEY, 'accepted');
+    acceptNotice();
     setVisible(false);
   }
 

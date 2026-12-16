@@ -14,8 +14,6 @@ for (const k of Object.keys(process.env)) {
 const P = await import('./plan.mjs');
 const { DEFAULT_STATE } = await import('../../src/data/initialState.js');
 const { hasMeaningfulData } = await import('../../src/lib/state/meaningful.js');
-const { subsStats } = await import('../../src/lib/money/recurring.js');
-const { derivePot } = await import('../../src/lib/savings/derive.js');
 const { periods, isCut } = await import('../../src/lib/habits/cutdown.js');
 const { countdown, STATUS_ORDER } = await import('../../src/lib/holiday/timeline.js');
 const { checkMessageText } = await import('../../src/lib/moderation/messageFilter.js');
@@ -102,17 +100,8 @@ eq(S.achievements.filter(a => a.completed).length, 3, 'three completed');
 eq(S.shopItems.length, 10, 'ten wish-list items');
 eq(S.shopItems.filter(i => i.bought).length, 2, 'two bought');
 ok(S.shopItems.every(i => Number.isInteger(i.coinCost) && typeof i.price === 'string'), 'shop item shape (AddShopModal)');
-{
-  const st = subsStats(S, new Date(NOW));
-  ok(st.monthly > 50 && st.monthly < 80, `subscriptions total through lib/money/recurring (${st.monthly.toFixed(2)}/mo)`);
-  ok(S.subscriptions.every(s => ['week', 'month', 'year'].includes(s.freq)), 'freq values the roller knows');
-}
-{
-  const pot = derivePot(S.savings[0], S.projection.items, S.savingsAccounts, new Date(NOW));
-  ok(pot && Number.isFinite(pot.current ?? pot.saved ?? 0), 'savings pot derives through lib/savings/derive');
-  for (const g of S.savings) eq(g.contributions.reduce((s, c) => s + c.amount, 0), g.current, `pot ${g.id}: contributions add up to current`);
-  ok(S.savingsAccounts.every(a => 'apy' in a && 'balanceAt' in a), 'account shape (apy, balanceAt)');
-}
+ok(!S.savings && !S.savingsAccounts && !S.projection && !S.subscriptions, 'no money in the demo: Money is the owner\'s only');
+ok(S.holidays.every(h => !h.savingsGoalId), 'no trip linked to a savings pot');
 {
   ok(S.holidays.every(h => STATUS_ORDER.includes(h.status) && h.dest && h.from && h.to), 'trip shape (emptyHolidayForm)');
   const up = S.holidays.find(h => h.status === 'booked');

@@ -40,9 +40,9 @@ import SocialCheck  from './SocialCheck';
 import { backdropClose } from '../utils/backdropClose';
 import Overlay from './ui/Overlay';
 
+// Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
 const CATEGORIES = [
   { id: 'brain',   label: 'Brain',   icon: '◉' },
-  { id: 'finance', label: 'Finance', icon: '☰' },
   { id: 'fitness', label: 'Fitness', icon: '▲' },
   { id: 'social',  label: 'Social',  icon: '◌' },
 ];

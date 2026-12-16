@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import Icon from '../../../components/Icon';
 import { eventsOn, todayIso, eventColour } from '../../../lib/calendar/events';
 import { nextRenewal } from '../../../lib/money/recurring';
+import { moneyNow } from '../../../lib/money/gate';
 
 const DAY = 86400000;
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -67,7 +68,8 @@ export function upcoming(S, now = new Date(), n = 3) {
     }
     d.setDate(d.getDate() + 1);
   }
-  for (const s of S.subscriptions || []) {
+  // Bills are the owner's only (lib/money/gate.js).
+  for (const s of (moneyNow() ? S.subscriptions || [] : [])) {
     const r = nextRenewal(s, now);
     if (!r) continue;
     const iso = todayIso(r);

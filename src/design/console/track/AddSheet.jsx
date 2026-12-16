@@ -17,7 +17,7 @@
  * held to (App's MODAL_CAPS → useTierLimits); at the cap it opens the
  * paywall instead.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, Suspense } from 'react';
 import { Sheet, Button, Segmented } from '../ui';
 import SuggestInput from '../../../components/calendar/SuggestInput';
 import { emptyHolidayForm } from '../../../components/holiday/HolidayFormTabs';
@@ -25,10 +25,12 @@ import { EVENT_COLOURS, addEvent, cleanPatch, eventColour, isTime, makeEvent, re
 import { MAX_SPAN_DAYS, addDays, addSpan, findSpan, isRealDate, makeSpan, rangeLabel, removeSpan, spanLength, updateSpan } from '../../../lib/calendar/spans';
 import { completion, describe, fillPlan, keepLength, learnEvents, locationCompletion, suggest, suggestLocations } from '../../../lib/calendar/eventMemory';
 import { useTierLimits } from '../../../hooks/useTierLimits';
-import PayDayFields from '../../../components/pay/PayDayFields';
+import { PayDayFields } from '../../../components/savings/lazy';
+import { useMoney } from '../../../lib/money/MoneyContext';
 import { payOf, setPayDay, clearPayDay } from '../../../lib/money/payday';
 import { addTrip, tripFromForm } from './trips';
 import { CoverField, SavingsPotField, STATUS_OPTIONS } from './TripFields';
+import { ask } from '../../../lib/ask';
 
 const KINDS = [
   { value: 'event', label: 'Event' },
@@ -37,7 +39,9 @@ const KINDS = [
   { value: 'pay', label: 'Pay day' },
 ];
 
-export default function AddSheet({ S, update, date, kind: initialKind = 'event', event = null, onClose, onOpenPaywall, onTripAdded }) {
+export default function AddSheet({ S, update, date, kind: initialKindIn = 'event', event = null, onClose, onOpenPaywall, onTripAdded }) {
+  const moneyOn = useMoney();   // pay day and savings pots are the owner's only
+  const initialKind = initialKindIn === 'pay' && !moneyOn ? 'event' : initialKindIn;
   const editing = !!event;
   const spanId = event?.source === 'span' ? event.spanId : null;
   const [span] = useState(() => (spanId ? findSpan(S, spanId) : null));
@@ -177,14 +181,14 @@ export default function AddSheet({ S, update, date, kind: initialKind = 'event',
     onClose();
   }
 
-  function del() {
+  async function del() {
     if (!editing) return;
     if (spanId) {
       const n = span ? spanLength(span.start, span.end) : event.dayCount;
-      if (!window.confirm(`Delete “${event.title}”${n > 1 ? `, all ${n} days` : ''}?`)) return;
+      if (!(await ask({ title: `Delete “${event.title}”${n > 1 ? `, all ${n} days` : ''}?`, yes: 'Delete', danger: true }))) return;
       update(prev => removeSpan(prev, spanId));
     } else {
-      if (!window.confirm(`Delete “${event.title}”?`)) return;
+      if (!(await ask({ title: `Delete “${event.title}”?`, yes: 'Delete', danger: true }))) return;
       update(prev => removeEvent(prev, date, event.id));
     }
     onClose();
@@ -192,7 +196,8 @@ export default function AddSheet({ S, update, date, kind: initialKind = 'event',
 
   const heading = editing ? (spanId ? 'Edit multi-day event' : 'Edit event') : 'Add to calendar';
   const primary = kind === 'pay' ? 'Save pay day' : kind === 'trip' ? 'Add trip' : editing ? 'Save' : kind === 'span' ? 'Add multi-day event' : 'Add event';
-  const kinds = editing ? KINDS.map(k => (k.value === 'trip' || k.value === 'pay' ? { ...k, disabled: true } : k)) : KINDS;
+  const offered = moneyOn ? KINDS : KINDS.filter(k => k.value !== 'pay');
+  const kinds = editing ? offered.map(k => (k.value === 'trip' || k.value === 'pay' ? { ...k, disabled: true } : k)) : offered;
   const tripDays = isRealDate(trip.from) && isRealDate(trip.to) && trip.to >= trip.from ? spanLength(trip.from, trip.to) : 0;
 
   return (
@@ -209,8 +214,8 @@ export default function AddSheet({ S, update, date, kind: initialKind = 'event',
       <Segmented label="What to add" options={kinds} value={kind} onChange={setKind} className="cx-track-kinds" />
 
       {kind === 'pay' ? (
-        <PayDayFields date={payDate} onDate={setPayDate} freq={payFreq} onFreq={setPayFreq}
-                      weekendEarly={payWeekend} onWeekendEarly={setPayWeekend} dateInputClass="cx-input" />
+        PayDayFields && <Suspense fallback={null}><PayDayFields date={payDate} onDate={setPayDate} freq={payFreq} onFreq={setPayFreq}
+                      weekendEarly={payWeekend} onWeekendEarly={setPayWeekend} dateInputClass="cx-input" /></Suspense>
       ) : kind !== 'trip' ? (
         <div className="cx-track-form">
           <div className="cx-track-classic">

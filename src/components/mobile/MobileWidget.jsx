@@ -24,8 +24,8 @@ import { applyRelapse } from '../../lib/habits/relapse';
 import { toggleTrackerToday } from '../../lib/trackers/tickEffects';
 import { isCut, current as cutCurrent } from '../../lib/habits/cutdown';
 import { habitElapsed, cutHeadline } from '../../lib/habits/progress';
-import { SavingsPotsBody, SavingsProjectionBody } from '../savings/SavingsWidgets';
-import { BodyBody, SubscriptionsBody } from '../widgets/LifeWidgets';
+import { SavingsPotsBody, SavingsProjectionBody, SubscriptionsBody } from '../savings/lazy';
+import { BodyBody } from '../widgets/LifeWidgets';
 import { GoalsBody, BodyGoalBody } from '../widgets/GoalsWidget';
 import { useSubscriptionContext } from '../../context/SubscriptionContext';
 import { observeShape } from '../../lib/hub/shape';
@@ -638,14 +638,14 @@ function renderBody(widget, meta, S, update, navigate, userId, hasPro) {
     case 'rotation':    return <RotationBody S={S} navigate={navigate} />;
     case 'macros':      return <MacrosBody S={S} userId={userId} navigate={navigate} />;
     case 'body':        return <BodyBody S={S} update={update} navigate={navigate} />;
-    case 'subscriptions': return <SubscriptionsBody S={S} navigate={navigate} />;
+    case 'subscriptions': return SubscriptionsBody && <Suspense fallback={null}><SubscriptionsBody S={S} navigate={navigate} /></Suspense>;
     case 'goals':       return <GoalsBody S={S} picks={widget.picks} compact navigate={navigate} hasPro={hasPro}
       onSetPicks={p => update(prev => ({ ...prev, mobileWidgets: (prev.mobileWidgets || []).map(w => w.id === widget.id ? { ...w, picks: p } : w) }))} />;
     case 'body-goal':   return <BodyGoalBody S={S} update={update} navigate={navigate} userId={userId} hasPro={hasPro} />;
-    case 'savings-pots': return <SavingsPotsBody S={S} count={widget.count || 1} picks={widget.picks} navigate={navigate}
+    case 'savings-pots': return SavingsPotsBody && <Suspense fallback={null}><SavingsPotsBody S={S} count={widget.count || 1} picks={widget.picks} navigate={navigate}
       onSetCount={n => update(prev => ({ ...prev, mobileWidgets: (prev.mobileWidgets || []).map(w => w.id === widget.id ? { ...w, count: n } : w) }))}
-      onSetPicks={p => update(prev => ({ ...prev, mobileWidgets: (prev.mobileWidgets || []).map(w => w.id === widget.id ? { ...w, picks: p } : w) }))} />;
-    case 'savings-projection': return <SavingsProjectionBody S={S} navigate={navigate} />;
+      onSetPicks={p => update(prev => ({ ...prev, mobileWidgets: (prev.mobileWidgets || []).map(w => w.id === widget.id ? { ...w, picks: p } : w) }))} /></Suspense>;
+    case 'savings-projection': return SavingsProjectionBody && <Suspense fallback={null}><SavingsProjectionBody S={S} navigate={navigate} /></Suspense>;
     default:            return <div className="m-widget-stub-label">Unknown widget type.</div>;
   }
 }

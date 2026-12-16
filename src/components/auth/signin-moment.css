@@ -4,7 +4,7 @@
 .sim {
   position: fixed; inset: 0; z-index: 100000;
   display: grid; place-items: center;
-  background: #0E0E0C;
+  background: #0A120E;
   /* A tap goes nowhere while the cover is up; there is nothing under it to hit yet. */
 }
 .sim-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

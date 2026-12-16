@@ -14,9 +14,10 @@ assert.deepEqual(categoryProfile({}, { today: T }), { best: null, workOn: null }
   const S = { ratings: { brain: 40, finance: 3, fitness: 72, social: 20 }, trackers: [tr('f', 'fitness', 'Gym')] };
   const p = categoryProfile(S, { today: T });
   assert.equal(p.best.id, 'fitness');
-  assert.equal(p.workOn.id, 'finance');
+  // Finance left the rating (2026-12-14): never offered as the thing to work on.
+  assert.equal(p.workOn.id, 'social');
   assert.equal(p.workOn.step.kind, 'add-tracker');
-  assert.match(p.workOn.step.text, /finance tracker/);
+  assert.match(p.workOn.step.text, /social tracker/);
 }
 
 // Ties are stable: earlier category wins both ways.
@@ -37,9 +38,10 @@ assert.deepEqual(categoryProfile({}, { today: T }), { best: null, workOn: null }
 }
 {
   const S = { trackers: [tr('s', 'finance', 'No spend')], logs: { [T]: { s: true } }, financeScore: { result: 100 } };
-  assert.equal(nextStep(S, 'finance', { today: T }).kind, 'savings');
-  assert.equal(nextStep({ ...S, savings: [{ target: 5 }] }, 'finance', { today: T }).kind, 'savings', 'a £5 goal does not count');
-  assert.equal(nextStep({ ...S, savings: [{ target: 500 }] }, 'finance', { today: T }).kind, 'keep');
+  assert.equal(nextStep(S, 'finance', { today: T, money: true }).kind, 'savings');
+  assert.equal(nextStep({ ...S, savings: [{ target: 5 }] }, 'finance', { today: T, money: true }).kind, 'savings', 'a £5 goal does not count');
+  assert.equal(nextStep({ ...S, savings: [{ target: 500 }] }, 'finance', { today: T, money: true }).kind, 'keep');
+  assert.equal(nextStep(S, 'finance', { today: T }).kind, 'keep', 'savings are the owner\'s only: nobody else is sent to them');
 }
 {
   const S = { trackers: [tr('c', 'social', 'Call someone')], logs: { [T]: { c: true } }, socialScore: { result: 100 } };

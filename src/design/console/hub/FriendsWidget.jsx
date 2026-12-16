@@ -143,7 +143,8 @@ export default function FriendsWidget({ hub, size, isMobile, navigate }) {
 
 /* ── The friend's card ─────────────────────────────────────────────── */
 
-const CATS = [['brain', 'Brain'], ['finance', 'Finance'], ['fitness', 'Fitness'], ['social', 'Social']];
+// Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
+const CATS = [['brain', 'Brain'], ['fitness', 'Fitness'], ['social', 'Social']];
 
 function Heat({ days = [] }) {
   const cols = [];

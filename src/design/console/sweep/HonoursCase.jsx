@@ -15,7 +15,7 @@
  * fix for playtest defect #1 (the catalogue only opened from Settings).
  */
 import { useMemo } from 'react';
-import { VISIONS } from '../../../lib/visions/definitions';
+import { shownVisions } from '../../../lib/visions/derive';
 import Icon from '../../../components/Icon';
 import { Sheet } from '../ui';
 
@@ -46,7 +46,7 @@ function fmtDate(iso) {
 export default function HonoursCase({ S, onClose }) {
   const visions = S?.visions;
   const unlocked = useMemo(() => visions || {}, [visions]);
-  const rows = useMemo(() => VISIONS.slice().sort((a, b) => {
+  const rows = useMemo(() => shownVisions(S).sort((a, b) => {
     const ua = unlocked[a.id]?.unlockedAt, ub = unlocked[b.id]?.unlockedAt;
     if (ua && !ub) return -1;
     if (ub && !ua) return 1;
@@ -55,8 +55,8 @@ export default function HonoursCase({ S, onClose }) {
   }), [unlocked]);
   // Count only ids that are still defined, so a retired honour in someone's
   // state can't read as "23 of 22".
-  const earned = VISIONS.filter(v => unlocked[v.id]).length;
-  const total = VISIONS.length;
+  const earned = shownVisions(S).filter(v => unlocked[v.id]).length;
+  const total = shownVisions(S).length;
 
   return (
     <Sheet title="Honours" onClose={onClose} width={560} testId="cx-honours" className="cx-sweep-honours-sheet">

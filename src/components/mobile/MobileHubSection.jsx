@@ -30,6 +30,8 @@ import { recalcStreaks } from '../../utils/streaks';
 import { markManual } from '../../lib/trackers/autoLog';
 import MobileWidget from './MobileWidget';
 import { isRetiredWidget } from '../../lib/widgets/retired';
+import { isMoneyWidget } from '../../lib/money/gate';
+import { useMoney } from '../../lib/money/MoneyContext';
 import RatingsPanel from '../RatingsPanel';
 import HubDrawer, { EDGE_PX, OPEN_THRESHOLD } from './HubDrawer';
 import { useDailyBrief } from '../../hooks/useDailyBrief';
@@ -69,6 +71,7 @@ function fmtDate(d) {
 }
 
 export default function MobileHubSection({ S, update, visionState, hasPro, navigate, onOpenModal, userId }) {
+  const moneyOn = useMoney();
   const now = useClock();
   const [drawer, setDrawer] = useState(false);
   // Edge-swipe. Only a touch STARTING within EDGE_PX of the left edge is
@@ -210,7 +213,7 @@ export default function MobileHubSection({ S, update, visionState, hasPro, navig
       {/* Widget stack. New widgets append below the last; hold one to
           reorder — dragging near the top or bottom edge scrolls the
           list so a card at the bottom can reach the top. */}
-      {(S.mobileWidgets || []).map((w, i) => isRetiredWidget(w.type) ? null : (
+      {(S.mobileWidgets || []).map((w, i) => (isRetiredWidget(w.type) || (!moneyOn && isMoneyWidget(w.type))) ? null : (
         <MobileWidget
           key={w.id}
           widget={w}
@@ -238,7 +241,7 @@ export default function MobileHubSection({ S, update, visionState, hasPro, navig
       {/* First run. With the stats moved into the drawer a brand-new
           account would otherwise land on a greeting and nothing else,
           which reads as a broken page rather than an empty one. */}
-      {!(S.mobileWidgets || []).length ? (
+      {!(S.mobileWidgets || []).some(w => !isRetiredWidget(w.type) && (moneyOn || !isMoneyWidget(w.type))) ? (
         <div className="m-hub-first">
           <div className="m-hub-first-icon"><Icon name="layout-grid" size={26} /></div>
           <div className="m-hub-first-h">Build your hub</div>
