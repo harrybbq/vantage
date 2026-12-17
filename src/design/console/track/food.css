@@ -229,6 +229,10 @@ html[data-design="console"] .cx-ff-credit { margin: 0; font-size: var(--cx-fs-12
 html[data-design="console"] .cx-ff-empty { margin: 0; padding: var(--cx-sp-12) var(--cx-sp-4); font-size: var(--cx-fs-15); line-height: var(--cx-lh-15); color: var(--cx-mid); }
 html[data-design="console"] .cx-ff-error { margin: 0; padding: var(--cx-sp-8) var(--cx-sp-12); border-radius: var(--cx-r-cell); background: color-mix(in srgb, var(--cx-danger) 12%, transparent); color: var(--cx-danger); font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); }
 html[data-design="console"] .cx-ff-camera { display: flex; flex-direction: column; gap: var(--cx-sp-8); }
+html[data-design="console"] .cx-ff-code { display: flex; flex-direction: column; gap: var(--cx-sp-8); }
+html[data-design="console"] .cx-ff-code .cx-ff-h .cx-num { letter-spacing: 0.02em; }
+html[data-design="console"] .cx-ff-code-acts { display: flex; flex-wrap: wrap; gap: var(--cx-sp-8); }
+html[data-design="console"] .cx-ff-code-acts > * { flex: 1 1 140px; }
 html[data-design="console"] .cx-ff-hint { margin: 0; font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-mid); text-align: center; }
 html[data-design="console"] .cx-ff-back { align-self: center; min-height: 44px; }
 html[data-design="console"] .cx-ff-type { width: 100%; min-height: 44px; }
@@ -259,3 +263,5 @@ html[data-design="console"] .cx-fq :is(button):focus-visible { outline: 2px soli
 html[data-design="console"] .cx-fq-foot { display: flex; flex-direction: column; gap: var(--cx-sp-8); width: 100%; }
 html[data-design="console"] :is(.cx-ff-type, .cx-ff-back, .cx-fq-meal) { margin: 0; }
 html[data-design="console"] .cx-ff-type { justify-content: center; }
+/* The page's own Log food button on a phone: full width, under what is left. */
+html[data-design="console"] .cx-fd-logbig { min-height: 48px; font-size: var(--cx-fs-15); }

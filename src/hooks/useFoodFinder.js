@@ -94,21 +94,27 @@ export function useFoodFinder(userId) {
     setLoading(false);
   }
 
-  // Called when the camera reads a barcode
+  // Called when the camera reads a barcode. Returns what it found (an
+  // array, empty when the code is unknown) or null when the lookup itself
+  // failed, so a caller can act on it; classic ignores the return value.
   async function lookupBarcode(code) {
     setLoading(true);
     setError('');
+    setResults([]);
+    let found = null;
     try {
       const res = await searchByBarcode(code);
-      if (res.length === 0) {
+      found = Array.isArray(res) ? res : [];
+      if (found.length === 0) {
         setError(`Barcode ${code} not found — add manually.`);
       } else {
-        setResults(res);
+        setResults(found);
       }
     } catch {
       setError('Barcode lookup failed — check your connection.');
     }
     setLoading(false);
+    return found;
   }
 
   function clear() {

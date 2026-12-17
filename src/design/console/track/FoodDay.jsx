@@ -317,7 +317,7 @@ export default function FoodDay({
   const dayList = (
     <section className="cx-fd-day" aria-label="The day" data-testid="cx-fd-day">
       {groups.length === 0 ? (
-        <p className="cx-fd-empty">Nothing logged {date === today ? 'yet' : 'on this day'}. Tap + to search, scan a barcode or take a photo.</p>
+        <p className="cx-fd-empty">Nothing logged {date === today ? 'yet' : 'on this day'}. Log food to search, scan a barcode or take a photo.</p>
       ) : groups.map(g => (
         <div key={g.key} className={`cx-fd-meal${g.key === pick ? ' is-pick' : ''}`} data-testid="cx-fd-meal">
           {/* With a target, the block's heading finds its piece of the bar. */}
@@ -395,6 +395,13 @@ export default function FoodDay({
           <button type="button" onClick={() => onDate?.(shiftDay(date, 1))} disabled={date >= today} aria-label="The day after" data-testid="cx-fd-next"><Icon name="chevron-right" size={18} strokeWidth={1.75} /></button>
         </div>
         {summaryCard}
+        {/* On a phone the top bar's + is small and reads as the app's, not
+            this page's (owner, 2026-12-17: "hard to find"), so the page's
+            one action is also a full-width, labelled button right under
+            what is left. The + stays: it is still there once you scroll. */}
+        {!wide && (
+          <Button variant="primary" icon="plus" block onClick={onLogFood} className="cx-fd-logbig" data-testid="cx-fd-log-page">Log food</Button>
+        )}
         {!wide && againList}
         {dayList}
         {!wide && weekCard}

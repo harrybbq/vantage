@@ -11,6 +11,12 @@
  * NutritionSection, which opens the amount sheet (FoodAdd) for a food
  * with its own numbers and the short form (FoodForm) for anything else.
  *
+ * A barcode the camera reads gets its own view (mode 'code'): the box is
+ * empty then, and the list view shows Recent until you type, which hid
+ * every scan's result before 2026-12-17. One food opens its amount sheet
+ * at once; several are listed; an unknown code or a failed lookup says so,
+ * with Scan again and Type it in.
+ *
  * NutritionSection mounts this through its `findView` prop, on a phone,
  * in the new design. The sources are the same as classic's FoodSearch
  * (hooks/useFoodFinder.js); this only draws them.
@@ -53,14 +59,27 @@ export default function FoodFind({ onSelectFood, onClose, onOpenModal, savedMeal
   const { hasPro } = useSubscriptionContext();
   const quota = useAiScanQuota(!hasPro);
   // 'list': recent, then results once you type · 'camera' · 'meals'
+  // · 'code': what a scanned barcode found (the box is empty then, so it
+  // can't live under 'list', which shows Recent until you type)
   const [mode, setMode] = useState('list');
+  // { code, found: null while looking · [] unknown · [...] products · 'failed' }
+  const [scan, setScan] = useState(null);
   const [cameraFor, setCameraFor] = useState('barcode');
   const [identifying, setIdentifying] = useState(false);
   const cameraRef = useRef(null);
   const typing = f.query.trim().length >= 2;
 
   const type = v => { if (mode !== 'list') setMode('list'); f.change(v); };
-  const openCamera = kind => { f.clear(); setCameraFor(kind); setMode('camera'); };
+  const openCamera = kind => { f.clear(); setScan(null); setCameraFor(kind); setMode('camera'); };
+  // A code read: look it up, and when it names exactly one food, open that
+  // food's amount sheet straight away; several are listed to choose from.
+  const onCode = async code => {
+    setScan({ code, found: null });
+    setMode('code');
+    const found = await f.lookupBarcode(code);
+    setScan({ code, found: found === null ? 'failed' : found });
+    if (Array.isArray(found) && found.length === 1) onSelectFood(found[0]);
+  };
   const back = () => { f.setError(''); setMode('list'); };
 
   const search = (
@@ -74,13 +93,13 @@ export default function FoodFind({ onSelectFood, onClose, onOpenModal, savedMeal
 
   const ways = (
     <div className="cx-ff-ways" role="group" aria-label="Other ways to add">
-      <button type="button" className={mode === 'camera' && cameraFor === 'barcode' ? 'is-on' : ''} onClick={() => openCamera('barcode')} data-testid="food-find-barcode">
+      <button type="button" className={(mode === 'camera' && cameraFor === 'barcode') || mode === 'code' ? 'is-on' : ''} onClick={() => openCamera('barcode')} data-testid="food-find-barcode">
         <Icon name="scan-barcode" size={18} strokeWidth={1.75} /><span>Barcode</span>
       </button>
       <button type="button" className={mode === 'camera' && cameraFor === 'photo' ? 'is-on' : ''} onClick={() => openCamera('photo')} data-testid="food-find-photo">
         <Icon name="camera" size={18} strokeWidth={1.75} /><span>Photo</span>
       </button>
-      <button type="button" className={mode === 'meals' ? 'is-on' : ''} onClick={() => { f.clear(); setMode('meals'); }} data-testid="food-find-meals">
+      <button type="button" className={mode === 'meals' ? 'is-on' : ''} onClick={() => { f.clear(); setScan(null); setMode('meals'); }} data-testid="food-find-meals">
         <Icon name="bookmark" size={18} strokeWidth={1.75} /><span>Saved meals{savedMeals.length ? ` · ${savedMeals.length}` : ''}</span>
       </button>
     </div>
@@ -92,7 +111,7 @@ export default function FoodFind({ onSelectFood, onClose, onOpenModal, savedMeal
       <div className="cx-ff-camera">
         <CameraScanner
           ref={cameraRef}
-          onBarcode={code => { setMode('list'); f.lookupBarcode(code); }}
+          onBarcode={onCode}
           onAIResult={food => onSelectFood(food)}
           onError={msg => f.setError(msg)}
           onQuota={quota.setLeft}
@@ -112,6 +131,35 @@ export default function FoodFind({ onSelectFood, onClose, onOpenModal, savedMeal
         )}
         {f.error && <p className="cx-ff-error" role="alert">{f.error}</p>}
         <button type="button" className="cx-fd-link cx-ff-back" onClick={back}>Back to search</button>
+      </div>
+    );
+  } else if (mode === 'code' && scan) {
+    const found = scan.found;
+    body = (
+      <div className="cx-ff-code" data-testid="food-find-code">
+        <h3 className="cx-ff-h">Barcode <span className="cx-num">{scan.code}</span></h3>
+        {found === null && <p className="cx-ff-empty" role="status">Looking it up…</p>}
+        {found === 'failed' && <p className="cx-ff-error" role="alert">The lookup didn&rsquo;t go through. Check your connection and scan again.</p>}
+        {Array.isArray(found) && found.length === 0 && (
+          <p className="cx-ff-empty" role="status">This barcode isn&rsquo;t in the food database yet. Type it in once and it&rsquo;s in your recent foods next time.</p>
+        )}
+        {Array.isArray(found) && found.length > 0 && (
+          <ul className="cx-ff-list" data-testid="food-find-code-results">
+            {found.map((food, i) => (
+              <Row key={i} food={food} onPick={onSelectFood} mark
+                   line={`${int(food.calories)} kcal · P ${int(food.protein_g)} g${food.brand ? ` · ${food.brand}` : ''}`} />
+            ))}
+          </ul>
+        )}
+        {found !== null && (
+          <div className="cx-ff-code-acts">
+            <Button variant="secondary" icon="scan-barcode" onClick={() => openCamera('barcode')} data-testid="food-find-rescan">Scan again</Button>
+            {!(Array.isArray(found) && found.length > 0) && (
+              <Button variant="primary" onClick={() => onSelectFood(null)} data-testid="food-find-code-type">Type it in</Button>
+            )}
+          </div>
+        )}
+        {Array.isArray(found) && found.length > 0 && <p className="cx-ff-credit">Food data: Open Food Facts (openfoodfacts.org), CC BY-SA</p>}
       </div>
     );
   } else if (mode === 'meals') {
