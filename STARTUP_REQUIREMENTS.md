@@ -38,7 +38,7 @@ legal, design) added items 145 to 151.
 
 ## The path, in order
 
-1. **Clear the ground:** the job contract (140) and the name (139).
+1. **Clear the ground:** tell your employer (140) and check the name (139).
 2. **Friends' test, on the web, now** (160). It costs nothing and answers
    the only question that matters yet: do people stay?
 3. **Company:** identity check, incorporation, bank account (1, 3), then
@@ -76,12 +76,9 @@ at any time, and so can everything Android.
   4. To undo: delete the variable and redeploy.
 
   Don't switch the old keys off in Supabase until the logs show none in use.
-- 140 `[ ]` **You.** **Read your employment contract** for outside work,
-  conflicts and who owns what you create, then get your employer's answer in
-  writing: they agree to the directorship, and claim no rights in the app.
-  Working at home on your own computer is not enough by itself if software
-  is part of your job.† A broad ownership clause, or a job in software,
-  health or fitness, needs a solicitor. It comes before items 1 and 2b.
+- 140 `[ ]` **You.** **Tell your employer about the company**, the way your
+  contract asks. Check whether they want to know before you register it or
+  after, and ask them to confirm they have no claim on the app.
 - 139 `[ ]` **You, Solicitor.** **Clear the name before spending on it.** At
   least four live store apps use "Vantage" (one sells a "Vantage Pro"), and
   Polar holds trade marks for its Vantage watches. Get a clearance search
