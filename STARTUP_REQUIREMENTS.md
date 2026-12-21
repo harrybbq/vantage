@@ -74,6 +74,7 @@ at any time, and so can everything Android.
      and delete a throwaway test account. Deletion is the one path never
      proven on a new key.
   4. To undo: delete the variable and redeploy.
+
   Don't switch the old keys off in Supabase until the logs show none in use.
 - 140 `[ ]` **You.** **Read your employment contract** for outside work,
   conflicts and who owns what you create, then get your employer's answer in
