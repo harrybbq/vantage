@@ -1,6 +1,6 @@
 # Vantage — session context
 
-Personal productivity/wellness app. React 18 + Vite SPA · Supabase (auth + Postgres, EU) · Netlify (hosting + functions) · Capacitor planned for app stores. Owner: harrym3002@outlook.com.
+Personal productivity/wellness app. React 18 + Vite SPA · Supabase (auth + Postgres, Zurich `eu-central-2`: Switzerland, not the EU) · Netlify (hosting + functions) · Capacitor planned for app stores. Owner: harrym3002@outlook.com.
 
 ## Deploy flow (always)
 Develop on the designated `claude/*` branch — direct pushes to `master` are blocked.
@@ -148,11 +148,20 @@ two things; every earlier account is left exactly as it was.
   and Vitals tabs inside Track are not scoped either.
 
 ## Startup / store readiness
-`STARTUP_REQUIREMENTS.md` is the ordered checklist for getting Vantage
-onto the App Store and Google Play — company formation, developer
-accounts, native build steps, and the security/scale work that has to
-land first. Update its status markers as things get done; it is the
-single source of truth for "what's left before launch".
+`STARTUP_REQUIREMENTS.md` is the single source of truth for "what's left
+before launch". Rewritten 2026-12-21: open work only, in order, each item
+tagged You / Claude / Solicitor. Rules for keeping it that way:
+- **Item numbers are permanent** (code, SQL and docs cite them). A new item
+  takes the next number; never reuse or renumber one.
+- **An open item says what is left, in a few lines.** No stacked status
+  notes. When it is done, take it out of its section and add its number to
+  the Closed table; anything worth keeping about how goes in the PR.
+- `docs/STARTUP_HISTORY.md` is the old file, items 1 to 138 in full. Read it
+  for the why; don't add to it.
+- Competitors, pricing and the marketing plan with sources are in the
+  private doc "Vantage market research"
+  (https://claude.ai/artifact/42Sop7iHtUx9UCZBEEY4FE), not in the repo: the
+  repo is public.
 
 ## Money is owner-only in the public release (owner, 2026-12-09)
 "I think we don't have savings or financial stuff in the public release
