@@ -352,7 +352,8 @@ From the market research and the owner's plan. In order.
   pictures" until none are left.
 - 69 `[ ]` **You.** Move the trading app's tables (`ledger`, `paper`,
   `research`) out of Vantage's database: `docs/TRADING_SCHEMA_MOVE.md`. Still
-  there on 21 December.
+  there on 21 December. It is the owner's private tool, not the company's,
+  so do this before 2b.
 - 24b `[ ]` **You.** `CRON_SECRET`, only if you want to run a scheduled job by
   hand.
 - 95 `[~]` **You · 1 minute.** Check the weather chip still shows.
