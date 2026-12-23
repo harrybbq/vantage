@@ -21,7 +21,7 @@ export function clockShort(ms) {
 }
 
 export function stageName(habit, v) {
-  if (v.allDone) return habit.endless ? 'Still running' : 'Course complete';
+  if (v.allDone) return 'Still running';
   return stageForDays(v.runnerDays).label;
 }
 
@@ -33,7 +33,7 @@ export function laneProps(habit, v) {
     days: v.runnerDays,
     colour: v.allDone ? 'var(--gold)' : habit.color,
     done: v.allDone,
-    endless: !!habit.endless,
+    endless: true,                        // every habit runs on (lib/habits/road.js)
     // Quit: a relapse (new start) trips him. Cut down: only going over.
     stumbleKey: cur ? (cur.used > cur.max ? `${cur.start}:${cur.used - cur.max}` : null) : habit.startTime,
     ghost: v.ghost,
@@ -66,7 +66,6 @@ function RosterItem({ habit, selected, onSelect, update, onShowCoinToast }) {
         <i className="hb-dot" aria-hidden="true" />
         <span className="hb-item-name">{habit.name}</span>
         {v.cut && <span className="hb-kind">≤ {cur.max}/{cur.per === 'month' ? 'mo' : 'wk'}</span>}
-        {!v.cut && habit.endless && <span className="hb-kind is-inf">∞</span>}
       </span>
       <span className="hb-item-lane"><HabitRunner {...lp} /></span>
       <span className="hb-item-meta">

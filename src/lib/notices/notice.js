@@ -59,6 +59,10 @@ export function toNotice(message, type, { duration, action } = {}) {
     kind = 'best';
     title = `${streak[1]} days in a row`;
     sub = tidy(streak[2]);
+  } else if (/^Logged\. \S/.test(raw)) {
+    // A slip or a budget day from the hub (lib/habits/landing.js): the kind number is the line.
+    title = 'Logged';
+    sub = tidy(raw.slice(8));
   } else if (kind !== 'bad' && /\b(goal hit|met)\b/i.test(raw)) {
     kind = 'ok';
   }

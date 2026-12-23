@@ -24,16 +24,19 @@
  *   200  — committed (a few weeks of effort)
  *   500  — long-haul (multi-month)
  */
-import { habitElapsed } from '../habits/progress.js';
+import { trackedMs } from '../habits/progress.js';
 
 const DAY_MS = 86_400_000;
 
 // ── helpers ───────────────────────────────────────────────────────────
+/* Days kept: clean on a Quit habit, on budget on a Cut-down one, and only the
+   ones the app was there for (a habit added with a stop date in the past
+   starts earning from the day it was added; progress.js trackedMs). */
 function maxHabitDaysClean(S) {
   const now = Date.now();
   return (S.habits || []).reduce((max, h) => {
     if (!h.startTime) return max;
-    const days = Math.floor(habitElapsed(h, now) / DAY_MS);
+    const days = Math.floor(trackedMs(h, now) / DAY_MS);
     return days > max ? days : max;
   }, 0);
 }
@@ -145,7 +148,7 @@ export const VISIONS = [
     id: 'streak-7',
     category: 'fitness',
     title: 'Week One',
-    desc: 'Held a habit clean for 7 days.',
+    desc: 'Kept a habit clean, or on budget, for 7 days.',
     icon: '🌱',
     xp: 50,
     check: S => maxHabitDaysClean(S) >= 7,
@@ -154,7 +157,7 @@ export const VISIONS = [
     id: 'streak-30',
     category: 'fitness',
     title: 'Thirty Strong',
-    desc: 'Held a habit clean for 30 days.',
+    desc: 'Kept a habit clean, or on budget, for 30 days.',
     icon: '🌳',
     xp: 200,
     check: S => maxHabitDaysClean(S) >= 30,
@@ -163,7 +166,7 @@ export const VISIONS = [
     id: 'streak-100',
     category: 'fitness',
     title: 'Century',
-    desc: 'Held a habit clean for 100 days.',
+    desc: 'Kept a habit clean, or on budget, for 100 days.',
     icon: '💎',
     xp: 500,
     check: S => maxHabitDaysClean(S) >= 100,
@@ -236,7 +239,7 @@ export const VISIONS = [
     id: 'streak-365',
     category: 'fitness',
     title: 'A Year Clean',
-    desc: 'Held a habit clean for a full year.',
+    desc: 'Kept a habit clean, or on budget, for a full year.',
     icon: '🏅',
     xp: 1000,
     check: S => maxHabitDaysClean(S) >= 365,

@@ -8,7 +8,9 @@
  * recent completions/relapses) — without that, identical numbers on
  * Tuesday and Wednesday produce identical advice.
  */
-import { habitElapsed } from '../habits/progress.js';
+import { habitElapsed, meanRunMs } from '../habits/progress.js';
+import { isCut } from '../habits/cutdown.js';
+import { activeHabits } from '../habits/finished.js';
 import { cellFromBand, trackerUsesBandData } from './wearableProvenance.js';
 import { assessState } from './safety.js';
 
@@ -80,7 +82,11 @@ function buildHabitSummary(h) {
     name: h.name,
     days_clean: days,
     relapse_count: relapses,
-    avg_run_days: relapses > 0 ? Math.round(days / (relapses + 1)) : null,
+    // The mean of the runs they kept. It used to be the current run over the
+    // slips, which called three 40-day runs "5 days".
+    avg_run_days: !isCut(h) && meanRunMs(h) > 0 ? Math.round(meanRunMs(h) / DAY_MS) : null,
+    // A budget, not a clock: days_clean is then its weeks on target, in days.
+    ...(isCut(h) ? { kind: 'cut_down' } : {}),
   };
 }
 
@@ -191,7 +197,7 @@ export function buildSnapshot(S, opts = {}) {
     weekday: today.toLocaleDateString('en-GB', { weekday: 'long' }),
     is_sunday: today.getDay() === 0,
     coins: S.coins || 0,
-    habits: (S.habits || []).map(buildHabitSummary),
+    habits: activeHabits(S).map(buildHabitSummary),
     achievements: (S.achievements || []).map(buildAchievementSummary),
     trackers: buildTrackers(S, logs, allowWearable),
     holidays: buildHolidayCountdown(S),

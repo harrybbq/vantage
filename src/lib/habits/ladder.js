@@ -43,6 +43,16 @@ export function ladderProgress(habit, elapsed) {
   return (cleared + Math.max(0, Math.min(1, frac))) / n;
 }
 
+/**
+ * The rewards a new habit is offered before anyone touches them. They rise,
+ * and the road (road.js) carries on past the last. Cut down counts closed
+ * periods, so its first is a fortnight.
+ */
+export const STARTER_LADDER = {
+  quit: [{ amount: 1, unit: 'weeks', coins: 20 }, { amount: 2, unit: 'weeks', coins: 30 }, { amount: 4, unit: 'weeks', coins: 50 }],
+  cut: [{ amount: 2, unit: 'weeks', coins: 20 }, { amount: 4, unit: 'weeks', coins: 40 }, { amount: 13, unit: 'weeks', coins: 100 }],
+};
+
 /** Every milestone awarded — the habit has finished its ladder. */
 export function allMilestonesDone(habit) {
   const ms = habit?.milestones || [];

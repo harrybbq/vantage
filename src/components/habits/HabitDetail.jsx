@@ -20,6 +20,7 @@ import { habitView, shortSpan, resetsLabel, etaLabel, gapLabel, STAGE_WEEKS } fr
 import { strikeState, replenishLabel } from '../../lib/habits/strikes';
 import { toggleUse, dryTotal, periods, bestStreak, budgetOf } from '../../lib/habits/cutdown';
 import { runsOf } from '../../lib/habits/progress';
+import { nextTarget } from '../../lib/habits/road';
 
 const DAY = 86400000;
 
@@ -78,6 +79,7 @@ function StageSteps({ habit, v }) {
 
 function Side({ habit, v, now, update, onOpenModal }) {
   const cur = v.cur;
+  const nextMs = nextTarget(habit, v.elapsed);
   const strikes = strikeState(habit, now);
   const toggleDay = iso => update(prev => toggleUse(prev, habit.id, iso));
   let big, unit, eb, sub;
@@ -161,6 +163,9 @@ function Side({ habit, v, now, update, onOpenModal }) {
                 </li>
               );
             })}
+            {nextMs && nextMs.auto && (
+              <li className="is-next"><i aria-hidden="true" /><span>{nextMs.label}{v.cut ? ' on target' : ''}</span><em>⬡ {nextMs.coins}</em><b>in {etaLabel(habit, v, nextMs.duration)}</b></li>
+            )}
           </ul>
         </div>
       )}
@@ -176,7 +181,7 @@ export default function HabitDetail({ habit, update, onOpenModal }) {
   }, []);
   const v = habitView(habit, now);
   const cur = v.cur;
-  const nextMs = v.nextIdx >= 0 ? v.sorted[v.nextIdx] : null;
+  const nextMs = nextTarget(habit, v.elapsed);
   const where = v.cut ? `${cur.per === 'month' ? 'Month' : 'Week'} ${v.streak + 1} of the run` : `Day ${Math.floor(v.elapsed / DAY)}`;
 
   return (
@@ -186,7 +191,6 @@ export default function HabitDetail({ habit, update, onOpenModal }) {
           <i className="hb-dot" aria-hidden="true" />
           <h2>{habit.name}</h2>
           {v.cut && <span className="hb-kind">up to {cur.max}/{cur.per === 'month' ? 'mo' : 'wk'}</span>}
-          {!v.cut && habit.endless && <span className="hb-kind is-inf">∞ endless</span>}
           <span className={`hb-stage-chip${v.allDone ? ' is-gold' : ''}`}>{stageName(habit, v)}</span>
           <button type="button" className="hb-icon-btn" onClick={() => onOpenModal('editHabitModal:' + habit.id)} title="Edit habit" aria-label={`Edit ${habit.name}`}>
             <Icon name="pencil" size={13} />
@@ -194,7 +198,7 @@ export default function HabitDetail({ habit, update, onOpenModal }) {
         </header>
         <div className="hb-hero-caption">
           <span>{where}{cur && cur.state === 'over' ? ' · over budget this week' : ''}</span>
-          <span>{nextMs ? <>Next: <b>{nextMs.label}</b> in {etaLabel(habit, v, nextMs.duration)}</> : v.sorted.length ? 'Every milestone cleared' : 'No milestones set'}</span>
+          <span>{nextMs ? <>Next: <b>{nextMs.label}</b> in {etaLabel(habit, v, nextMs.duration)}</> : 'No milestones set'}</span>
         </div>
         <div className="hb-hero-lane">
           <HabitRunner key={habit.id} {...laneProps(habit, v)} scale={1.6} />

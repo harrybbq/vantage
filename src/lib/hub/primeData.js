@@ -29,7 +29,9 @@ import { balanceNow } from '../savings/interest.js';
 import { livePots } from '../savings/completePot.js';
 import { strikeState } from '../habits/strikes.js';
 import { isCut, current as cutCurrent } from '../habits/cutdown.js';
-import { habitElapsed, runnerDays, cutHeadline } from '../habits/progress.js';
+import { habitElapsed, runnerDays, cutHeadline, slipsByWeek, longestRunMs } from '../habits/progress.js';
+import { towards } from '../habits/road.js';
+import { activeHabits } from '../habits/finished.js';
 import { coinsToday } from '../coins/daily.js';
 import { ledgerRows } from '../coins/ledger.js';
 import { dayBurn } from '../burn.js';
@@ -595,15 +597,16 @@ const holidayBlocks = {
 
 /* ── Habits ───────────────────────────────────────────────────────── */
 
+/** What this run is working toward: the Habits page's own answer (road.js), so it never runs out. */
 function nextMilestone(h, now) {
-  const ms = (h.milestones || []).slice().sort((a, b) => a.duration - b.duration);
   const el = habitElapsed(h, now);
-  return { next: ms.find(m => m.duration > el) || null, elapsed: el, last: ms[ms.length - 1] || null };
+  const { target, pct: along } = towards(h, el);
+  return { next: target, elapsed: el, along };
 }
 
 const habitBlocks = {
   timers(S) {
-    const list = (S.habits || []).filter(h => h.startTime);
+    const list = activeHabits(S).filter(h => h.startTime);
     if (!list.length) {
       return { d: { items: bars([['No habits yet', 0, PALETTE[2], 'add one in Habits']]) },
                s: { fl: 'LONGEST', fv: 'none yet' } };
@@ -611,16 +614,15 @@ const habitBlocks = {
     const now = Date.now();
     const shown = list.slice(0, 5);
     const items = bars(shown.map((h, i) => {
-      const { next, elapsed: el, last } = nextMilestone(h, now);
-      const target = next ? next.duration : last ? last.duration : el || 1;
+      const { next, elapsed: el, along } = nextMilestone(h, now);
       return [`${h.name || 'Habit'}${next ? ` → ${next.label}` : ''}`,
-              pct(el, target), potColor(h, i), isCut(h) ? cutHeadline(h, now) : elapsed(el)];
+              Math.round(along), potColor(h, i), isCut(h) ? cutHeadline(h, now) : elapsed(el)];
     }))
       // The relapse button, same as the standalone widget's: the card
       // host decides whether to honour it (it needs `update`).
       .map((it, i) => ({
         ...it,
-        act: { kind: 'relapse', id: shown[i].id, name: shown[i].name || 'Habit' },
+        act: { kind: 'relapse', id: shown[i].id, name: shown[i].name || 'Habit', cut: isCut(shown[i]) },
         // The little runner at the tip of the bar. Days clean drive its
         // gait through the Habits page runner's own stage ladder.
         runner: { days: Math.max(0, runnerDays(shown[i], now)) },
@@ -630,7 +632,7 @@ const habitBlocks = {
   },
 
   next(S) {
-    const list = (S.habits || []).filter(h => h.startTime);
+    const list = activeHabits(S).filter(h => h.startTime);
     const now = Date.now();
     const soonest = list
       .map(h => ({ h, ...nextMilestone(h, now) }))
@@ -650,7 +652,7 @@ const habitBlocks = {
 
   strikes(S) {
     // Cut-down budgets are allowances too, and read the same way here.
-    const list = (S.habits || []).filter(h => (isCut(h) ? Number(h.budget && h.budget.max) > 0 : Number(h.strikesAllowed) > 0));
+    const list = activeHabits(S).filter(h => (isCut(h) ? Number(h.budget && h.budget.max) > 0 : Number(h.strikesAllowed) > 0));
     if (!list.length) return EMPTY_LIST('STRIKES', 'No allowances set');
     const now = Date.now();
     const rows = list.slice(0, 6).map(h => {
@@ -679,17 +681,14 @@ const habitBlocks = {
                     ax0: '', ax1: '', ax2: '', v1: '—', v2: 'no habits', ...RED, ...series([0, 0]) },
                s: { fl: 'RELAPSES', fv: '—' } };
     }
-    // Relapses per week over the last 13, from every habit's strike log.
+    // Slips a week over the last 13, from the runs each habit kept. (It read
+    // the strike list, which every slip trims to the current period: seven
+    // slips showed as one.)
     const now = Date.now();
     const weeks = 13;
-    const buckets = new Array(weeks).fill(0);
-    list.forEach(h => (h.strikeTimes || []).forEach(t => {
-      const age = now - Number(t);
-      const w = Math.floor(age / (7 * 86400000));
-      if (w >= 0 && w < weeks) buckets[weeks - 1 - w] += 1;
-    }));
+    const buckets = slipsByWeek(list, now, weeks);
     const total = buckets.reduce((s, v) => s + v, 0);
-    const longest = list.reduce((a, h) => Math.max(a, isCut(h) ? 0 : habitElapsed(h, now)), 0);
+    const longest = longestRunMs(list, now);
     return {
       d: { ll: `RELAPSES · ${weeks} WK`, lv: `${total}`, rl: 'LONGEST RUN', rv: elapsed(longest),
            mx: -1, ax0: `${weeks}w ago`, ax1: '', ax2: 'now',

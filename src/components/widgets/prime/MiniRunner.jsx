@@ -75,8 +75,8 @@ export default function MiniRunner({ days, height = 18, colour = '#fff', classNa
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
       drawRunner(ctx, BOX_W / 2, GROUND, colour, {
-        mode: still ? 'idle' : 'run', p: phase, t: 0,
-        amp: g.amp, gait: g.gait, land: 0, shadow: null, ob: null,
+        mode: still ? 'idle' : 'run', p: phase, gait: g.gait, stride: g.stride,
+        soft: 0.76,   // this small, the far side needs less softening to be seen
       });
     };
 

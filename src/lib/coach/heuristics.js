@@ -20,7 +20,9 @@
  *   body          one-sentence elaboration referencing real numbers
  *   verb?         optional { label, action, args } — wired in App.jsx
  */
-import { habitElapsed } from '../habits/progress.js';
+import { habitElapsed, runsOf, meanRunMs, bestRunMs } from '../habits/progress.js';
+import { isCut, budgetOf, streak as weeksOnBudget } from '../habits/cutdown.js';
+import { activeHabits } from '../habits/finished.js';
 import { coachSafetyModes } from './snapshot.js';
 import { safeBrief } from './safety.js';
 
@@ -84,29 +86,26 @@ function trackerTrends(S) {
 
 // ── Habit analysis ────────────────────────────────────────────────────────
 
+/**
+ * What this habit's own history says, from the runs it kept.
+ *
+ * Until Dec 2026 the "average clean streak" was the CURRENT run divided
+ * by the number of slips: three past runs of 40 days, one day into a new
+ * one, read as an average of 0. Runs have been kept since Sept 2026
+ * (progress.js), so this is simply their mean. With none kept there is
+ * no average, and nothing is said about one.
+ *   avgRun, bestRun   whole days; 0 when no run has been kept
+ */
 function habitDanger(habit) {
-  const days = Math.floor(habitElapsed(habit, Date.now()) / DAY_MS);
-  const relapses = habit.relapseCount || 0;
-  const avgDaysBetween = relapses > 0 ? days / (relapses + 1) : Infinity;
-  return { days, relapses, avgDaysBetween };
-}
-
-function habitPersonalBest(habit) {
-  // The habit's own data only has start time + total relapses. We can't
-  // recover historical streak peaks from that, so personal-best logic
-  // here is a soft heuristic: if the user has accumulated relapses but
-  // the *current* run is longer than the lifetime average, treat that
-  // as beating their personal best.
-  const { days, relapses, avgDaysBetween } = habitDanger(habit);
-  if (relapses === 0 || days < 7) return null;
-  // Current clean streak isn't tracked, so use total days / (relapses+1)
-  // as a proxy for "running average between slips" and compare to 1.5×.
-  if (avgDaysBetween === Infinity) return null;
-  const currentRunGuess = avgDaysBetween; // best we can do without per-relapse log
-  if (currentRunGuess >= avgDaysBetween * 1.4 && currentRunGuess >= 10) {
-    return { currentRunGuess: Math.round(currentRunGuess), avg: Math.round(avgDaysBetween) };
-  }
-  return null;
+  const cut = isCut(habit);
+  return {
+    cut,
+    days: Math.floor(habitElapsed(habit, Date.now()) / DAY_MS),
+    relapses: habit.relapseCount || 0,
+    runs: cut ? 0 : runsOf(habit).length,
+    avgRun: cut ? 0 : Math.round(meanRunMs(habit) / DAY_MS),
+    bestRun: cut ? 0 : Math.floor(bestRunMs(habit) / DAY_MS),
+  };
 }
 
 // ── Achievement analysis ──────────────────────────────────────────────────
@@ -210,21 +209,35 @@ function buildInsights(S) {
     }
   });
 
-  // 2. Habit danger window (if relapses are clustering)
-  (S.habits || []).forEach(h => {
+  // 2. Habits: what their own history says. A finished habit is left alone.
+  activeHabits(S).forEach(h => {
     const d = habitDanger(h);
-    if (d.relapses > 0 && d.days >= 14 && d.avgDaysBetween < 7) {
+    // Nearing the length their runs have usually been. Two kept runs at
+    // least, or "usually" means nothing.
+    if (d.runs >= 2 && d.avgRun >= 3 && Math.abs(d.days - d.avgRun) <= Math.max(1, Math.round(d.avgRun * 0.15))) {
       out.push({
         id: `habit-risk:${h.id}`,
         priority: 85,
         cooldownDays: 4,
-        title: `Watch out with "${h.name}"`,
-        body: `${name}, your average clean streak on this habit is ${Math.round(d.avgDaysBetween)} days. Plan around your usual trigger window today.`,
+        title: `Around the usual point on "${h.name}"`,
+        body: `${name}, your runs on this one have averaged ${d.avgRun} days, and this is day ${d.days}. Decide now what you'll do if it gets hard.`,
       });
     }
     // Milestone celebration — id keyed by week count so each new week
     // is a new milestone, but the same one isn't re-shown.
-    if (d.relapses === 0 && d.days >= 7 && d.days % 7 <= 1) {
+    if (d.cut) {
+      const n = weeksOnBudget(h);
+      const per = budgetOf(h).per;
+      if (n > 0) {
+        out.push({
+          id: `habit-week:${h.id}:${n}`,
+          priority: 70,
+          cooldownDays: 2,
+          title: `${n} ${per}${n > 1 ? 's' : ''} on budget with "${h.name}"`,
+          body: `${name}, ${n > 1 ? `${n} ${per}s in a row` : `a whole ${per}`} inside the budget you set.`,
+        });
+      }
+    } else if (d.relapses === 0 && d.days >= 7 && d.days % 7 <= 1) {
       const weeks = Math.floor(d.days / 7);
       out.push({
         id: `habit-week:${h.id}:${weeks}`,
@@ -234,15 +247,14 @@ function buildInsights(S) {
         body: `${name}, that's ${d.days} days. The hardest part is behind you — protect tonight.`,
       });
     }
-    // Personal-best beat
-    const pb = habitPersonalBest(h);
-    if (pb) {
+    // Past the longest run kept, once there is one worth passing.
+    if (d.bestRun >= 7 && d.days > d.bestRun) {
       out.push({
         id: `habit-pb:${h.id}`,
         priority: 78,
         cooldownDays: 14,
         title: `New personal best on "${h.name}"`,
-        body: `${name}, you're past your typical run-length. This is the one to remember when the next urge hits.`,
+        body: `${name}, your longest run before this was ${d.bestRun} days, and this is day ${d.days}. This is the one to remember when the next urge hits.`,
       });
     }
   });

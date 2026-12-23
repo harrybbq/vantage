@@ -4,8 +4,12 @@
  * Every habit is a lane, and they all run at once. A lane's face says
  * three things and no more: how long this run is, what it is working
  * toward, and the record that does not reset (lib/habits/record.js).
- * The action sits at the end of the lane: "I slipped" for a Quit habit
- * (one tap; the page offers Undo), the week's days for a Cut-down one.
+ * The actions sit at the end of the lane: "Got an urge" and "I slipped"
+ * for a Quit habit, the week's days for a Cut-down one.
+ *
+ * GOT AN URGE (Dec 2026; lib/habits/urge.js) opens a strip under the lane:
+ * five minutes on the clock, "It passed" and "Another five". It adds to a
+ * count that only goes up and pays nothing. The runner carries on.
  * Pressing a lane opens it in place: what is ahead (the user's
  * milestones, then the road past them, and the runner's six stages) and
  * the history, drawn as bars that can be read.
@@ -21,7 +25,7 @@
  * Writes go through the same updaters as before (applyRelapse via the
  * page, toggleUse here). Phones get the same lane, stacked.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../../components/Icon';
 import HabitRunner, { STAGES, paramsForDays, stageForDays } from '../../../components/habits/HabitRunner';
 import useHabitAwards from '../../../components/habits/useHabitAwards';
@@ -30,8 +34,12 @@ import { habitView, etaLabel, shortSpan, resetsLabel, STAGE_WEEKS } from '../../
 import { recordOf, recordLabel } from '../../../lib/habits/record';
 import { nextTarget, roadAhead } from '../../../lib/habits/road';
 import { strikeState, replenishLabel } from '../../../lib/habits/strikes';
-import { toggleUse, periodDays, periods, budgetOf, bestStreak, dryTotal } from '../../../lib/habits/cutdown';
+import { toggleUse, periodDays, periods, budgetOf, bestStreak, dryTotal, hasPrevious } from '../../../lib/habits/cutdown';
 import { runsOf } from '../../../lib/habits/progress';
+import { URGE_MS, addUrge, urgeCount, urgeLabel, urgeClock, urgeExtend, readUrge, writeUrge } from '../../../lib/habits/urge';
+import { canTakeBack, takeBackSlip } from '../../../lib/habits/landing';
+import { canFinish, finishHabit } from '../../../lib/habits/finished';
+import { relapseCategory, relapseSignpost } from '../../../lib/coach/safety';
 import { Button } from '../ui';
 import './habit-track.css';
 
@@ -104,12 +112,17 @@ function CutAction({ habit, v, now, onToggle }) {
   );
 }
 
-function QuitAction({ habit, now, onSlip }) {
+function QuitAction({ habit, now, onSlip, onUrge, urging, phone }) {
   const strikes = strikeState(habit, now);
   const refill = replenishLabel(strikes, now);
+  const ridden = urgeCount(habit);
   return (
     <>
-      <Button className="cx-ht-slip" icon="rotate-ccw" onClick={() => onSlip(habit)}>I slipped</Button>
+      <span className="cx-ht-btns">
+        {!urging && <Button icon={phone ? null : 'timer'} onClick={onUrge} data-testid="cx-habit-urge">Got an urge</Button>}
+        <Button className="cx-ht-slip" icon={phone ? null : 'rotate-ccw'} onClick={() => onSlip(habit)}>I slipped</Button>
+      </span>
+      {ridden > 0 && <span className="cx-ht-note is-ridden" key={ridden}>{urgeLabel(ridden)}</span>}
       {strikes.state !== 'off' && (
         <span className={cx('cx-ht-note', strikes.state === 'maxed' && 'is-over')}>
           <span className="cx-ht-pips" aria-hidden="true">
@@ -119,6 +132,59 @@ function QuitAction({ habit, now, onSlip }) {
         </span>
       )}
     </>
+  );
+}
+
+/** Five minutes on the clock. The strip stays until it is answered or closed. */
+function UrgeStrip({ habit, ends, now, onPassed, onMore, onClose }) {
+  const first = useRef(null);
+  useEffect(() => { first.current?.focus({ preventScroll: true }); }, []);
+  const done = now >= ends;
+  const cat = relapseCategory(habit.name);
+  return (
+    <div className={cx('cx-ht-urge', done && 'is-done')} role="group" aria-label={`Riding out an urge: ${habit.name}`} data-testid="cx-urge-strip" ref={first} tabIndex={-1}>
+      <span className="cx-ht-urge-clock" role="timer" aria-live="off">{urgeClock(ends, now)}</span>
+      <p className="cx-ht-urge-say" aria-live="polite">
+        {done ? 'That’s the time up. Did it pass?' : 'Most pass in a few minutes. Keep him company.'}
+        {cat && <span>{relapseSignpost([cat])}</span>}
+      </p>
+      <span className="cx-ht-urge-acts">
+        <Button variant="primary" onClick={onPassed} data-testid="cx-urge-passed">It passed</Button>
+        <Button onClick={onMore}>Another five</Button>
+        <Button variant="ghost" iconOnly icon="x" label="Stop the timer" onClick={onClose} />
+      </span>
+    </div>
+  );
+}
+
+/** Days forgotten until their week or month had closed (Cut down). Tap to put right, tap again to undo. */
+function MissedDays({ habit, now, onToggle }) {
+  const per = budgetOf(habit).per, month = per === 'month';
+  const blocks = [...(hasPrevious(habit, now) ? [1] : []), ...(month ? [0] : [])];
+  if (!blocks.length) return null;
+  return (
+    <div className="cx-ht-missed">
+      <h3 className="cx-ht-eb">Missed a day? Tap it</h3>
+      {blocks.map(back => {
+        const days = periodDays(habit, now, back);
+        const lead = month ? (new Date(days[0].iso + 'T12:00:00').getDay() + 6) % 7 : 0;
+        const name = month ? new Date(days[0].iso + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' }) : 'Last week';
+        return (
+          <div key={back}>
+            <span className="cx-ht-barcap">{name}</span>
+            <span className={cx('cx-ht-week', month && 'is-month')} role="group" aria-label={name}>
+              {Array.from({ length: lead }, (_, i) => <i key={i} aria-hidden="true" />)}
+              {days.map((d, i) => (
+                <button key={d.iso} type="button" disabled={d.future || d.before} aria-pressed={d.used}
+                        className={cx(d.used && (d.over ? 'is-over' : 'is-used'), d.today && 'is-today')}
+                        aria-label={`${new Date(d.iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}${d.used ? ', logged' + (d.over ? ', over budget' : '') : ''}`}
+                        onClick={() => onToggle(d.iso)}>{month ? Number(d.iso.slice(8)) : DOW[i]}</button>
+              ))}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -157,7 +223,7 @@ function Ahead({ habit, v }) {
               {target && target.id === st.id && <em>in {etaLabel(habit, v, st.duration)}</em>}
             </li>
           ))}
-          {habit.endless && upcoming.length > 0 && <li className="is-more" aria-hidden="true">and on</li>}
+          {upcoming.length > 0 && <li className="is-more" aria-hidden="true">and on</li>}
         </ul>
       )}
       <ol className="cx-ht-stages" aria-label="Runner stages">
@@ -179,7 +245,7 @@ function Ahead({ habit, v }) {
 }
 
 /** History: every kept run (Quit) or closed period (Cut down) as a bar, and the totals said once. */
-function History({ habit, v, now }) {
+function History({ habit, v, now, onTakeBack }) {
   let bars, facts, caption;
   if (v.cut) {
     const per = budgetOf(habit).per, u = per === 'month' ? 'mo' : 'wk';
@@ -210,6 +276,12 @@ function History({ habit, v, now }) {
       <dl className="cx-ht-facts">
         {facts.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
       </dl>
+      {canTakeBack(habit) && (
+        <p className="cx-ht-last">
+          Last slip {new Date(habit.startTime).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.{' '}
+          <button type="button" onClick={onTakeBack} data-testid="cx-habit-takeback">Logged by mistake? Take it back</button>
+        </p>
+      )}
     </div>
   );
 }
@@ -229,8 +301,25 @@ export default function HabitLane({ habit, open, onToggle, phone = false, update
   const target = nextTarget(habit, v.elapsed);
   // The runner's own stage. Classic says "Still running" once a ladder is finished; with the
   // road going on past it (lib/habits/road.js) there is always a stage worth naming.
-  const stage = v.allDone && !habit.endless ? 'Course complete' : stageForDays(v.runnerDays).label;
+  const stage = stageForDays(v.runnerDays).label;
   const toggleDay = iso => update(prev => toggleUse(prev, habit.id, iso));
+
+  // The urge timer: the clock time it ends, kept on this device so a locked phone or a trip to
+  // another page costs nothing.
+  const [ends, setEnds] = useState(() => (v.cut ? null : readUrge(habit.id)));
+  const setTimer = t => { setNow(Date.now()); setEnds(t); writeUrge(habit.id, t); };
+  const passed = () => {
+    const n = urgeCount(habit) + 1;
+    setTimer(null);
+    update(prev => addUrge(prev, habit.id));
+    onShowCoinToast?.(`That one passed. ${n === 1 ? 'Your first ridden out' : `${n} ridden out so far`}`, false);
+  };
+  const takeBack = () => {
+    const run = canTakeBack(habit);
+    if (!run) return;
+    update(prev => takeBackSlip(prev, habit.id));
+    onShowCoinToast?.(`Taken back. Your run goes on from ${new Date(run.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, false);
+  };
   const panelId = `cx-ht-more-${habit.id}`;
 
   const time = v.cut
@@ -238,16 +327,17 @@ export default function HabitLane({ habit, open, onToggle, phone = false, update
     : <><b>{faceClock(v.elapsed)}</b> <span>clean</span></>;
   const next = target
     ? <>{phone ? '' : 'Next: '}<b>{target.label}</b> in {etaLabel(habit, v, target.duration)} <span className="cx-ht-coin">⬡ {target.coins}</span></>
-    : v.sorted.length ? 'Course complete' : 'No milestones set';
+    : 'No milestones set';
   const kind = v.cut ? `Up to ${cur.max} a ${cur.per}` : 'Quit';
   const action = v.cut
     ? <CutAction habit={habit} v={v} now={now} onToggle={toggleDay} />
-    : <QuitAction habit={habit} now={now} onSlip={onSlip} />;
+    : <QuitAction habit={habit} now={now} phone={phone} urging={!!ends} onUrge={() => setTimer(Date.now() + URGE_MS)}
+                  onSlip={h => { if (ends) setTimer(null); onSlip(h); }} />;
   const lane = <HabitRunner key={habit.id} {...laneProps(habit, v)} scale={(phone ? 1 : 1.25) * ui} />;
 
   return (
-    <article className={cx('cx-ht-lane', open && 'is-open', phone && 'is-phone', cur && cur.state === 'over' && 'is-over')}
-             style={{ '--hc': v.allDone && !habit.endless ? 'var(--cx-gold)' : habit.color }} data-habit={habit.id}>
+    <article className={cx('cx-ht-lane', open && 'is-open', phone && 'is-phone', ends && 'is-urging', cur && cur.state === 'over' && 'is-over')}
+             style={{ '--hc': habit.color }} data-habit={habit.id}>
       <div className="cx-ht-row">
         <button type="button" className="cx-ht-face" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
           {phone ? (
@@ -280,11 +370,22 @@ export default function HabitLane({ habit, open, onToggle, phone = false, update
           <div className="cx-ht-act">{action}</div>
         )}
       </div>
+      {ends && (
+        <UrgeStrip habit={habit} ends={ends} now={now} onPassed={passed}
+                   onMore={() => setTimer(urgeExtend(ends, Date.now()))} onClose={() => setTimer(null)} />
+      )}
       {open && (
         <div className="cx-ht-more" id={panelId}>
           {phone && <div className="cx-ht-phonehead"><span className="cx-ht-kind">{kind} · {stage}</span><Record rec={rec} /></div>}
           <Ahead habit={habit} v={v} />
-          <History habit={habit} v={v} now={now} />
+          <History habit={habit} v={v} now={now} onTakeBack={takeBack} />
+          {v.cut && <MissedDays habit={habit} now={now} onToggle={toggleDay} />}
+          {canFinish(habit, now) && (
+            <div className="cx-ht-finish">
+              <p>{v.cut ? 'A year on budget.' : 'A year and counting.'} You can fold this one away. It keeps its clock, and one tap brings it back.</p>
+              <Button icon="check" onClick={() => update(prev => finishHabit(prev, habit.id))} data-testid="cx-habit-finish">Fold it away</Button>
+            </div>
+          )}
           <div className="cx-ht-tools">
             <Button variant="ghost" icon="pencil" onClick={() => onOpenModal('editHabitModal:' + habit.id)}>Edit habit</Button>
             {!v.cut && <Button variant="ghost" icon="calendar-days" onClick={() => onOpenModal('relapseModal:' + habit.id)}>Log an earlier slip</Button>}

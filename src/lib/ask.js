@@ -25,7 +25,7 @@ export function setAskHost(fn) {
   return () => { if (host === fn) host = null; };
 }
 
-const inConsole = () => typeof document !== 'undefined' && document.documentElement.dataset.design === 'console';
+export const inConsole = () => typeof document !== 'undefined' && document.documentElement.dataset.design === 'console';
 
 export function ask(q) {
   const opts = typeof q === 'string' ? { title: q } : (q || {});

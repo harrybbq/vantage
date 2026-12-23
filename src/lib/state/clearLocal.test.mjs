@@ -13,7 +13,7 @@ const all = [
   'vb4_backup:user-a', 'vb4_visuals:user-a', 'vb4_pending:user-a', 'vb4_seen_user:user-a',
   'vb4_backup:user-b', 'vb4_pending:user-b', 'vb4_seen_user:user-b',
   'vb4_state', 'vb4_photo', 'vb4_bg', 'vb4_weather_cache', 'vb4_streak_dismissed',
-  'vb4_appPreview:https://example.com', 'vb_habit_view_h1',
+  'vb4_appPreview:https://example.com', 'vb_habit_view_h1', 'vb_habit_urge', 'vb_habits_open',
   'vb4_cookie_consent', 'vb4_remember', 'vb4_install_dismissed', 'vb4_push_pre_asked',
   'sb-xyz-auth-token', 'unrelated',
 ];
@@ -21,7 +21,7 @@ const all = [
 {
   const out = keysToClear(all, { userId: ME });
   for (const k of ['vb4_backup:user-a', 'vb4_visuals:user-a', 'vb4_pending:user-a', 'vb4_weather_cache', 'vb4_streak_dismissed',
-    'vb4_appPreview:https://example.com', 'vb_habit_view_h1']) {
+    'vb4_appPreview:https://example.com', 'vb_habit_view_h1', 'vb_habit_urge', 'vb_habits_open']) {
     ok(out.includes(k), `sign-out clears ${k}`);
   }
   ok(!out.includes('vb4_seen_user:user-a'), 'sign-out keeps the anti-wipe breadcrumb');

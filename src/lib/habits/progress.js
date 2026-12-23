@@ -29,6 +29,51 @@ export function habitElapsed(h, now = Date.now()) {
   return Math.max(0, now - (Number(h && h.startTime) || now));
 }
 
+/**
+ * The part of this run the app has been there for. A habit can be added
+ * with "I already stopped on…", and the clock honours that; honours (which
+ * feed the rating other people see) count from the day it was added.
+ * `addedAt` is on habits made from 23 Dec 2026; without it, the whole run.
+ */
+export function trackedMs(h, now = Date.now()) {
+  const el = habitElapsed(h, now);
+  const added = Number(h && h.addedAt);
+  if (isCut(h) || !Number.isFinite(added) || added <= 0) return el;
+  return Math.min(el, Math.max(0, now - added));
+}
+
+/** Mean length of the ended Quit runs that were kept, in ms; 0 with none. */
+export function meanRunMs(h) {
+  const r = runsOf(h);
+  return r.length ? r.reduce((s, x) => s + (x.end - x.start), 0) / r.length : 0;
+}
+
+/**
+ * When this habit slipped, newest last: the end of every kept run, plus
+ * any banked strike that ended no run (two slips in one instant). The
+ * strike list alone forgets: each slip trims it to the current period.
+ */
+export function slipTimes(h) {
+  if (isCut(h)) return [];
+  const ends = runsOf(h).map(r => r.end);
+  const strikes = (Array.isArray(h && h.strikeTimes) ? h.strikeTimes : []).map(Number).filter(t => Number.isFinite(t) && t > 0);
+  return [...new Set([...ends, ...strikes])].sort((a, b) => a - b);
+}
+
+/** Slips in each of the last `weeks` weeks, oldest first, across all these habits. */
+export function slipsByWeek(habits, now = Date.now(), weeks = 13) {
+  const out = new Array(weeks).fill(0);
+  for (const h of habits || []) for (const t of slipTimes(h)) {
+    const w = Math.floor((now - t) / (7 * DAY));
+    if (w >= 0 && w < weeks) out[weeks - 1 - w]++;
+  }
+  return out;
+}
+
+/** The longest Quit run anywhere: kept, entered by hand, or running now. */
+export const longestRunMs = (habits, now = Date.now()) =>
+  (habits || []).reduce((a, h) => (!h || isCut(h) ? a : Math.max(a, habitElapsed(h, now), bestRunMs(h))), 0);
+
 /** Weeks on target → the runner's day stage: 2 wk jog, 4 wk run, 8 wk vault, 13 wk parkour. */
 export function weeksToDays(wk) {
   const W = [0, 1, 2, 4, 8, 13], D = [0, 1, 4, 7, 14, 30];

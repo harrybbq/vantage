@@ -42,6 +42,7 @@
 import { useState, useEffect } from 'react';
 import { strikeState, replenishLabel } from '../../lib/habits/strikes';
 import { toggleUse } from '../../lib/habits/cutdown';
+import { nextTarget } from '../../lib/habits/road';
 import { habitView, shortSpan, resetsLabel } from '../../lib/habits/view';
 import HabitRunner, { stageForDays } from '../habits/HabitRunner';
 import useHabitAwards from '../habits/useHabitAwards';
@@ -60,13 +61,6 @@ function formatElapsedShort(ms) {
   if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
   if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
   return `${s}s`;
-}
-
-function nextMilestone(habit) {
-  if (!habit.milestones?.length) return null;
-  const remaining = habit.milestones.filter(m => !m.awarded);
-  if (!remaining.length) return null;
-  return remaining.reduce((a, b) => a.duration < b.duration ? a : b);
 }
 
 function MobileHabitCard({ habit, update, onShowCoinToast, onOpenModal }) {
@@ -90,10 +84,10 @@ function MobileHabitCard({ habit, update, onShowCoinToast, onOpenModal }) {
   const sortedMs = v.sorted;
   const progress = v.ladder;
   const fillColor = v.allDone ? 'var(--gold, #d4a017)' : (habit.color || 'var(--em)');
-  const next = nextMilestone(habit);
+  const next = nextTarget(habit, v.elapsed);
   const cur = v.cur;
   const stageLabel = v.allDone
-    ? (habit.endless ? 'Cleared — still running' : 'All milestones cleared')
+    ? 'Cleared — still running'
     : v.cut
       ? `${stageForDays(v.runnerDays).label} · ${v.streak} ${cur.per === 'month' ? 'mo' : 'wk'}`
       : `${stageForDays(v.runnerDays).label} · day ${Math.floor(v.runnerDays)}`;
@@ -122,13 +116,11 @@ function MobileHabitCard({ habit, update, onShowCoinToast, onOpenModal }) {
       <div className="m-habit-meta-row">
         <span className="m-habit-meta-line" />
         {v.cut && <span className="m-habit-meta-pill">up to {cur.max}/{cur.per === 'month' ? 'mo' : 'wk'}</span>}
-        {next ? (
+        {next && (
           <>
             <span className="m-habit-meta-pill">⏳ {next.label}</span>
             <span className="m-habit-meta-pill">⬡ {next.coins}</span>
           </>
-        ) : (habit.milestones || []).length > 0 && (
-          <span className="m-habit-meta-pill">All milestones cleared</span>
         )}
       </div>
 
@@ -198,7 +190,7 @@ function MobileHabitCard({ habit, update, onShowCoinToast, onOpenModal }) {
               days={v.runnerDays}
               colour={fillColor}
               done={v.allDone}
-              endless={!!habit.endless}
+              endless
               stumbleKey={overKey}
               ghost={v.ghost}
               pbAt={v.pbAt}
