@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { supabase } from './lib/supabase';
 import { useVisionBoardState, hasLocalStorageData, clearLocalStorageData } from './hooks/useVisionBoardState';
 import { SubscriptionProvider } from './context/SubscriptionContext';
+import { activeHabits } from './lib/habits/finished';
 import { useTierLimits } from './hooks/useTierLimits';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import AuthScreen from './components/AuthScreen';
@@ -205,7 +206,7 @@ const MODAL_CAPS = {
   addTrackerModal:     { key: 'trackers',     count: S => (S.trackers || []).length },
   addShopModal:        { key: 'shopItems',    count: S => (S.shopItems || []).length },
   addHolidayModal:     { key: 'holidays',     count: S => (S.holidays || []).length },
-  addHabitModal:       { key: 'habits',       count: S => (S.habits || []).length },
+  addHabitModal:       { key: 'habits',       count: S => activeHabits(S).length },   // a finished one frees its place
 };
 
 /** For `paywall:<capKey>`, how many of that thing the account has now (console paywall copy). */

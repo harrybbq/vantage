@@ -7,6 +7,10 @@ import { appPresetToLink, visibleAppPresets } from '../data/appPresets';
 import { applyRelapse, relapseFloor } from '../lib/habits/relapse';
 import { WEEKLY_COINS_MAX } from '../utils/helpers';
 import { toCut, toQuit, isoDay } from '../lib/habits/cutdown';
+import { landingLine } from '../lib/habits/landing';
+import { STARTER_LADDER } from '../lib/habits/ladder';
+import { startFor, beginAt } from '../lib/habits/start';
+import { relapseCategory } from '../lib/coach/safety';
 import { targetFromName } from '../lib/trackers/done';
 import PrimePicker from './widgets/prime/PrimePicker';
 import { isSuperseded } from '../lib/hub/primeBlocks';
@@ -1087,20 +1091,21 @@ function EditHolidayModal({ openId, onClose, holidays, onEdit, onDelete, S }) {
 
 // ── Add Habit ──
 // Kept deliberately simple for first-time users: name + colour are the
-// only things you have to touch (a starter "1 week → ⬡ 20" milestone
-// is prefilled). Milestones and the planned allowance live in
-// collapsed sections that summarise their state when closed.
+// only things you have to touch. A starter ladder that rises is prefilled
+// (lib/habits/ladder.js) and the next milestone always arrives by itself
+// past the last (road.js), so there is no "endless" box. The "planned
+// allowance" went on 23 Dec 2026: Cut down does that job without
+// restarting the clock. Habits that already have one keep it, and their
+// edit form offers to make it a budget.
 const HABIT_SWATCHES = ['#1a7a4a', '#2d6cdf', '#c84040', '#d99114', '#7a4fd0', '#12a5a5', '#d0498f', '#5a6472'];
 
 function AddHabitModal({ openId, onClose, onAdd }) {
   const emptyMs = (coins = '', amount = '1', unit = 'weeks') => ({ _id: 'ms' + Date.now() + Math.random(), amount, unit, coins });
-  // A Cut-down habit's milestones count periods on target, so its starter
-  // ladder is in weeks: a fortnight, a month's worth, a quarter.
-  const cutLadder = () => [emptyMs('20', '2'), emptyMs('40', '4'), emptyMs('100', '13')];
-  const freshForm = () => ({ name: '', color: '#1a7a4a', endless: false, strikes: '0', strikesUnit: 'week',
-    kind: 'quit', budgetMax: '2', budgetPer: 'week', msTouched: false, milestones: [emptyMs('20')] });
+  const ladder = kind => STARTER_LADDER[kind].map(m => emptyMs(String(m.coins), String(m.amount), m.unit));
+  const freshForm = () => ({ name: '', color: '#1a7a4a', stopped: '',
+    kind: 'quit', budgetMax: '2', budgetPer: 'week', msTouched: false, milestones: ladder('quit') });
   const [form, setForm] = useState(freshForm);
-  const [open, setOpen] = useState({ rewards: false, allowance: false });
+  const [open, setOpen] = useState({ rewards: false, stopped: false });
   const customColorRef = useRef(null);
   const nameRef = useRef(null);
 
@@ -1129,7 +1134,7 @@ function AddHabitModal({ openId, onClose, onAdd }) {
     setForm(f => ({
       ...f, kind,
       // Swap the starter ladder with the type, unless it has been edited.
-      milestones: f.msTouched ? f.milestones : (kind === 'cut' ? cutLadder() : [emptyMs('20')]),
+      milestones: f.msTouched ? f.milestones : ladder(kind),
     }));
   }
   // Cut down: milestone units follow the budget's period.
@@ -1149,15 +1154,18 @@ function AddHabitModal({ openId, onClose, onAdd }) {
       }))
       .sort((a, b) => a.duration - b.duration);
     const now = Date.now();
-    onAdd({
-      id: 'hb' + Date.now(),
+    const habit = {
+      id: 'hb' + now,
       name: form.name.trim(),
       color: form.color,
-      endless: form.endless,
-      startTime: Date.now(),
+      // Nothing here reads this any more; an app version from before the
+      // road was for everyone does, and would stop the habit at its ladder.
+      endless: true,
+      startTime: now,
+      addedAt: now,
       relapseCount: 0,
-      strikesAllowed: cut ? 0 : parseInt(form.strikes) || 0,
-      strikesPeriod: form.strikesUnit,
+      strikesAllowed: 0,
+      strikesPeriod: 'week',
       strikeTimes: [],
       milestones,
       ...(cut ? {
@@ -1166,9 +1174,10 @@ function AddHabitModal({ openId, onClose, onAdd }) {
         budgetSince: isoDay(now),
         useDays: [],
       } : {}),
-    });
+    };
+    onAdd(cut ? habit : beginAt(habit, open.stopped ? startFor(form.stopped, now) : now, now));
     setForm(freshForm());
-    setOpen({ rewards: false, allowance: false });
+    setOpen({ rewards: false, stopped: false });
     onClose('addHabitModal');
   }
 
@@ -1180,10 +1189,9 @@ function AddHabitModal({ openId, onClose, onAdd }) {
     : validMs.length === 1
       ? `${msLabel(parseInt(validMs[0].amount), form.kind === 'cut' ? cutUnit : validMs[0].unit)} → ⬡ ${validMs[0].coins}`
       : `${validMs.length} milestones`;
-  const strikesN = parseInt(form.strikes) || 0;
-  const allowanceSummary = strikesN > 0
-    ? `${strikesN}/${form.strikesUnit === 'ever' ? 'total' : form.strikesUnit}`
-    : 'Off';
+  const today = isoDay();
+  const stoppedAt = open.stopped ? startFor(form.stopped) : 0;
+  const stoppedDays = form.stopped && form.stopped < today ? Math.floor((Date.now() - stoppedAt) / 86400000) : 0;
 
   return (
     <Modal id="addHabitModal" openId={openId} onClose={onClose} style={{ maxWidth: '460px' }}>
@@ -1199,13 +1207,31 @@ function AddHabitModal({ openId, onClose, onAdd }) {
       <div style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 16px' }}>
         {form.kind === 'cut'
           ? 'Log the days you have one. Nothing resets; every week you stay within budget moves the runner on.'
-          : 'Your clean-time counter starts the moment you hit Start.'}
+          : stoppedDays > 0 ? 'Your clock picks up from the day you stopped.' : 'Your clock starts the moment you hit Start.'}
       </div>
 
       <div className="fg">
         <label>{form.kind === 'cut' ? 'What are you cutting down?' : 'What are you quitting?'}</label>
-        <input ref={nameRef} type="text" placeholder="e.g. Alcohol, Fast Food, Smoking..." value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+        <input ref={nameRef} type="text" placeholder="e.g. Vaping, fast food, late scrolling" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+        {form.kind === 'quit' && !stoppedDays && relapseCategory(form.name) === 'alcohol' && (
+          <div className="habit-kind-note">If you drink most days, talk to your GP before you stop all at once. For someone who is dependent on alcohol, stopping suddenly can be dangerous.</div>
+        )}
       </div>
+
+      {form.kind === 'quit' && (open.stopped ? (
+        <div className="fg">
+          <label htmlFor="habitStopped">I already stopped on</label>
+          <div className="habit-ms-row">
+            <input id="habitStopped" type="date" value={form.stopped} max={today} onChange={e => setForm(f => ({ ...f, stopped: e.target.value }))} />
+            <button type="button" className="habit-ms-del" onClick={() => { setForm(f => ({ ...f, stopped: '' })); setOpen(o => ({ ...o, stopped: false })); }} aria-label="Start from now instead"><Icon name="x" size={13} /></button>
+          </div>
+          <div className="habit-kind-note">{stoppedDays > 0
+            ? `Your clock starts at ${stoppedDays} ${stoppedDays === 1 ? 'day' : 'days'}. Milestones already behind you don\u2019t pay, and honours count from today.`
+            : 'The clock starts from that day.'}</div>
+        </div>
+      ) : (
+        <button type="button" className="habit-stopped-link" onClick={() => setOpen(o => ({ ...o, stopped: true }))}>I already stopped a while ago</button>
+      ))}
 
       {form.kind === 'cut' && (
         <div className="fg">
@@ -1280,43 +1306,10 @@ function AddHabitModal({ openId, onClose, onAdd }) {
             <button className="btn btn-ghost btn-sm" onClick={() => setForm(f => ({ ...f, msTouched: true, milestones: [...f.milestones, emptyMs()] }))} style={{ fontSize: '12px' }}>
               + Add milestone
             </button>
-            <label className="habit-endless-row">
-              <input type="checkbox" checked={form.endless} onChange={e => setForm(f => ({ ...f, endless: e.target.checked }))} style={{ accentColor: 'var(--em)', flexShrink: 0 }} />
-              <span>∞ Keep counting forever, even after every milestone is earned</span>
-            </label>
+            {validMs.length > 0 && <div className="habit-kind-note">Past the last one, the next arrives by itself.</div>}
           </div>
         )}
       </div>
-
-      {/* Optional: planned allowance (strikes) — Quit only; a Cut-down
-          habit's budget is the allowance, and it never resets a timer. */}
-      {form.kind === 'quit' && <div className="habit-opt-sec">
-        <button type="button" className="habit-opt-head" onClick={() => setOpen(o => ({ ...o, allowance: !o.allowance }))}>
-          <div>
-            <div className="habit-opt-title">↻ Planned allowance</div>
-            <div className="habit-opt-sub">Allow the odd slip-up, e.g. 1 night a week</div>
-          </div>
-          <span className="habit-opt-sum">{allowanceSummary}</span>
-          <span className={`habit-opt-chev${open.allowance ? ' open' : ''}`}><Icon name="chevron-down" size={14} /></span>
-        </button>
-        {open.allowance && (
-          <div className="habit-opt-body">
-            <div className="habit-ms-row" style={{ marginBottom: '8px' }}>
-              <span className="habit-ms-word">Allow</span>
-              <input type="number" min="0" value={form.strikes} onChange={e => setForm(f => ({ ...f, strikes: e.target.value }))} className="habit-ms-num" />
-              <span className="habit-ms-word">slip-up(s) per</span>
-              <select value={form.strikesUnit} onChange={e => setForm(f => ({ ...f, strikesUnit: e.target.value }))} className="habit-ms-unit">
-                <option value="week">week</option>
-                <option value="month">month</option>
-                <option value="ever">ever (total)</option>
-              </select>
-            </div>
-            <div style={{ fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              A slip-up always restarts your timer, but within your allowance the card shows amber instead of red. The allowance refills every Monday (weekly) or on the 1st (monthly). If the slips are part of the plan, choose Cut down instead.
-            </div>
-          </div>
-        )}
-      </div>}
 
       <div className="modal-actions" style={{ marginTop: '18px' }}>
         <button className="btn btn-ghost" onClick={() => onClose('addHabitModal')}>Cancel</button>
@@ -1334,7 +1327,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
   const habit = habitId ? (habits || []).find(h => h.id === habitId) : null;
 
   const emptyMs = () => ({ _id: 'ms' + Date.now() + Math.random(), _existingId: null, amount: '1', unit: 'weeks', coins: '' });
-  const [form, setForm] = useState({ name: '', color: '#1a7a4a', endless: false, milestones: [emptyMs()],
+  const [form, setForm] = useState({ name: '', color: '#1a7a4a', milestones: [emptyMs()],
     kind: 'quit', budgetMax: '2', budgetPer: 'week', bestDays: '' });
 
   // Convert a stored milestone back into form shape (best-effort unit detection)
@@ -1358,7 +1351,6 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
       setForm({
         name: habit.name || '',
         color: habit.color || '#1a7a4a',
-        endless: !!habit.endless,
         kind: habit.kind === 'cut' ? 'cut' : 'quit',
         budgetMax: String(habit.budget?.max ?? habit.strikesAllowed ?? 2),
         budgetPer: (habit.budget?.per ?? habit.strikesPeriod) === 'month' ? 'month' : 'week',
@@ -1412,7 +1404,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
     // the history and the logged days, and re-mark milestones without
     // paying — nothing is deleted either way.
     onEdit(habitId, h => {
-      let data = { ...h, name: form.name.trim(), color: form.color, endless: form.endless, milestones };
+      let data = { ...h, name: form.name.trim(), color: form.color, endless: true, milestones };
       const wasCut = h.kind === 'cut';
       if (kind === 'cut' && !wasCut) data = toCut(data, budget);
       else if (kind === 'quit' && wasCut) data = toQuit(data);
@@ -1425,6 +1417,10 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
     });
     onClose(openId);
   }
+
+  // An allowance from before 23 Dec 2026. "Ever" has no matching budget, so it is left as it is.
+  const allowance = habit && habit.kind !== 'cut' && habit.strikesAllowed > 0 && habit.strikesPeriod !== 'ever'
+    ? { max: habit.strikesAllowed, per: habit.strikesPeriod === 'month' ? 'month' : 'week' } : null;
 
   async function handleDelete() {
     if (!habitId) return;
@@ -1451,6 +1447,12 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
             <b>Cut down</b><span>A budget of days</span>
           </button>
         </div>
+        {allowance && form.kind === 'quit' && (
+          <div className="habit-kind-note habit-allowance">
+            <span>This one still has a planned allowance: {allowance.max} a {allowance.per}. Each slip restarts the clock all the same. A budget lets the plan include them.</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm(f => ({ ...f, kind: 'cut', budgetMax: String(allowance.max), budgetPer: allowance.per }))}>Make it a budget</button>
+          </div>
+        )}
         {form.kind === 'cut' ? (
           <div className="fg">
             <label>Budget</label>
@@ -1508,14 +1510,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
           + Add Milestone
         </button>
 
-        <div style={{ borderTop: '1px solid var(--border-lt)', margin: '4px 0 14px' }}></div>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
-          <input type="checkbox" checked={form.endless} onChange={e => setForm(f => ({ ...f, endless: e.target.checked }))} style={{ marginTop: '3px', accentColor: 'var(--em)', flexShrink: 0 }} />
-          <div>
-            <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--text)' }}>∞ Endless</div>
-            <div style={{ fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '2px' }}>Track this habit forever — the counter never ends, even after all milestones are earned</div>
-          </div>
-        </label>
+        {form.milestones.some(m => parseInt(m.coins) > 0) && <div className="habit-kind-note" style={{ marginTop: 0 }}>Past the last one, the next arrives by itself.</div>}
 
         <div className="modal-actions" style={{ marginTop: '18px', justifyContent: 'space-between' }}>
           <button
@@ -1624,7 +1619,7 @@ function RelapseModal({ openId, onClose, habits, onRelapse }) {
    a build-time constant, so a native bundle has none of it. */
 const SavingsModals = MONEY_IN_BUILD ? lazy(() => import('./savings/SavingsModals')) : null;
 
-export default function Modals({ openModal, S, update, onClose, onOpen, userId, onNavigate }) {
+export default function Modals({ openModal, S, update, onClose, onOpen, userId, onNavigate, onShowCoinToast }) {
   const { hasPro } = useSubscriptionContext();
   function handleAddLink(link) {
     update(prev => ({ ...prev, links: [...prev.links, link] }));
@@ -1756,6 +1751,9 @@ export default function Modals({ openModal, S, update, onClose, onOpen, userId, 
     // logs relapses too now and two copies of those rules would drift
     // the first time one of them changed.
     update(prev => applyRelapse(prev, id, whenTs));
+    // The same kind landing as the one-tap slip (lib/habits/landing.js).
+    const after = (applyRelapse(S, id, whenTs).habits || []).find(h => h && h.id === id);
+    if (after) onShowCoinToast?.(landingLine(after), false, 5000);
   }
 
   // Determine effective openId — _multiLogOpen overrides

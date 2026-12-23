@@ -19,6 +19,7 @@
  */
 import { memo, useEffect, useState } from 'react';
 import { useSegTip } from '../../savings/SegTip';
+import { inConsole } from '../../../lib/ask';
 import MiniRunner from './MiniRunner';
 import { MiniWorld } from '../../holiday/WorldMap';
 
@@ -29,9 +30,10 @@ import { MiniWorld } from '../../holiday/WorldMap';
  * `act` on the row AND the host passed `onAct`, so a card rendered
  * somewhere that cannot write state shows no button at all.
  *
- * First tap arms ("Sure?"), second commits, four seconds disarms: a
- * relapse restarts a timer somebody may have watched for months, and
- * the standalone habit widget has always asked the same way.
+ * Classic: first tap arms ("Sure?"), second commits, four seconds
+ * disarms, as its standalone habit widget does. The new design logs on
+ * the first tap: its host answers with a notice that can be undone
+ * (lib/habits/landing.js), which is kinder than a question just then.
  */
 function ActButton({ act, onAct }) {
   const [armed, setArmed] = useState(false);
@@ -48,13 +50,13 @@ function ActButton({ act, onAct }) {
       onTouchStart={e => e.stopPropagation()}
       onClick={e => {
         e.stopPropagation();
-        if (!armed) { setArmed(true); return; }
+        if (!armed && !inConsole()) { setArmed(true); return; }
         setArmed(false);
         onAct(act);
       }}
-      title="Log a relapse, now"
-      aria-label={armed ? `Confirm relapse for ${act.name}` : `Log a relapse for ${act.name}`}
-    >{armed ? 'Sure?' : '↻'}</button>
+      title={act.cut ? 'Log today against the budget' : 'Log a relapse, now'}
+      aria-label={armed ? `Confirm for ${act.name}` : act.cut ? `Log today for ${act.name}` : `Log a relapse for ${act.name}`}
+    >{armed ? 'Sure?' : act.cut ? '+' : '↻'}</button>
   );
 }
 

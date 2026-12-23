@@ -4,17 +4,26 @@
  * amber, days past it red; future days can't be tapped.
  *
  * A month budget shows the month as a small calendar, Monday first.
+ *
+ * A day forgotten until the period closed can still be put right: the
+ * line underneath turns the strip to the period before (Dec 2026).
  */
-import { periodDays } from '../../lib/habits/cutdown';
+import { useState } from 'react';
+import { periodDays, hasPrevious } from '../../lib/habits/cutdown';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function CutWeek({ habit, now, onToggle }) {
-  const days = periodDays(habit, now);
   const month = (habit.budget && habit.budget.per) === 'month';
+  const canGoBack = hasPrevious(habit, now);
+  const [back, setBack] = useState(false);
+  const prev = back && canGoBack;
+  const days = periodDays(habit, now, prev ? 1 : 0);
+  const word = month ? 'month' : 'week';
   const lead = month && days.length ? (new Date(days[0].iso + 'T12:00:00').getDay() + 6) % 7 : 0;
   return (
-    <div className={`cut-week${month ? ' is-month' : ''}`} role="group" aria-label={month ? 'This month' : 'This week'}>
+    <>
+    <div className={`cut-week${month ? ' is-month' : ''}`} role="group" aria-label={`${prev ? 'Last' : 'This'} ${word}`}>
       {month && DOW.map(d => <span key={d} className="cut-week-dow" aria-hidden="true">{d[0]}</span>)}
       {Array.from({ length: lead }, (_, i) => <span key={'x' + i} aria-hidden="true" />)}
       {days.map((d, i) => {
@@ -28,7 +37,7 @@ export default function CutWeek({ habit, now, onToggle }) {
             key={d.iso}
             type="button"
             className={cls}
-            disabled={d.future}
+            disabled={d.future || (prev && d.before)}
             aria-pressed={d.used}
             aria-label={`${when}${d.used ? ', logged' + (d.over ? ', over budget' : '') : ''}`}
             onClick={() => onToggle(d.iso)}
@@ -39,5 +48,11 @@ export default function CutWeek({ habit, now, onToggle }) {
         );
       })}
     </div>
+    {canGoBack && (
+      <button type="button" className="cut-week-back" onClick={() => setBack(b => !b)}>
+        {prev ? `Back to this ${word}` : `Missed a day last ${word}?`}
+      </button>
+    )}
+    </>
   );
 }

@@ -623,6 +623,7 @@ export {
   norm,
   classifyTracker,
   relapseCategory,
+  relapseSignpost,
   veryLowIntake,
   rapidWeightDrop,
   assessSnapshot,

@@ -42,6 +42,8 @@ import { fetchAppPreview } from '../lib/appPreview';
 import { strikeState } from '../lib/habits/strikes';
 import { isCut, current as cutCurrent } from '../lib/habits/cutdown';
 import { habitElapsed, cutHeadline } from '../lib/habits/progress';
+import { towards } from '../lib/habits/road';
+import { activeHabits } from '../lib/habits/finished';
 import Icon from './Icon';
 import { useOwnHandle } from '../hooks/useOwnHandle';
 
@@ -85,21 +87,14 @@ function fmtHabitElapsed(ms) {
   if (m > 0) return `${m}m ${sec}s`;
   return `${sec}s`;
 }
-function habitTarget(h, elapsed) {
-  const ms = (h.milestones || []).slice().sort((a, b) => a.duration - b.duration);
-  const next = ms.find(m => m.duration > elapsed);
-  const target = next ? next.duration : (ms.length ? ms[ms.length - 1].duration : elapsed || 1);
-  return { target, next };
-}
 function habitsWidgetHtml(S) {
-  const habits = (S.habits || []).filter(h => h.startTime).slice()
+  const habits = activeHabits(S).filter(h => h.startTime)
     .sort((a, b) => a.startTime - b.startTime).slice(0, 5); // oldest = longest running
   if (!habits.length) return '<div class="hub-widget-empty">No habits yet — add one in Habits.</div>';
   const now = Date.now();
   return habits.map(h => {
     const elapsed = habitElapsed(h, now);
-    const { target, next } = habitTarget(h, elapsed);
-    const pct = Math.max(0, Math.min(100, target ? (elapsed / target) * 100 : 100));
+    const { target: next, pct } = towards(h, elapsed);
     const cut = isCut(h);
     const strikes = strikeState(h, now);
     const struckCls = cut ? (cutCurrent(h, now).state === 'over' ? ' is-maxed' : '') : strikes.state === 'struck' ? ' is-struck' : strikes.state === 'maxed' ? ' is-maxed' : '';
@@ -785,8 +780,7 @@ export default function HubSection({ S, update, active, onOpenModal, onOpenPaywa
         const h = byId[el.getAttribute('data-habit-bar')];
         if (!h || !h.startTime) return;
         const elapsed = habitElapsed(h, now);
-        const { target } = habitTarget(h, elapsed);
-        el.style.width = Math.max(0, Math.min(100, target ? (elapsed / target) * 100 : 100)) + '%';
+        el.style.width = towards(h, elapsed).pct + '%';
       });
     }, 1000);
     return () => clearInterval(id);

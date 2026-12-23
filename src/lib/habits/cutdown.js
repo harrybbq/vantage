@@ -171,16 +171,26 @@ export function current(h, now = Date.now()) {
   return { start, end, days, used, max, per, left: Math.max(0, max - used), state, today, usedToday: days.includes(today) };
 }
 
+/** Did the budget apply at all in the period before this one? (If not, there is nothing to correct there.) */
+export function hasPrevious(h, now = Date.now()) {
+  const c = current(h, now);
+  return sinceOf(h, now) < c.start;
+}
+
 /**
- * The days of the current period, for the tap-to-log strip. Future days
- * are there but not tappable; days before the budget began are marked.
+ * The days of the current period, or of the one `back` periods ago, for
+ * the tap-to-log strip. Future days are there but not tappable; days
+ * before the budget began are marked.
  */
-export function periodDays(h, now = Date.now()) {
+export function periodDays(h, now = Date.now(), back = 0) {
   const c = current(h, now);
   const since = sinceOf(h, now);
-  const used = new Set(c.days);
+  let start = c.start;
+  for (let i = 0; i < back; i++) start = prevPeriod(start, c.per);
+  const end = nextPeriod(start, c.per);
+  const used = new Set(usesOf(h));
   const out = [];
-  for (let d = c.start; d < c.end; d = addDays(d, 1)) {
+  for (let d = start; d < end; d = addDays(d, 1)) {
     out.push({ iso: d, used: used.has(d), future: d > c.today, today: d === c.today, before: d < since });
   }
   // Mark which used days went past the budget, in date order.

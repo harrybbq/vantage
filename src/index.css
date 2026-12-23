@@ -586,7 +586,10 @@ nav:hover .nav-tab-label{opacity:1;}
 .habit-ms-num:focus,.habit-ms-unit:focus{border-color:var(--em);box-shadow:0 0 0 3px rgba(var(--em-rgb),.12);}
 .habit-ms-del{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;padding:4px;flex-shrink:0;line-height:1;}
 .habit-ms-del:hover{color:#c84040;}
-.habit-endless-row{display:flex;align-items:center;gap:9px;margin-top:10px;cursor:pointer;font-size:12px;color:var(--text-mid);}
+.habit-stopped-link{display:block;margin:-2px 0 14px;padding:4px 0;background:none;border:none;color:var(--text-mid);font-family:var(--body);font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left;}
+.habit-stopped-link:hover{color:var(--text);}
+.fg .habit-ms-row input[type=date]{flex:0 1 190px;width:auto;}
+.habit-allowance{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 14px;}
 
 /* HUB FIXED BG */
 #hub-bg{position:fixed;inset:0;background-image:url('./assets/hub-bg.jpg');background-size:cover;background-position:center 30%;z-index:-1;display:none;}
@@ -2330,6 +2333,8 @@ nav:hover .nav-tab-label{opacity:1;}
 .habit-tokens i.is-used{background:var(--strike-amber,#d99114);border-color:var(--strike-amber,#d99114);}
 .habit-tokens i.is-over{background:var(--strike-red,#c84040);border-color:var(--strike-red,#c84040);}
 .cut-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
+.cut-week-back{display:inline-block;margin-top:6px;padding:4px 0;background:none;border:none;color:var(--text-muted);font-family:var(--body);font-size:var(--fs-floor);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.cut-week-back:hover{color:var(--text);}
 .cut-week-dow{font-family:var(--mono);font-size:var(--fs-floor);color:var(--text-muted);text-align:center;letter-spacing:.8px;}
 .cut-day{appearance:none;border:1px solid var(--border);background:rgba(128,128,128,.07);border-radius:7px;padding:5px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--text-muted);font-family:var(--mono);font-size:var(--fs-floor);letter-spacing:.4px;min-width:0;transition:background .15s,border-color .15s,color .15s;}
 .cut-day i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--border);display:block;}

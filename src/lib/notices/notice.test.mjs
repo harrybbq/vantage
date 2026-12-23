@@ -20,6 +20,12 @@ t('a coin pill becomes "+N coins" with what it was for underneath', () => {
   assert.equal(toNotice('+1 ⬡ earned!', 'earn').title, '+1 coin');
 });
 
+t('a slip logged from the hub: "Logged", and the number that was not lost', () => {
+  const undo = { label: 'Undo', onClick() {} };
+  assert.deepEqual(toNotice('Logged. 26 of your last 30 days were clean.', 'spend', { duration: 9000, action: undo }),
+    { kind: 'note', title: 'Logged', sub: '26 of your last 30 days were clean', ms: 9000, action: undo });
+});
+
 t('a streak is a best, named for its tracker', () => {
   const s = toNotice('🔥 7 day streak on Read 20 min!', 'earn');
   assert.equal(s.kind, 'best');

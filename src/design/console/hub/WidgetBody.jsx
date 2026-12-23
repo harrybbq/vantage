@@ -20,7 +20,9 @@ import { PrimeFit } from '../../../components/widgets/prime/PrimeCard';
 import { primeOf } from '../../../lib/hub/primeBlocks';
 import { getAppPreset, RETIRED_PRESETS } from '../../../data/appPresets';
 import { tradingWidgetAvailable, TRADING_WIDGET_BUILD_EXCLUDED } from '../../../lib/trading/enabled';
-import { applyRelapse } from '../../../lib/habits/relapse';
+import { logSlip } from '../../../lib/habits/landing';
+import { towards } from '../../../lib/habits/road';
+import { activeHabits } from '../../../lib/habits/finished';
 import { strikeState } from '../../../lib/habits/strikes';
 import { isCut, current as cutCurrent } from '../../../lib/habits/cutdown';
 import { habitElapsed, cutHeadline } from '../../../lib/habits/progress';
@@ -82,7 +84,7 @@ export function renderBody(item, ctx) {
     case 'news':     return zoomed(<NewsBody S={S} update={update} hasPro={hasPro} compact={isMobile} />);
     case 'trading':  return (TradingBody && tradingWidgetAvailable())
       ? zoomed(<Suspense fallback={null}><TradingBody compact={isMobile} /></Suspense>) : null;
-    case 'habits':   return zoomed(<HabitsBody S={S} update={update} navigate={navigate} size={size} />);
+    case 'habits':   return zoomed(<HabitsBody S={S} update={update} navigate={navigate} size={size} onShowCoinToast={ctx.onShowCoinToast} />);
     case 'holidays': return zoomed(<HolidaysBody S={S} navigate={navigate} />);
     case 'recent-wins': return zoomed(<RecentWinsBody S={S} />);
     case 'coin-history': return zoomed(<CoinHistoryBody S={S} />);
@@ -140,25 +142,16 @@ function fmtElapsed(ms) {
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
 }
-function nextMilestone(h, elapsed) {
-  const ms = (h.milestones || []).slice().sort((a, b) => a.duration - b.duration);
-  if (!ms.length) return { pct: 0, label: null };
-  const next = ms.find(m => m.duration > elapsed);
-  const target = next ? next.duration : ms[ms.length - 1].duration;
-  return { pct: Math.max(0, Math.min(100, target ? (elapsed / target) * 100 : 100)), label: next ? `next ${next.label}` : 'All milestones hit' };
-}
-
-/** Standalone Habits: live timers, two-tap relapse, tap a row for the page. */
-function HabitsBody({ S, update, navigate, size }) {
+/**
+ * Standalone Habits: live timers, one tap to log a slip, tap a row for the
+ * page. No "Sure?": the notice that follows says how the last 30 days went
+ * and offers Undo (lib/habits/landing.js), and the opened lane on the
+ * Habits page can take a slip back later.
+ */
+function HabitsBody({ S, update, navigate, size, onShowCoinToast }) {
   const [, setTick] = useState(0);
-  const [arming, setArming] = useState(null);
   useEffect(() => { const id = setInterval(() => setTick(t => t + 1), 30000); return () => clearInterval(id); }, []);
-  useEffect(() => {
-    if (!arming) return undefined;
-    const id = setTimeout(() => setArming(null), 4000);
-    return () => clearTimeout(id);
-  }, [arming]);
-  const habits = (S.habits || []).filter(h => h && h.startTime).slice()
+  const habits = activeHabits(S).filter(h => h.startTime)
     .sort((a, b) => a.startTime - b.startTime).slice(0, size === 'large' ? 8 : 4);
   if (!habits.length) return <p className="cx-hub-empty">No habits running.</p>;
   const now = Date.now();
@@ -167,7 +160,7 @@ function HabitsBody({ S, update, navigate, size }) {
       {habits.map(h => {
         const elapsed = habitElapsed(h, now);
         const cut = isCut(h);
-        const { pct, label } = nextMilestone(h, elapsed);
+        const { target, pct } = towards(h, elapsed);
         const st = cut ? (cutCurrent(h, now).state === 'over' ? 'is-warn' : '') : strikeState(h, now).state === 'struck' ? 'is-warn' : '';
         return (
           <li key={h.id} className="cx-hub-habit">
@@ -177,20 +170,16 @@ function HabitsBody({ S, update, navigate, size }) {
                 <span className={`cx-num cx-hub-habit-t ${st}`}>{cut ? cutHeadline(h, now) : fmtElapsed(elapsed)}</span>
               </span>
               <span className="cx-hub-bar"><i className={st} style={{ width: `${pct}%` }} /></span>
-              {label && <span className="cx-hub-sub">{label}</span>}
+              {target && <span className="cx-hub-sub">next {target.label}</span>}
             </button>
             <button
               type="button"
-              className={`cx-hub-mini${arming === h.id ? ' is-arming' : ''}`}
-              onClick={() => {
-                if (arming !== h.id) { setArming(h.id); return; }
-                setArming(null);
-                update(prev => applyRelapse(prev, h.id, Date.now()));
-              }}
-              aria-label={arming === h.id ? `Confirm for ${h.name}` : cut ? `Log today for ${h.name}` : `Log a relapse for ${h.name}`}
-              title={arming === h.id ? 'Tap again to log it' : cut ? 'Log today against the budget' : 'Log a relapse, now'}
+              className="cx-hub-mini"
+              onClick={() => logSlip({ habit: h, update, notify: onShowCoinToast })}
+              aria-label={cut ? `Log today for ${h.name}` : `I slipped: ${h.name}`}
+              title={cut ? 'Log today against the budget' : 'I slipped, just now'}
             >
-              {arming === h.id ? 'Sure?' : <Icon name={cut ? 'plus' : 'rotate-ccw'} size={14} strokeWidth={1.75} />}
+              <Icon name={cut ? 'plus' : 'rotate-ccw'} size={14} strokeWidth={1.75} />
             </button>
           </li>
         );

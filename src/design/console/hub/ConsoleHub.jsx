@@ -29,7 +29,7 @@ import RatingsPanel from '../../../components/RatingsPanel';
 import { PrimeEditorSheet } from '../../../components/widgets/prime/PrimeEditor';
 import QuickFoodMenu from '../../../components/widgets/prime/QuickFoodMenu';
 import { PRIMES, primeOf, withBlocks, withBlockOpts } from '../../../lib/hub/primeBlocks';
-import { applyRelapse } from '../../../lib/habits/relapse';
+import { logSlip } from '../../../lib/habits/landing';
 import { toggleTrackerToday } from '../../../lib/trackers/tickEffects';
 import { isRetiredWidget } from '../../../lib/widgets/retired';
 import { useHubGrid, makeId } from './useHubGrid';
@@ -91,8 +91,11 @@ export default function ConsoleHub(props) {
     return { ...m, meta };
   }, [S, hub]);
 
+  // Read when a button is pressed, so the handler (and every card it is handed to) stays the same object.
+  const habitsRef = useRef(S.habits);
+  habitsRef.current = S.habits;
   const onPrimeAct = useCallback(act => {
-    if (act?.kind === 'relapse') update(prev => applyRelapse(prev, act.id, Date.now()));
+    if (act?.kind === 'relapse') logSlip({ habit: (habitsRef.current || []).find(h => h && h.id === act.id), update, notify: onShowCoinToast });
     if (act?.kind === 'tick') toggleTrackerToday(update, act.trackerId, onShowCoinToast);
     if (act?.kind === 'logfood') setFoodMenu(cur => (cur ? null : { rect: act.rect || null }));
   }, [update, onShowCoinToast]);

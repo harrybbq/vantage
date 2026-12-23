@@ -1,5 +1,7 @@
 import { trainingAdherence } from '../body/goal.js';
-import { habitElapsed } from '../habits/progress.js';
+import { habitElapsed, meanRunMs } from '../habits/progress.js';
+import { nextTarget } from '../habits/road.js';
+import { activeHabits } from '../habits/finished.js';
 import { coachSafetyModes } from './snapshot.js';
 /**
  * Pattern snapshot — extended user state for proactive nudge detection.
@@ -148,34 +150,28 @@ function consistencyScore(logs, days, today) {
 }
 
 /**
- * Per-habit gap analysis. The habit object has startTime (last relapse)
- * and relapseCount (lifetime count). We can't reconstruct individual
- * relapse timestamps from the current schema, but we CAN report
- * current run length and lifetime relapse rate.
+ * Per-habit gap analysis: the run so far, how long runs have lasted
+ * (the mean of the ones kept), and what is next. "Next" is the same
+ * answer the Habits page gives (road.js nextTarget).
  */
 function habitSummary(h, today) {
-  const startMs = h.startTime || today;
-  const currentRunDays = Math.floor(habitElapsed(h, today) / DAY_MS);
+  const elapsed = habitElapsed(h, today);
+  const currentRunDays = Math.floor(elapsed / DAY_MS);
   const totalRelapses = h.relapseCount || 0;
-  // Account-lifetime average: total relapses / total days on the habit.
-  // Without per-relapse history we use start-of-time = original
-  // startTime (which gets reset on relapse), so this is approximate.
-  // Better than nothing for the LLM.
   const milestonesHit = (h.milestones || []).filter(m => m.awarded).length;
   const milestonesTotal = (h.milestones || []).length;
-  const nextMilestone = (h.milestones || [])
-    .filter(m => !m.awarded)
-    .sort((a, b) => a.duration - b.duration)[0];
+  const nextMilestone = nextTarget(h, elapsed);
   return {
     id: h.id,
     name: h.name,
     current_run_days: currentRunDays,
     total_relapses: totalRelapses,
+    average_run_days: meanRunMs(h) > 0 ? Math.round(meanRunMs(h) / DAY_MS) : null,
     milestones_hit: milestonesHit,
     milestones_total: milestonesTotal,
     next_milestone: nextMilestone ? {
       label: nextMilestone.label,
-      days_remaining: Math.max(0, Math.ceil((nextMilestone.duration - (today - startMs)) / DAY_MS)),
+      days_remaining: Math.max(0, Math.ceil((nextMilestone.duration - elapsed) / DAY_MS)),
       coins: nextMilestone.coins,
     } : null,
   };
@@ -248,7 +244,7 @@ export function buildPatternSnapshot(S, opts = {}) {
     };
   });
 
-  const habits = (S.habits || []).map(h => habitSummary(h, today));
+  const habits = activeHabits(S).map(h => habitSummary(h, today));
   const achievements = achievementSummary(S.achievements || []);
   const consistency = consistencyScore(S.logs || {}, days, today);
 

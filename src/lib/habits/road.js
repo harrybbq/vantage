@@ -1,10 +1,14 @@
 /**
- * The road that does not end (owner, Nov 2026).
+ * The road that does not end (owner, Nov 2026; every habit, Dec 2026).
  *
- * An endless habit used to run out of things to earn: past its last
- * milestone the page said "Every milestone cleared" and a run that was
- * going well went flat exactly when it was going best. Now, once the
- * habit's own milestones are behind it, the next one arrives by itself.
+ * A habit used to run out of things to earn: past its last milestone the
+ * page said "Course complete" and a run that was going well went flat
+ * exactly when it was going best. Now, once the habit's own milestones
+ * are behind it, the next one arrives by itself. Until 23 Dec 2026 that
+ * needed the "endless" box ticked, and a new habit's one default
+ * milestone was a week away; the box is gone and every habit has a road
+ * (the stored `endless` flag is still written, for older app versions,
+ * and read by nothing here).
  *
  *   Quit              2 months · 3 months · 6 months · 1 year, then
  *                     every year after
@@ -13,12 +17,21 @@
  *
  * Only steps LONGER than the habit's own longest milestone exist: the
  * road continues the ladder the user wrote, it never competes with it.
- * A habit with no milestones has no road (they chose no rewards), and
- * neither does one that is not endless.
+ * A habit with no milestones has no road (they chose no rewards).
  *
- * COINS scale from the user's own last milestone, so the road pays in
- * the economy they set: ×1.5, ×2, ×3, ×5, then ×5 a step, on that
- * milestone's coins clamped to 10–500 and rounded to 5.
+ * COINS scale from the user's own ladder, so the road pays in the
+ * economy they set, and staying clean is always the best way to earn.
+ * A slip re-arms the ladder, so someone slipping every eight days used
+ * to be paid 900 coins a year for a one-week milestone that paid a clean
+ * year 20. Each step is now worth the larger of:
+ *   · ×1.5, ×2, ×3, ×5, then ×5, on the last milestone's coins (clamped
+ *     to 10–500, rounded to 5), as before; and
+ *   · whatever brings the run so far up to the best rate a day the
+ *     ladder has offered anywhere on the way (capped at STEP_MAX), from
+ *     milestones of a week or more.
+ * A step is never worth less than the one before it, nobody's next step
+ * got smaller, and over a year no rhythm of slipping out-earns staying
+ * clean (road.test.mjs tries every one).
  *
  * STATE: one additive number on the habit, `autoPaid` — the length (ms)
  * of the furthest road step settled in the current run.
@@ -38,6 +51,10 @@ import { sortedMilestones } from './ladder.js';
 
 const MULT = [1.5, 2, 3, 5];
 const LATER = 5;
+/** The most one road step pays for keeping the rate up. */
+export const STEP_MAX = 5000;
+/** Milestones shorter than this are a nudge to get going, not a wage: they don't set the rate. */
+const RATE_FROM = 7 * DAY;
 export const ROAD_COIN_MIN = 10;
 export const ROAD_COIN_MAX = 500;
 
@@ -48,6 +65,7 @@ const SHAPE = {
 };
 const shapeOf = h => (isCut(h) ? SHAPE[budgetOf(h).per === 'month' ? 'month' : 'week'] : SHAPE.quit);
 const round5 = n => Math.max(5, Math.round(n / 5) * 5);
+const up5 = n => Math.ceil((n - 1e-6) / 5) * 5;
 
 /** The user's own longest milestone → { duration, coins }, or null when they set none. */
 export function roadBase(h) {
@@ -58,7 +76,7 @@ export function roadBase(h) {
 }
 
 /** Does this habit have a road at all? */
-export const hasRoad = h => !!(h && h.endless && roadBase(h));
+export const hasRoad = h => !!(h && roadBase(h));
 
 /**
  * The road for this habit, nearest step first: only the steps past the
@@ -71,12 +89,23 @@ function* steps(h) {
   if (!base) return;
   const s = shapeOf(h);
   const c = Math.min(ROAD_COIN_MAX, Math.max(ROAD_COIN_MIN, base.coins));
-  let k = 0;
+  // Coins earned by the end of their ladder, and the best coins-a-day on the way.
+  let earned = 0, rate = 0;
+  for (const m of sortedMilestones(h)) {
+    if (!(Number(m.duration) > 0)) continue;
+    earned += Math.max(0, Number(m.coins) || 0);
+    if (Number(m.duration) >= RATE_FROM) rate = Math.max(rate, earned / Number(m.duration));
+  }
+  let k = 0, last = 0;
   for (let i = 0; i < 400; i++) {
     const n = i < s.at.length ? s.at[i] : s.at[s.at.length - 1] + (i - s.at.length + 1) * s.every;
     const duration = n * s.unit;
     if (duration <= base.duration) continue;
-    yield { id: `road-${n}`, label: s.label(n), duration, coins: round5(c * (k < MULT.length ? MULT[k] : LATER)), auto: true };
+    const coins = Math.max(last, round5(c * (k < MULT.length ? MULT[k] : LATER)), Math.min(STEP_MAX, up5(rate * duration - earned)));
+    last = coins;
+    earned += coins;
+    rate = Math.max(rate, earned / duration);
+    yield { id: `road-${n}`, label: s.label(n), duration, coins, auto: true };
     k++;
   }
 }
@@ -94,6 +123,16 @@ export function roadAhead(h, after = 0, count = 1) {
     if (out.length >= count) break;
   }
   return out;
+}
+
+/**
+ * How far along to that target, for a bar: { target, pct }. One answer
+ * for every surface that draws one (both hubs, the prime card, classic).
+ */
+export function towards(h, elapsed) {
+  const target = nextTarget(h, elapsed);
+  if (target) return { target, pct: Math.max(0, Math.min(100, (elapsed / target.duration) * 100)) };
+  return { target: null, pct: roadBase(h) ? 100 : 0 };
 }
 
 /** The furthest road step a run of `elapsed` ms has reached → its duration, or 0. */
@@ -115,8 +154,7 @@ export function nextRoadStep(h) {
 
 /**
  * What a run of `elapsed` ms is working toward: the user's own next
- * milestone, else the road's next step, else null (a finished ladder on
- * a habit that is not endless, or one with no milestones at all).
+ * milestone, else the road's next step, else null (no milestones at all).
  * → { id, label, duration, coins, auto }
  */
 export function nextTarget(h, elapsed) {

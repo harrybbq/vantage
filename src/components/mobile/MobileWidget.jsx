@@ -24,6 +24,8 @@ import { applyRelapse } from '../../lib/habits/relapse';
 import { toggleTrackerToday } from '../../lib/trackers/tickEffects';
 import { isCut, current as cutCurrent } from '../../lib/habits/cutdown';
 import { habitElapsed, cutHeadline } from '../../lib/habits/progress';
+import { towards } from '../../lib/habits/road';
+import { activeHabits } from '../../lib/habits/finished';
 import { SavingsPotsBody, SavingsProjectionBody, SubscriptionsBody } from '../savings/lazy';
 import { BodyBody } from '../widgets/LifeWidgets';
 import { GoalsBody, BodyGoalBody } from '../widgets/GoalsWidget';
@@ -1119,15 +1121,11 @@ function fmtElapsed(ms) {
   if (m > 0) return `${m}m ${sec}s`;
   return `${sec}s`;
 }
-// Progress toward the next un-reached milestone (or the last one once
-// all are hit). Returns { pct, label }.
+// Progress toward what is next: their own milestone, then the road's
+// (lib/habits/road.js). Returns { pct, label }.
 function habitProgress(h, elapsed) {
-  const ms = (h.milestones || []).slice().sort((a, b) => a.duration - b.duration);
-  if (!ms.length) return { pct: 0, label: null };
-  const next = ms.find(m => m.duration > elapsed);
-  const target = next ? next.duration : ms[ms.length - 1].duration;
-  const pct = Math.max(0, Math.min(100, target ? (elapsed / target) * 100 : 100));
-  return { pct, label: next ? next.label : 'All milestones hit' };
+  const { target, pct } = towards(h, elapsed);
+  return { pct, label: target ? target.label : null };
 }
 function HabitsBody({ S, update, navigate }) {
   const boot = useBootFill();
@@ -1149,9 +1147,8 @@ function HabitsBody({ S, update, navigate }) {
     const id = setTimeout(() => setArming(null), 4000);
     return () => clearTimeout(id);
   }, [arming]);
-  const habits = (S.habits || [])
+  const habits = activeHabits(S)
     .filter(h => h.startTime)
-    .slice()
     .sort((a, b) => a.startTime - b.startTime) // oldest start = longest running
     .slice(0, 4);
   if (!habits.length) {

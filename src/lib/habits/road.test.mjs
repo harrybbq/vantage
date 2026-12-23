@@ -1,7 +1,8 @@
 // node src/lib/habits/road.test.mjs — the record that does not reset, the road that does not end, and Undo (Nov 2026).
 import assert from 'node:assert/strict';
 import { recordOf, recordLabel, RECORD_DAYS } from './record.js';
-import { roadBase, hasRoad, roadAhead, roadReached, nextRoadStep, nextTarget, settleRoad, ROAD_COIN_MAX, ROAD_COIN_MIN } from './road.js';
+import { roadBase, hasRoad, roadAhead, roadReached, nextRoadStep, nextTarget, settleRoad, towards, ROAD_COIN_MAX, ROAD_COIN_MIN, STEP_MAX } from './road.js';
+import { STARTER_LADDER } from './ladder.js';
 import { applyRelapse, undoRelapse } from './relapse.js';
 import { sceneryLevel, habitView } from './view.js';
 import { isoDay, addDays, PERIOD_MS } from './cutdown.js';
@@ -110,30 +111,82 @@ t('the road continues the user’s own ladder, in their economy', () => {
   assert.deepEqual(roadBase(h), { duration: 30 * DAY, coins: 200 });
   assert.ok(hasRoad(h));
   assert.deepEqual(roadAhead(h, 0, 6).map(s => [s.label, s.coins, s.duration / DAY]),
-    [['2 months', 300, 60], ['3 months', 400, 90], ['6 months', 600, 182], ['1 year', 1000, 365], ['2 years', 1000, 730], ['3 years', 1000, 1095]]);
+    [['2 months', 300, 60], ['3 months', 400, 90], ['6 months', 975, 182], ['1 year', 1940, 365], ['2 years', 3865, 730], ['3 years', 3865, 1095]]);
   assert.ok(roadAhead(h, 0, 6).every(s => s.auto && s.id.startsWith('road-')));
   // Only steps past their own longest milestone exist.
   const long = quit({ milestones: [ms(100, '100 days', 40)] });
-  assert.deepEqual(roadAhead(long, 0, 2).map(s => [s.label, s.coins]), [['6 months', 60], ['1 year', 80]]);
+  assert.deepEqual(roadAhead(long, 0, 2).map(s => [s.label, s.coins]), [['6 months', 60], ['1 year', 105]]);
   // Coins are clamped, so an absurd milestone cannot mint a fortune, and a tiny one still pays something.
   assert.equal(roadAhead(quit({ milestones: [ms(1, '1 day', 999999)] }), 0, 1)[0].coins, ROAD_COIN_MAX * 1.5);
   assert.equal(roadAhead(quit({ milestones: [ms(7, '1 week', 0)] }), 0, 1)[0].coins, ROAD_COIN_MIN * 1.5);
 });
 
-t('no road without milestones, or when the habit is not endless', () => {
+t('every habit has a road; only one with no milestones has none', () => {
   assert.equal(hasRoad(quit({ milestones: [] })), false);
-  assert.equal(hasRoad(quit({ endless: false })), false);
-  assert.deepEqual(roadAhead(quit({ endless: false }), 0, 3), []);
+  // The "endless" box is gone (23 Dec 2026). A habit saved without it runs on like any other.
+  for (const endless of [false, undefined]) {
+    const h = quit({ endless });
+    assert.equal(hasRoad(h), true);
+    assert.deepEqual(roadAhead(h, 0, 3), roadAhead(quit(), 0, 3));
+  }
+  // …and its first look settles what it has passed without paying, however long it has been "complete".
+  const done = S(quit({ endless: false, startTime: NOW - 200 * DAY, milestones: [ms(7, '1 week', 20, true)] }));
+  const a = settleRoad(done, 'q', NOW);
+  assert.equal(a.paid, null);
+  assert.equal(a.state.coins, done.coins, 'no back-pay for a habit that had stopped at a week');
+  assert.equal(a.state.habits[0].autoPaid, 182 * DAY);
   assert.equal(nextRoadStep(quit({ milestones: [] })), null);
   const st = S(quit({ milestones: [] }));
   assert.equal(settleRoad(st, 'q', NOW).state, st);
   assert.equal(settleRoad(st, 'nope', NOW).state, st);
 });
 
+/** Coins a run of `days` earns in one go, own ladder and road. */
+const earns = (h, days) => {
+  const own = h.milestones.filter(m => m.duration <= days * DAY).reduce((a, m) => a + m.coins, 0);
+  return own + roadAhead(h, 0, 20).filter(st => st.duration <= days * DAY).reduce((a, st) => a + st.coins, 0);
+};
+t('over a year, no rhythm of slipping out-earns staying clean', () => {
+  const ladders = {
+    'a new habit': STARTER_LADDER.quit.map(m => ms(m.amount * 7, `${m.amount} weeks`, m.coins)),
+    'the old default (1 week, 20 coins)': [ms(7, '1 week', 20)],
+    'week and month': [ms(7, '1 week', 50), ms(30, '1 month', 200)],
+    'front-loaded': [ms(7, '1 week', 100), ms(28, '4 weeks', 20)],
+    'one long one': [ms(90, '3 months', 300)],
+  };
+  for (const [name, milestones] of Object.entries(ladders)) {
+    const h = quit({ milestones });
+    const clean = earns(h, 365);
+    for (let every = 1; every < 365; every++) {
+      const slipping = Math.floor(365 / every) * earns(h, every);
+      assert.ok(clean >= slipping, `${name}: a slip every ${every} days earns ${slipping}, a clean year ${clean}`);
+    }
+  }
+  // What it was before: 20 against 900.
+  const old = quit({ milestones: [ms(7, '1 week', 20)] });
+  assert.ok(earns(old, 365) >= 45 * 20);
+});
+
+t('steps never shrink, and nobody’s promised step got smaller', () => {
+  for (const milestones of [[ms(7, '1 week', 20)], [ms(7, '1 week', 50), ms(30, '1 month', 200)], [ms(1, '1 day', 10)], [ms(100, '100 days', 40)]]) {
+    const h = quit({ milestones });
+    const c = Math.min(ROAD_COIN_MAX, Math.max(ROAD_COIN_MIN, roadBase(h).coins));
+    const steps = roadAhead(h, 0, 6);
+    steps.forEach((s, i) => {
+      if (i) assert.ok(s.coins >= steps[i - 1].coins, 'shrinks');
+      assert.ok(s.coins >= Math.round((c * [1.5, 2, 3, 5, 5, 5][i]) / 5) * 5, 'less than was promised before');
+      assert.ok(s.coins <= STEP_MAX);
+      assert.equal(s.coins % 5, 0);
+    });
+  }
+  // A one-day nudge does not set a year's wage.
+  assert.deepEqual(roadAhead(quit({ milestones: [ms(1, '1 day', 10)] }), 0, 2).map(s => s.coins), [15, 20]);
+});
+
 t('cut down walks its own units', () => {
   const wk = { id: 'c', kind: 'cut', endless: true, budget: { max: 1, per: 'week' }, milestones: [{ id: 'a', label: '1 week', duration: PERIOD_MS.week, coins: 50 }] };
   assert.deepEqual(roadAhead(wk, 0, 5).map(s => [s.label, s.duration / PERIOD_MS.week, s.coins]),
-    [['8 weeks', 8, 75], ['13 weeks', 13, 100], ['26 weeks', 26, 150], ['52 weeks', 52, 250], ['104 weeks', 104, 250]]);
+    [['8 weeks', 8, 350], ['13 weeks', 13, 350], ['26 weeks', 26, 750], ['52 weeks', 52, 1500], ['104 weeks', 104, 3000]]);
   const mo = { ...wk, budget: { max: 4, per: 'month' }, milestones: [{ id: 'a', label: '1 month', duration: PERIOD_MS.month, coins: 100 }] };
   assert.deepEqual(roadAhead(mo, 0, 4).map(s => s.label), ['2 months', '3 months', '6 months', '12 months']);
 });
@@ -202,7 +255,7 @@ t('roadReached: what a run of that length has passed', () => {
   assert.equal(roadReached(h, 800 * DAY), 730 * DAY);
 });
 
-t('there is always a next thing on an endless habit', () => {
+t('there is always a next thing', () => {
   const h = quit({ milestones: [ms(7, '1 week', 50), ms(30, '1 month', 200)] });
   assert.deepEqual(nextTarget(h, 2 * DAY), { id: 'm7', label: '1 week', duration: 7 * DAY, coins: 50, auto: false });
   assert.equal(nextTarget(h, 10 * DAY).label, '1 month');
@@ -210,8 +263,7 @@ t('there is always a next thing on an endless habit', () => {
   assert.equal(nextTarget(h, 40 * DAY).auto, true);
   assert.equal(nextTarget(h, 400 * DAY).label, '2 years', 'never the step already passed, paid or not');
   assert.equal(nextTarget({ ...h, autoPaid: 60 * DAY }, 61 * DAY).label, '3 months');
-  // Not endless: the ladder ends where they wrote it to.
-  assert.equal(nextTarget({ ...h, endless: false }, 40 * DAY), null);
+  assert.equal(nextTarget({ ...h, endless: false }, 40 * DAY).label, '2 months', 'nothing runs out');
   assert.equal(nextTarget(quit({ milestones: [] }), DAY), null);
 });
 

@@ -9,6 +9,7 @@
  */
 import { habitElapsed } from '../habits/progress.js';
 import { isCut } from '../habits/cutdown.js';
+import { activeHabits } from '../habits/finished.js';
 import { coachSafetyModes } from './snapshot.js';
 import { safeBrief } from './safety.js';
 
@@ -23,7 +24,7 @@ function firstName(S) {
 function topHabit(S) {
   const now = Date.now();
   let best = null;
-  for (const h of (S.habits || [])) {
+  for (const h of activeHabits(S)) {
     if (!h.startTime) continue;
     const days = Math.floor(habitElapsed(h, now) / DAY);
     if (!best || days > best.days) best = { name: h.name, days, h };
@@ -41,7 +42,7 @@ function nextMilestone(days) {
 // risk) — used for the "watch out" line, non-shaming.
 function riskyHabit(S) {
   const now = Date.now();
-  for (const h of (S.habits || [])) {
+  for (const h of activeHabits(S)) {
     if (!h.startTime || isCut(h)) continue;         // a budget has no "relapse risk"
     const days = Math.floor((now - h.startTime) / DAY);
     const relapses = h.relapseCount || 0;

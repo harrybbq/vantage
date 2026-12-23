@@ -16,6 +16,7 @@ import SectionHelp from './SectionHelp';
 import HabitRoster from './habits/HabitRoster';
 import HabitDetail from './habits/HabitDetail';
 import { habitView, etaLabel, shortSpan } from '../lib/habits/view';
+import { nextTarget } from '../lib/habits/road';
 import './habits/habits-page.css';
 
 const PICK_KEY = 'vb_habits_selected';
@@ -24,8 +25,9 @@ const PICK_KEY = 'vb_habits_selected';
 function summary(habits, now) {
   const vs = habits.map(h => ({ h, v: habitView(h, now) }));
   const next = vs
-    .filter(x => x.v.nextIdx >= 0)
-    .map(x => ({ ...x, m: x.v.sorted[x.v.nextIdx], left: x.v.sorted[x.v.nextIdx].duration - x.v.elapsed }))
+    .map(x => ({ ...x, m: nextTarget(x.h, x.v.elapsed) }))
+    .filter(x => x.m)
+    .map(x => ({ ...x, left: x.m.duration - x.v.elapsed }))
     .sort((a, b) => a.left - b.left)[0];
   const live = vs.filter(x => x.v.pbAt != null).length;
   const chasing = vs.filter(x => x.v.ghost).length;
@@ -33,7 +35,7 @@ function summary(habits, now) {
   const out = [
     next
       ? { k: 'Next milestone', v: next.m.label, sub: `${next.h.name} · in ${etaLabel(next.h, next.v, next.m.duration)}` }
-      : { k: 'Next milestone', v: 'All cleared', sub: 'every ladder finished' },
+      : { k: 'Next milestone', v: 'None', sub: 'add some from Edit' },
     { k: 'Personal bests', v: `${live} ahead`, sub: chasing ? `${chasing} chasing the ghost` : live ? 'nothing left to chase' : 'bests build as runs end' },
   ];
   if (cuts.length) {
