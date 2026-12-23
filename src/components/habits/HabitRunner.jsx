@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { drawPose, drawRunner, poseFor, phaseNear, flat, unflat, mirror, paceOf } from './runnerFigure';
+
+export { drawRunner };
 
 /**
  * HabitRunner — the runner lane above a habit's horizontal progress bar
@@ -13,12 +16,15 @@ import { useEffect, useRef } from 'react';
  *   - Stage params (speed/cadence/stride/gait) interpolate CONTINUOUSLY
  *     with days-clean; within obstacle stages the same fraction
  *     densifies the course ("day 4/7" multiplier).
- *   - `gait` (0=walk, 1=run) drives knee fold, arm swing, elbow bend,
- *     bounce and lean together, so posture and pace never disagree.
+ *   - The BODY lives in runnerFigure.js: one skeleton posed by angles, a
+ *     gait whose planted foot is carried back at the ground's speed (so
+ *     he never skates), and a table of keys for each move. This file owns
+ *     the lane: the course, the timing, the scenery.
  *   - Obstacle moves are ANCHORED: the acting obstacle's live position
- *     feeds the pose each frame, and a 2-segment IK solver plants hands
- *     on wall tops / feet on wall faces, so vaults and climbs actually
- *     touch what they clear.
+ *     feeds the pose each frame, so hands and feet hold on to the wall
+ *     while it passes.
+ *   - A change of move never jumps: `settle` keeps the difference between
+ *     where he was and where the new move begins, and lets it die away.
  *   - Endless habits that have cleared every milestone don't stop to
  *     celebrate — the figure keeps running in gold with a spark trail.
  *
@@ -44,11 +50,11 @@ import { useEffect, useRef } from 'react';
 // ── Stage ladder ────────────────────────────────────────────────────
 // `cadence` is rad/s of stride phase; one cycle = 2 steps, so
 // steps/sec = cadence / π. Walk ≈ 1.7/s, run ≈ 2.9/s (~175 spm).
-const RUN = { speed: 78, cadence: 9.2, amp: 0.85, gait: 1 };
+const RUN = { speed: 78, cadence: 9.2, gait: 1 };
 export const STAGES = [
-  { at: 0,  label: 'Walking',      speed: 22, cadence: 5.4, amp: 0.38, gait: 0,    kinds: [] },
-  { at: 1,  label: 'Brisk walk',   speed: 34, cadence: 6.4, amp: 0.52, gait: 0.3,  kinds: [] },
-  { at: 4,  label: 'Jogging',      speed: 55, cadence: 7.8, amp: 0.68, gait: 0.65, kinds: [] },
+  { at: 0,  label: 'Walking',      speed: 22, cadence: 5.4, gait: 0,    kinds: [] },
+  { at: 1,  label: 'Brisk walk',   speed: 34, cadence: 6.4, gait: 0.3,  kinds: [] },
+  { at: 4,  label: 'Jogging',      speed: 55, cadence: 7.8, gait: 0.65, kinds: [] },
   { at: 7,  label: 'Running',      ...RUN, kinds: ['rock'] },
   { at: 14, label: 'Vaulting',     ...RUN, kinds: ['rock', 'wallLow'] },
   { at: 30, label: 'Full parkour', ...RUN, kinds: ['rock', 'wallLow', 'wallHigh', 'line'] },
@@ -62,10 +68,7 @@ export function stageForDays(days) {
 
 const lerp = (a, b, u) => a + (b - a) * u;
 const clamp01 = v => Math.max(0, Math.min(1, v));
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = t => t * t * (3 - 2 * t);
-/** Progress of t through the window [a,b], smoothed. */
-const phase = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
 
 /** Continuous motion parameters for a streak length. `frac` is progress
  *  through the CURRENT stage toward the next — it blends motion toward
@@ -79,14 +82,16 @@ export function paramsForDays(days) {
     ? clamp01((days - cur.at) / (next.at - cur.at))
     : clamp01((days - cur.at) / 30);
   const to = next || cur;
+  const speed = lerp(cur.speed, to.speed, frac), cadence = lerp(cur.cadence, to.cadence, frac);
   return {
     label: cur.label,
     kinds: cur.kinds,
     frac,
-    speed:   lerp(cur.speed,   to.speed,   frac),
-    cadence: lerp(cur.cadence, to.cadence, frac),
-    amp:     lerp(cur.amp,     to.amp,     frac),
-    gait:    lerp(cur.gait,    to.gait,    frac),
+    speed,
+    cadence,
+    // Ground covered in one stride (two steps): what keeps a planted foot planted.
+    stride: (speed * Math.PI * 2) / cadence,
+    gait: lerp(cur.gait, to.gait, frac),
   };
 }
 
@@ -95,10 +100,10 @@ export function paramsForDays(days) {
 // Leads are tuned so the obstacle sits within ARM'S REACH for the whole
 // contact phase — a hand can't plant on something 30px away.
 const KINDS = {
-  rock:     { w: 10, h: 7,  action: 'jump',  dur: 0.62, lead: 0.30 },
+  rock:     { w: 10, h: 7,  action: 'jump',  dur: 0.62, lead: 0.34 },
   wallLow:  { w: 11, h: 13, action: 'vault', dur: 0.80, lead: 0.28 },
-  wallHigh: { w: 9,  h: 27, action: 'climb', dur: 1.15, lead: 0.27 },
-  line:     { w: 22, h: 24, action: 'duck',  dur: 0.55, lead: 0.22 },
+  wallHigh: { w: 9,  h: 29, action: 'climb', dur: 1.50, lead: 0.36 },
+  line:     { w: 22, h: 24, action: 'duck',  dur: 0.80, lead: 0.46 },
 };
 const AERIAL = new Set(['jump', 'vault', 'climb']);
 
@@ -123,276 +128,6 @@ function stopTicker() {
   if (!TICKER.raf) return;
   cancelAnimationFrame(TICKER.raf);
   TICKER.raf = 0;
-}
-
-// ── Figure ──────────────────────────────────────────────────────────
-// FK limb: angles from straight-down, positive = forward (+x).
-//
-// Elbows and knees hinge in OPPOSITE directions, and mixing them up is
-// the classic stick-figure tell. Callers never pass a raw second angle —
-// they go through the leg()/arm() helpers below, which apply:
-//   knee:  shin    = thigh − flex   (heel folds back toward the seat)
-//   elbow: forearm = upper  + flex  (hand folds forward across the body)
-// Knee flexion peaks during recovery, never on the forward reach.
-function limb(ctx, oy, a1, a2, l1, l2, groundY) {
-  const kx = Math.sin(a1) * l1, ky = Math.cos(a1) * l1;
-  let fx = kx + Math.sin(a2) * l2, fy = oy + ky + Math.cos(a2) * l2;
-  if (groundY != null && fy > groundY) fy = groundY;
-  ctx.beginPath();
-  ctx.moveTo(0, oy);
-  ctx.lineTo(kx, oy + ky);
-  ctx.lineTo(fx, fy);
-  ctx.stroke();
-}
-
-// IK limb: origin → joint → target, joint side chosen by `bend` (±1).
-// This is what lets a hand PLANT on a wall top and stay there while the
-// wall scrolls past — the contact point is world-anchored.
-function ikLimb(ctx, ox, oy, tx, ty, l1, l2, bend) {
-  let dx = tx - ox, dy = ty - oy;
-  let d = Math.hypot(dx, dy) || 0.001;
-  const maxD = l1 + l2 - 0.4;
-  if (d > maxD) { dx *= maxD / d; dy *= maxD / d; d = maxD; tx = ox + dx; ty = oy + dy; }
-  const cos = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
-  const ang = Math.atan2(dy, dx) + bend * Math.acos(cos);
-  const jx = ox + Math.cos(ang) * l1, jy = oy + Math.sin(ang) * l1;
-  ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(jx, jy);
-  ctx.lineTo(tx, ty);
-  ctx.stroke();
-}
-
-const L1 = 7.5, L2 = 6.5, A1 = 6.5, A2 = 5.5;
-
-/* Exported so the Habits prime card's mini runner draws the SAME figure
-   as this lane — one gait model, not two that drift apart. */
-export function drawRunner(ctx, x, groundY, colour, pose) {
-  const { mode, p, t: tRaw, amp = 0.85, gait = 1, land = 0, shadow, ob } = pose;
-  const t = clamp01(tRaw);
-  let yOff = 0, crouch = 0, rot = 0, lean = 0, pitch = null;
-
-  // ── vertical path per move ──
-  if (mode === 'jump') {
-    const u = clamp01((t - 0.2) / 0.6);
-    const airborne = t >= 0.2 && t <= 0.8;
-    const arc = airborne ? Math.sin(Math.PI * u) : 0;
-    yOff = -25 * arc;
-    crouch = t < 0.2
-      ? 4 * smooth(t / 0.2)                                // load the spring
-      : 4 * phase(t, 0.82, 1) * (1 - phase(t, 0.95, 1));   // absorb the landing
-    lean = 1.5 * arc;
-  }
-  if (mode === 'vault') {
-    // The hips only need to clear the wall — the legs do the clearing by
-    // tucking. Flying high above it would put the wall out of arm's reach
-    // and there'd be nothing to plant a hand on.
-    const wallH = ob ? ob.h : KINDS.wallLow.h;
-    yOff = -Math.max(3, wallH - 8) * Math.sin(Math.PI * phase(t, 0.12, 0.92));
-    if (t < 0.12) crouch = 3 * smooth(t / 0.12);
-    if (t > 0.9)  crouch = 4 * phase(t, 0.9, 1);
-    pitch = 0.85 * Math.sin(Math.PI * phase(t, 0.06, 0.95)); // chest over the wall
-  }
-  if (mode === 'climb') {
-    // Rise only until the hips top out just above the wall — that's where
-    // a mantle actually puts you, and it keeps the grip within reach.
-    const top = -Math.max(6, (ob ? ob.h : KINDS.wallHigh.h) - 14);
-    if (t < 0.3)       yOff = 0;                                   // reach + grab
-    else if (t < 0.62) yOff = top * phase(t, 0.3, 0.62);            // pull + walk up
-    else if (t < 0.82) yOff = top;                                  // mantle over
-    else               yOff = top * (1 - phase(t, 0.82, 1));        // drop far side
-    if (t > 0.82) crouch = 4.5 * phase(t, 0.88, 1);
-    pitch = 0.45 * Math.sin(Math.PI * clamp01(t / 0.86));           // chest to the wall
-  }
-  if (mode === 'duck') {
-    crouch = 10 * Math.sin(Math.PI * t);
-    lean = 6 * Math.sin(Math.PI * t);
-  }
-  if (mode === 'stumble') {
-    rot = 0.7 * smooth(t);
-    crouch = 5 * smooth(t);
-    lean = 3 * smooth(t);
-  }
-  if (mode === 'celebrate') yOff = -3.5 * Math.max(0, Math.sin(p * 0.55));
-  crouch += land * 3.5;
-
-  if (mode === 'run') {
-    const bob = lerp(-0.35 * (1 - Math.cos(2 * p)) / 2, -1.6 * Math.abs(Math.sin(p)), gait);
-    yOff += bob;
-    lean = lerp(0, 2.0, gait);
-  }
-
-  // Ground shadow — anchors the figure; detaches and shrinks when airborne.
-  if (shadow) {
-    const air = clamp01(-yOff / 30);
-    ctx.save();
-    ctx.fillStyle = shadow;
-    ctx.globalAlpha = 0.22 * (1 - air * 0.7);
-    ctx.beginPath();
-    ctx.ellipse(x + lean * 0.5, groundY - 0.5, 8 * (1 - air * 0.45), 1.7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const hipY = groundY - 14 + yOff + crouch;
-  // Torso as a real rigid segment: it PITCHES about the hip rather than
-  // just sliding the shoulder sideways, which is what lets the chest get
-  // out over a wall so the hand can reach its top.
-  const torso = Math.max(4.5, 9 - crouch * 0.35);
-  const pitchAng = pitch != null ? pitch : Math.atan2(lean, torso);
-  const sinP = Math.sin(pitchAng), cosP = Math.cos(pitchAng);
-  const shX = sinP * torso;
-  const shoulderY = hipY - cosP * torso;
-
-  ctx.save();
-  ctx.translate(x, 0);
-  if (rot) { ctx.translate(0, hipY); ctx.rotate(rot); ctx.translate(0, -hipY); }
-  ctx.strokeStyle = colour;
-  ctx.fillStyle = colour;
-  ctx.lineWidth = 1.9;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  // head + neck continue along the torso line
-  ctx.beginPath();
-  ctx.arc(shX + sinP * 5.6, shoulderY - cosP * 5.6, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(shX + sinP * 2, shoulderY - cosP * 2);
-  ctx.lineTo(0, hipY);
-  ctx.stroke();
-
-  // Both take (segment angle, JOINT FLEXION) — never a raw second angle,
-  // so an elbow can't accidentally be given a knee's hinge direction.
-  const arm = (upper, flex) => {
-    ctx.save();
-    ctx.translate(shX, 0);
-    limb(ctx, shoulderY, upper, upper + flex, A1, A2);
-    ctx.restore();
-  };
-  const leg = (thigh, flex, gnd) => limb(ctx, hipY, thigh, thigh - flex, L1, L2, gnd);
-
-  // Anchored contact points, in figure-local coords. `rel` is where the
-  // obstacle is RIGHT NOW relative to the runner — it drifts left through
-  // the move, which is what sells the pass-over. A hand only commits to
-  // the wall when the wall is genuinely within arm's reach.
-  const ARM_REACH = A1 + A2 - 0.8;
-  const rel = ob ? ob.rel : 0;
-  const wallTopY = ob ? groundY - ob.h : 0;
-  const handTy = wallTopY - 1;
-  const canPlant = ob != null && rel > -14 && rel < 22 &&
-    Math.hypot(rel - shX, handTy - shoulderY) < ARM_REACH;
-
-  if (mode === 'jump') {
-    if (t < 0.2) {
-      // loading: both legs flexed under, arms swung back
-      leg( 0.35, 1.0, groundY);
-      leg(-0.25, 0.8, groundY);
-      arm(-0.9, 0.45);
-      arm(-0.7, 0.45);
-    } else if (t < 0.8) {
-      // airborne: tuck peaks mid-flight, then the lead leg reaches for
-      // the landing while the trail leg stays folded
-      const u = (t - 0.2) / 0.6;
-      const tuck = Math.sin(Math.PI * u);
-      const reach = phase(u, 0.55, 1);
-      leg(lerp(0.9, 0.45, reach), lerp(0.6, 1.5, tuck) * (1 - reach * 0.8));
-      leg(-0.5, lerp(0.5, 1.8, tuck));
-      // arms: drive up on takeoff, spread for balance
-      arm(lerp(-1.6, 0.6, u), lerp(0.6, 0.35, u));
-      arm(lerp(0.8, -0.9, u), lerp(0.5, 0.4, u));
-    } else {
-      // landing: legs forward under the body, arms settling
-      leg(0.4, 0.5, groundY);
-      leg(0.1, 0.3, groundY);
-      arm( 0.5, 0.35);
-      arm(-0.4, 0.35);
-    }
-  } else if (mode === 'vault') {
-    // Speed vault: the near hand plants on the wall top (IK to the live
-    // wall position) and takes the weight while both legs tuck through
-    // over the wall, then release into the landing.
-    const swing = phase(t, 0.12, 0.9);
-    const tuck = Math.sin(Math.PI * swing);
-    const thigh = lerp(0.55, 1.1, swing) + 0.35 * tuck;
-    const flex = lerp(0.9, 1.0, swing) + 1.5 * tuck;
-    const gnd = (t < 0.12 || t > 0.93) ? groundY : null;
-    leg(thigh, flex, gnd);
-    leg(thigh - 0.4, flex * 0.82, gnd);
-    if (canPlant) ikLimb(ctx, shX, shoulderY, rel, handTy, A1, A2, +1);
-    else arm(lerp(0.5, -0.6, swing), 0.4);
-    arm(lerp(-1.1, -2.0, swing), 0.5); // free arm flung up-back
-  } else if (mode === 'climb') {
-    // Wall climb: reach, grip the top with both hands (anchored), walk
-    // the feet up the face, mantle onto the top, drop the far side.
-    if (t < 0.08) {
-      arm(2.35, 0.3);  // both arms thrown up-FORWARD at the wall top
-      arm(2.1,  0.3);
-    } else if (canPlant && t < 0.86) {
-      ikLimb(ctx, shX, shoulderY, rel - 2, handTy, A1, A2, +1);
-      ikLimb(ctx, shX, shoulderY, rel + 2, handTy, A1, A2, -1);
-    } else {
-      arm( 0.4, 0.35);
-      arm(-0.4, 0.35);
-    }
-    if (t < 0.62) {
-      // feet stepping up the wall face as the body pulls up
-      const upA = phase(t, 0.26, 0.62), upB = phase(t, 0.36, 0.62);
-      const fx = clamp(rel - 4.5, -13, 13);
-      ikLimb(ctx, 0, hipY, fx,       lerp(groundY - 3, wallTopY + 9, upA), L1, L2, -1);
-      ikLimb(ctx, 0, hipY, fx + 1.8, lerp(groundY,     wallTopY + 4, upB), L1, L2, -1);
-    } else if (t < 0.82) {
-      // mantle: feet come up onto the top, knees folded
-      const fx = clamp(rel + 2, -13, 13);
-      ikLimb(ctx, 0, hipY, fx,     handTy, L1, L2, -1);
-      ikLimb(ctx, 0, hipY, fx - 3, handTy, L1, L2, -1);
-    } else {
-      // dropping: legs under for the landing
-      leg( 0.3, 0.4, groundY);
-      leg(-0.1, 0.3, groundY);
-    }
-  } else if (mode === 'duck') {
-    // slide under: front leg spears forward flat, back leg folds deep,
-    // near arm sweeps the line overhead, far arm trails for balance
-    const u = Math.sin(Math.PI * t);
-    leg(lerp(0.8, 1.35, u), lerp(0.9, 0.25, u), groundY);
-    leg(-0.6, lerp(0.9, 1.6, u), groundY);
-    arm(lerp(0.9, 1.5, u), 0.3);
-    arm(-1.1 - 0.4 * u, 0.45);
-  } else if (mode === 'celebrate') {
-    arm(-2.5, 0.45);
-    arm( 2.5,  0.45);
-    leg(-0.32, 0, groundY);
-    leg( 0.32,  0.12, groundY);
-  } else if (mode === 'stumble') {
-    arm(-1.9, 0.55);
-    arm( 1.2,  0.7);
-    leg(-0.95, 0.6, groundY);
-    leg( 0.7,  -0.65, groundY);   // front leg thrown out, knee locked
-  } else {
-    // run / idle — gait blends every joint together
-    const ph = mode === 'run' ? p : 0.9;
-    const flexAmt = lerp(0.42, 1.35, gait);
-    // Arms: the FOREARM sweeps a far bigger arc than the upper arm — the
-    // hand travels hip-to-chest while the elbow stays pinned near the ribs.
-    // A constant elbow angle makes the arm one rigid bent stick, which
-    // throws both forearms straight out front like a sleepwalker.
-    const armAmp   = lerp(0.20, 0.42, gait);   // upper-arm swing
-    const armBias  = lerp(0,   -0.25, gait);   // elbow rides behind the ribs, not under them
-    const elbowMid = lerp(0.22, 1.45, gait);   // near-straight walking, ~90° running
-    const elbowAmp = lerp(0.08, 0.62, gait);   // tightens forward, opens on the backswing
-    for (const off of [0, Math.PI]) {
-      const th = amp * Math.sin(ph + off);
-      leg(th, flexAmt * (1 + Math.cos(ph + off)) / 2, groundY);
-    }
-    // The far arm lags a touch so the pair never lands perfectly on top of
-    // each other at mid-swing — twinned limbs read as one stub in silhouette.
-    [0, Math.PI].forEach((off, i) => {
-      const s = -Math.sin(ph + off + (i ? 0.17 : 0)); // +1 = arm at the front of its swing
-      arm(armBias + armAmp * s, elbowMid + elbowAmp * s);
-    });
-  }
-  ctx.restore();
 }
 
 // Obstacles draw in danger red so the course reads at a glance.
@@ -518,6 +253,37 @@ function drawScenery(ctx, w, g, level, dist, pal) {
   }
 }
 
+/** Should the far leg lead this move? Whichever is nearer to where his legs are now. */
+function leadsFar(st, mode, prm) {
+  if (!st.was || mode === 'duck') return false;
+  const start = poseFor({ mode, t: 0, run: prm.speed * 0.6 });
+  const near = flat(start), far = flat(mirror(start));
+  let a = 0, b = 0;
+  for (let i = 5; i < near.length; i++) { a += (st.was[i] - near[i]) ** 2; b += (st.was[i] - far[i]) ** 2; }
+  return b < a;
+}
+
+/** Changing move never jumps: the difference between where he is and where the
+ *  new move starts is kept, with its speed, and dies away over SETTLE seconds. */
+const SETTLE = 0.20;
+function settle(st, target, mode, dt) {
+  const v = flat(target);
+  if (st.lastMode !== null && st.lastMode !== mode && st.was) {
+    st.off = v.map((x, i) => st.was[i] - x);
+    st.offT = 0;
+  }
+  st.lastMode = mode;
+  let out = v;
+  if (st.off) {
+    st.offT += dt;
+    const u = st.offT / SETTLE;
+    if (u >= 1) st.off = null;
+    else { const k = 1 - smooth(u); out = v.map((x, i) => x + st.off[i] * k); }
+  }
+  st.was = out;
+  return st.off ? unflat(out) : target;
+}
+
 // ── Component ───────────────────────────────────────────────────────
 /**
  * ghost    { progress, days } — the best previous run, or null
@@ -536,6 +302,7 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
     stumbleStart: 0, phase: 0, scroll: 0,
     particles: [], stepCount: 0, land: 0, trailAcc: 0,
     markers: [], dist: 0, gphase: Math.random() * 6,
+    was: null, vel: null, off: null, offV: null, offT: 0, lastMode: null, far: false,
   });
   const propsRef = useRef({ progress, days, colour, done, endless, ghost, pbAt, scenery });
   propsRef.current = { progress, days, colour, done, endless, ghost, pbAt, scenery };
@@ -633,56 +400,10 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
         const stumbleT = st.stumbleStart ? (now - st.stumbleStart) / 700 : 2;
         const stumbling = stumbleT < 1;
 
-        // While a hand or foot is committed to an obstacle the world has
-        // to slow with it, otherwise the wall scrolls out from under the
-        // grip mid-move.
-        //
-        // These used to be step functions — the vault snapped 1 → 0.6 at
-        // t=0.08 and back at 0.88, the climb snapped 1 → 0.08 — so he ran
-        // at full pace and then, in a single frame, was doing a twelfth of
-        // it. Nothing in the animation caused the change, so it read as a
-        // stutter rather than as effort.
-        //
-        // Now every move eases: each curve STARTS at 1 (the pace he
-        // arrived at), eases down through the plant, and eases back to
-        // exactly 1 by the time it ends. Both ends use smoothstep, whose
-        // slope is zero at its endpoints, so the acceleration is
-        // continuous too — there is no frame where the speed jumps.
-        //
-        // The dip depths are not free: the old curves put the obstacle a
-        // particular distance behind him by the end of the move, which is
-        // what keeps it inside arm's reach while a hand is planted. Each
-        // constant below is solved so the curve's MEAN equals the old
-        // one's — vault 0.68, climb 0.417 — so the geometry the IK anchors
-        // were tuned against is unchanged. Change a breakpoint and you
-        // must re-solve the depth, or he starts grabbing at air.
-        const VAULT_DIP  = 0.36;  // mean 0.484 + 0.55·dip  = 0.68
-        const CLIMB_HOLD = 0.062; // mean 0.374 + 0.69·hold = 0.417
-        const worldMul = (() => {
-          const a = st.action;
-          if (!a) return 1;
-          const at = clamp01(a.t);
-          if (a.mode === 'climb') {
-            // A mantle genuinely does stop you — but you decelerate into
-            // the wall, you don't arrive at a standstill. Hold while he
-            // pulls up and walks the feet, then drive off the far side
-            // slightly hot and settle back to pace.
-            if (at < 0.20) return lerp(1, CLIMB_HOLD, phase(at, 0, 0.20));
-            if (at < 0.68) return CLIMB_HOLD;
-            if (at < 0.90) return lerp(CLIMB_HOLD, 1.4, phase(at, 0.68, 0.90));
-            return lerp(1.4, 1, phase(at, 0.90, 1));
-          }
-          if (a.mode === 'vault') {
-            // A speed vault trades a little pace for height and gives it
-            // back on the drive-off. It should never feel like a stop:
-            // the dip is brief and sits either side of the hand plant.
-            if (at < 0.30) return lerp(1, VAULT_DIP, phase(at, 0, 0.30));
-            if (at < 0.55) return VAULT_DIP;
-            if (at < 0.85) return lerp(VAULT_DIP, 1.15, phase(at, 0.55, 0.85));
-            return lerp(1.15, 1, phase(at, 0.85, 1));
-          }
-          return 1;
-        })();
+        // While a hand or foot is committed to an obstacle the world slows
+        // with it, or the wall would scroll out from under the grip. The
+        // curve belongs to the move, so it lives with the move's own keys.
+        const worldMul = st.action ? paceOf(st.action.mode, st.action.t) : 1;
 
         if (!still && !stumbling) {
           // Phase keeps ticking even for a finished non-endless habit —
@@ -718,6 +439,7 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
               if (d <= prm.speed * k.lead && d > -14) {
                 o.acted = true;
                 st.action = { mode: k.action, t: 0, dur: k.dur, ob: o };
+                st.far = leadsFar(st, k.action, prm);
                 break;
               }
             }
@@ -741,6 +463,9 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
             if (!still) {
               spawnParticles(st, runnerX, h - 3, 5, palette.gold, true);
               if (AERIAL.has(st.action.mode)) st.land = 1;
+            }
+            if (st.action.mode !== 'duck') {
+              st.phase = phaseNear(poseFor({ mode: st.action.mode, t: 1, far: st.far, run: prm.speed * st.action.dur }), prm.gait, prm.stride);
             }
             st.action = null;
           }
@@ -835,8 +560,7 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
             ctx.save();
             ctx.globalAlpha = 0.3;
             drawRunner(ctx, gx, groundY, palette.ink, {
-              mode: still ? 'idle' : 'run', p: st.gphase, t: 0,
-              amp: gp.amp, gait: gp.gait, land: 0, shadow: null, ob: null,
+              mode: still ? 'idle' : 'run', p: st.gphase, gait: gp.gait, stride: gp.stride, shadow: null,
             });
             ctx.restore();
             ctx.save();
@@ -855,19 +579,18 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
         // Live obstacle anchor for the current move — rel drifts left
         // through the action, so hands track the wall as it passes.
         const ob = st.action?.ob
-          ? { rel: st.action.ob.x - runnerX, h: KINDS[st.action.ob.kind].h }
+          ? { rel: st.action.ob.x - runnerX, h: KINDS[st.action.ob.kind].h, w: KINDS[st.action.ob.kind].w }
           : null;
 
-        drawRunner(ctx, runnerX, groundY, dn ? palette.gold : col, {
-          mode,
-          p: st.phase,
-          t: mode === 'stumble' ? clamp01(stumbleT) : (st.action ? Math.min(1, st.action.t) : 0),
-          amp: prm.amp,
-          gait: goldenRun ? 1 : prm.gait,
-          land: st.land,
-          shadow: still ? null : palette.ink,
-          ob,
+        const g = goldenRun ? 1 : prm.gait;
+        const target = poseFor({
+          mode, p: st.phase,
+          t: mode === 'stumble' ? clamp01(stumbleT) : (st.action ? st.action.t : 0),
+          gait: g, stride: prm.stride, land: st.land, ob, far: st.far,
+          run: st.action ? prm.speed * st.action.dur : 0,
         });
+        const shown = still ? target : settle(st, target, mode, dt);
+        drawPose(ctx, runnerX, groundY, dn ? palette.gold : col, shown, { shadow: still ? null : palette.ink });
       },
     };
 
