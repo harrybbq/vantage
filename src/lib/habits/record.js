@@ -13,7 +13,8 @@
  *             reads "7 of the last 7", not "7 of 30".
  *   Cut down  the last 12 CLOSED periods against the budget: on budget
  *             or over. Using a day inside the budget is the plan, not a
- *             slip, so days are the wrong unit here.
+ *             slip, so days are the wrong unit here. A period nobody
+ *             logged is drawn but not counted (cutdown.js `silent`).
  *
  * Derived from what the habit already stores (`runs`, `startTime`,
  * `useDays`); nothing is written. A slip older than the 60 kept runs
@@ -39,15 +40,15 @@ function historyStart(h) {
 }
 
 /**
- * → { kind: 'days' | 'periods', per?, marks: [{ ok, iso?, dry? }], good, of }
+ * → { kind: 'days' | 'periods', per?, marks: [{ ok, iso?, dry?, silent? }], good, of }
  * `marks` run oldest → newest; `good` of `of` were clean / on budget.
  */
 export function recordOf(h, now = Date.now()) {
   if (!h) return { kind: 'days', marks: [], good: 0, of: 0 };
   if (isCut(h)) {
     const ps = periods(h, now).filter(p => p.tracked && !p.current).slice(-RECORD_PERIODS);
-    const marks = ps.map(p => ({ ok: !!p.onTarget, dry: !!p.dry, iso: p.start }));
-    return { kind: 'periods', per: budgetOf(h).per, marks, good: marks.filter(m => m.ok).length, of: marks.length };
+    const marks = ps.map(p => ({ ok: !!p.onTarget, dry: !!p.dry, iso: p.start, ...(p.silent ? { silent: true } : {}) }));
+    return { kind: 'periods', per: budgetOf(h).per, marks, good: marks.filter(m => m.ok).length, of: marks.filter(m => !m.silent).length };
   }
   const begin = historyStart(h);
   const first = begin != null ? isoDay(Math.min(begin, now)) : isoDay(now);
@@ -64,9 +65,11 @@ export function recordOf(h, now = Date.now()) {
 
 /** "24 of the last 30 days clean" / "7 of the last 8 weeks on budget". Empty before there is anything to say. */
 export function recordLabel(rec) {
-  if (!rec || !rec.of) return rec && rec.kind === 'periods' ? `First ${rec.per === 'month' ? 'month' : 'week'} in progress` : '';
+  const quiet = !!rec && rec.marks.some(m => m.silent);
+  if (!rec || !rec.of) return quiet ? 'Nothing logged yet' : rec && rec.kind === 'periods' ? `First ${rec.per === 'month' ? 'month' : 'week'} in progress` : '';
   if (rec.kind === 'periods') {
     const unit = rec.per === 'month' ? (rec.of === 1 ? 'month' : 'months') : (rec.of === 1 ? 'week' : 'weeks');
+    if (quiet) return `${rec.good} of ${rec.of} logged ${unit} on budget`;
     return rec.of === 1 ? `Last ${unit} ${rec.good ? 'on budget' : 'over budget'}` : `${rec.good} of the last ${rec.of} ${unit} on budget`;
   }
   if (rec.of === 1) return rec.good ? 'Clean today' : 'Day one';

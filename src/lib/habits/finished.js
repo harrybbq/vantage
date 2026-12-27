@@ -15,7 +15,7 @@
  *
  * Pure.
  */
-import { isCut, budgetOf, streak, DAY } from './cutdown.js';
+import { isCut, budgetOf, streak, keepFinishedSpan, DAY } from './cutdown.js';
 import { habitElapsed } from './progress.js';
 
 export const isFinished = h => !!(h && Number(h.finishedAt) > 0);
@@ -30,11 +30,11 @@ export function canFinish(h, now = Date.now()) {
   return habitElapsed(h, now) >= 365 * DAY;
 }
 
-const put = (prev, id, finishedAt) => {
+const put = (prev, id, finishedAt, keep = h => h) => {
   const habits = (prev && prev.habits) || [];
   const h = habits.find(x => x && x.id === id);
   if (!h || isFinished(h) === !!finishedAt) return prev;
-  return { ...prev, habits: habits.map(x => (x && x.id === id ? { ...x, finishedAt } : x)) };
+  return { ...prev, habits: habits.map(x => (x && x.id === id ? { ...keep(x), finishedAt } : x)) };
 };
 export const finishHabit = (prev, id, now = Date.now()) => put(prev, id, now);
-export const resumeHabit = (prev, id) => put(prev, id, null);
+export const resumeHabit = (prev, id, now = Date.now()) => put(prev, id, null, h => keepFinishedSpan(h, now));

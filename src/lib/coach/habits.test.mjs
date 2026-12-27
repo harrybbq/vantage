@@ -41,7 +41,7 @@ t('a personal best is a run longer than every kept one', () => {
   assert.equal(say(S(h({ startTime: now - 12 * D })), 'habit-pb'), undefined);
 });
 t('a budget is spoken of as a budget', () => {
-  const c = { id: 'c', name: 'Takeaways', kind: 'cut', budget: { max: 2, per: 'week' }, budgetSince: addDays(isoDay(), -30), startTime: now - 30 * D, relapseCount: 0, useDays: [], milestones: [] };
+  const c = { id: 'c', name: 'Takeaways', kind: 'cut', budget: { max: 2, per: 'week' }, budgetSince: addDays(isoDay(), -30), startTime: now - 30 * D, relapseCount: 0, useDays: [1, 8, 15, 22, 29].map(d => addDays(isoDay(), -d)), milestones: [] };
   const i = say(S(c), 'habit-week');
   assert.match(i.title, /weeks on budget with "Takeaways"/); assert.doesNotMatch(i.body, /clean/);
   assert.equal(buildSnapshot(S(c)).habits[0].kind, 'cut_down');

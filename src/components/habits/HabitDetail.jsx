@@ -18,7 +18,7 @@ import HabitTrail from './HabitTrail';
 import { laneProps, stageName } from './HabitRoster';
 import { habitView, shortSpan, resetsLabel, etaLabel, gapLabel, STAGE_WEEKS } from '../../lib/habits/view';
 import { strikeState, replenishLabel } from '../../lib/habits/strikes';
-import { toggleUse, dryTotal, periods, bestStreak, budgetOf } from '../../lib/habits/cutdown';
+import { toggleUse, answerNone, dryTotal, periods, bestStreak, budgetOf } from '../../lib/habits/cutdown';
 import { runsOf } from '../../lib/habits/progress';
 import { nextTarget } from '../../lib/habits/road';
 
@@ -97,7 +97,7 @@ function Side({ habit, v, now, update, onOpenModal }) {
   }
   const facts = v.cut
     ? [['Best run', `${bestStreak(habit, now)} ${cur.per === 'month' ? 'mo' : 'wk'}`],
-       ['On target', (ps => `${ps.filter(p => p.onTarget).length} / ${ps.length}`)(periods(habit, now).filter(p => p.tracked && !p.current))],
+       ['On target', (ps => `${ps.filter(p => p.onTarget).length} / ${ps.length}`)(periods(habit, now).filter(p => p.tracked && !p.current && !p.silent))],
        [cur.per === 'month' ? 'Dry months' : 'Dry weeks', String(dryTotal(habit, now))],
        ['Budget', `${cur.max} / ${cur.per}`]]
     : [['Best run', shortSpan(Math.max(v.best, v.elapsed))],
@@ -122,7 +122,7 @@ function Side({ habit, v, now, update, onOpenModal }) {
             <span className="hb-eyebrow">This {cur.per} · tap a day</span>
             <span className={`hb-act-note is-${cur.state}`}>{cur.used} of {cur.max}{cur.state === 'over' ? ' · over budget' : ''} · {resetsLabel(cur)}</span>
           </div>
-          <CutWeek habit={habit} now={now} onToggle={toggleDay} />
+          <CutWeek habit={habit} now={now} onToggle={toggleDay} onNone={() => update(prev => answerNone(prev, habit.id))} />
           <button type="button" className={`hb-btn is-use${cur.usedToday ? ' is-done' : ''}`} onClick={() => toggleDay(cur.today)} aria-pressed={cur.usedToday}>
             {cur.usedToday ? '✓ Logged today · tap to undo' : '+ Had one today'}
           </button>

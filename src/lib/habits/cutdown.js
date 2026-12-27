@@ -19,6 +19,15 @@
  *               before it are "not tracked", never counted as on target.
  *   useDays     ['YYYY-MM-DD', …] — one entry per day used, sorted
  *   dryPaid     ['YYYY-MM-DD', …] — period starts whose dry bonus is paid
+ *   none        { 'YYYY-MM-DD': 'YYYY-MM-DD' } — spans (start → end,
+ *               exclusive) the user has said held no use at all
+ *
+ * "I had none" and "I never logged" (Dec 2026). Only days USED are kept,
+ * so a closed period with nothing in it used to read as a perfect one:
+ * a habit nobody ever logged ran up weeks on budget and was paid for
+ * them. From ANSWER_FROM such a period is `silent` until the user says
+ * it held none (`none`) or logs a day in it. A silent period has no
+ * verdict: it neither breaks the run nor adds to it, and it pays nothing.
  *
  * Everything else is derived, so there is no counter that can drift from
  * the days it counts. Dates are LOCAL calendar days: a drink at 23:30 is
@@ -32,6 +41,13 @@ export const DAY = 86400000;
 export const PERIOD_MS = { week: 7 * DAY, month: 30 * DAY };
 /** Coins for a closed period with no use at all. */
 export const DRY_BONUS = 10;
+/**
+ * The first day the rule above applies; periods that began earlier keep
+ * the verdict they had, so nobody loses weeks they were already shown.
+ * Must be the Monday on or after the day this DEPLOYS: earlier, and weeks
+ * already counted and paid for would go quiet and pay again.
+ */
+export const ANSWER_FROM = '2026-12-28';
 /** How far back useDays are kept. Two years covers every view. */
 const KEEP_DAYS = 730;
 
@@ -83,6 +99,28 @@ function prevPeriod(startIso, per) {
 function usesOf(h) {
   return (h && Array.isArray(h.useDays) ? h.useDays : []).filter(isIso);
 }
+/** The spans said to hold no use, in date order; anything malformed is ignored. */
+function spansOf(h) {
+  const n = h && h.none;
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return [];
+  return Object.entries(n).filter(([a, b]) => isIso(a) && isIso(b) && b > a).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+}
+/** Do the spans cover every day from `s` up to `e`? */
+function covered(spans, s, e) {
+  let at = s;
+  for (const [a, b] of spans) if (a <= at && b > at) at = b;
+  return at >= e;
+}
+/** The habit with [s, e) added to its spans; spans that touch become one. */
+function withNone(h, s, e) {
+  const out = [];
+  for (const [a, b] of [...spansOf(h), [s, e]].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = b > last[1] ? b : last[1];
+    else out.push([a, b]);
+  }
+  return { ...h, none: Object.fromEntries(out) };
+}
 function sinceOf(h, now) {
   return isIso(h && h.budgetSince) ? h.budgetSince : isoDay(now);
 }
@@ -90,8 +128,9 @@ function sinceOf(h, now) {
 /**
  * Every period from the first tracked one (or `limit` back, whichever is
  * later for display) to the current one, oldest first.
- *   { start, end (exclusive), used, days[], over, dry, onTarget, tracked, current }
- * `tracked` is false for periods that ended before the budget began.
+ *   { start, end (exclusive), used, days[], over, dry, onTarget, silent, tracked, current }
+ * `tracked` is false for periods that ended before the budget began;
+ * `silent` is true for a closed one nobody has said anything about.
  */
 export function periods(h, now = Date.now(), limit = null) {
   const { max, per } = budgetOf(h);
@@ -99,6 +138,10 @@ export function periods(h, now = Date.now(), limit = null) {
   const cur = periodStart(today, per);
   const first = periodStart(sinceOf(h, now), per);
   const uses = usesOf(h);
+  const spans = spansOf(h);
+  const since = sinceOf(h, now);
+  // Folded away after a year (finished.js), it keeps counting unasked.
+  const trusted = Number(h && h.finishedAt) > 0 ? isoDay(Number(h.finishedAt)) : null;
   const out = [];
   let s = cur;
   let guard = 0;
@@ -109,11 +152,14 @@ export function periods(h, now = Date.now(), limit = null) {
     const e = nextPeriod(s, per);
     const days = uses.filter(d => d >= s && d < e);
     const used = days.length;
+    const silent = tracked && used === 0 && s !== cur && s >= ANSWER_FROM
+      && !(trusted && e > trusted) && !covered(spans, s > since ? s : since, e);
     out.push({
       start: s, end: e, used, days,
       over: used > max,
-      dry: tracked && used === 0 && s !== cur,
-      onTarget: tracked && used <= max,
+      dry: tracked && used === 0 && s !== cur && !silent,
+      onTarget: tracked && used <= max && !silent,
+      silent,
       tracked,
       current: s === cur,
     });
@@ -122,9 +168,14 @@ export function periods(h, now = Date.now(), limit = null) {
   return out.reverse();
 }
 
-/** Closed, tracked periods only — the ones that have a verdict. */
+/** Closed, tracked periods that have a verdict. */
 function closed(h, now) {
-  return periods(h, now).filter(p => !p.current && p.tracked);
+  return periods(h, now).filter(p => !p.current && p.tracked && !p.silent);
+}
+
+/** Closed periods waiting to be told whether they held none, oldest first. */
+export function unanswered(h, now = Date.now()) {
+  return isCut(h) ? periods(h, now).filter(p => p.silent) : [];
 }
 
 /** Consecutive on-target closed periods, counting back from the last one. */
@@ -201,7 +252,7 @@ export function periodDays(h, now = Date.now(), back = 0) {
 
 /** Which closed period's dry bonus is due now, if any: the last one only. */
 export function dryBonusDue(h, now = Date.now()) {
-  const c = closed(h, now);
+  const c = periods(h, now).filter(p => !p.current && p.tracked);
   const last = c[c.length - 1];
   if (!last || !last.dry) return null;
   if ((h.dryPaid || []).includes(last.start)) return null;
@@ -232,8 +283,37 @@ export function toggleUse(prev, id, iso, now = Date.now()) {
     if (!isCut(h)) return h;
     const uses = usesOf(h);
     const next = uses.includes(iso) ? uses.filter(d => d !== iso) : [...uses, iso];
-    return { ...h, useDays: trim(next, now) };
+    const out = { ...h, useDays: trim(next, now) };
+    // Taking back the only day of a closed period is saying it held none.
+    const p = uses.includes(iso) && periods(out, now).find(x => x.silent && iso >= x.start && iso < x.end);
+    return p ? withNone(out, p.start, p.end) : out;
   });
+}
+
+/** "Nothing logged last week." and what to ask about it, for both designs; '' when nothing is waiting. */
+export function unansweredLine(h, now = Date.now()) {
+  const q = unanswered(h, now);
+  if (!q.length) return '';
+  const { per } = budgetOf(h);
+  if (q.length > 1) return `${q.length} ${per}s have nothing logged. Did you have any?`;
+  return `${q[0].end === current(h, now).start ? `Nothing logged last ${per}` : `One ${per} has nothing logged`}. Did you have any?`;
+}
+
+/** "I had none": every closed period with nothing logged now has its answer. */
+export function answerNone(prev, id, now = Date.now()) {
+  return patchHabit(prev, id, h => unanswered(h, now).reduce((a, p) => withNone(a, p.start, p.end), h));
+}
+
+/**
+ * A finished habit counts without being asked. Brought back, the time it
+ * was folded away stays counted: the closed periods since become answered.
+ */
+export function keepFinishedSpan(h, now = Date.now()) {
+  const at = Number(h && h.finishedAt);
+  if (!isCut(h) || !(at > 0)) return h;
+  const { per } = budgetOf(h);
+  const from = periodStart(isoDay(at), per), to = periodStart(isoDay(now), per);
+  return to > from ? withNone(h, from, to) : h;
 }
 
 /** Log a day if it isn't logged (the hub's quick button — never un-logs). */

@@ -2335,6 +2335,9 @@ nav:hover .nav-tab-label{opacity:1;}
 .cut-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
 .cut-week-back{display:inline-block;margin-top:6px;padding:4px 0;background:none;border:none;color:var(--text-muted);font-family:var(--body);font-size:var(--fs-floor);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
 .cut-week-back:hover{color:var(--text);}
+.cut-week-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:var(--body);font-size:var(--fs-floor);color:var(--text);}
+.cut-week-ask span{flex:1 1 150px;min-width:0;}
+.cut-week-ask button{appearance:none;min-height:36px;padding:0 16px;border:1px solid var(--text-muted);border-radius:8px;background:none;color:var(--text);font:inherit;font-weight:600;cursor:pointer;}
 .cut-week-dow{font-family:var(--mono);font-size:var(--fs-floor);color:var(--text-muted);text-align:center;letter-spacing:.8px;}
 .cut-day{appearance:none;border:1px solid var(--border);background:rgba(128,128,128,.07);border-radius:7px;padding:5px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--text-muted);font-family:var(--mono);font-size:var(--fs-floor);letter-spacing:.4px;min-width:0;transition:background .15s,border-color .15s,color .15s;}
 .cut-day i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--border);display:block;}

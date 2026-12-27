@@ -6,20 +6,23 @@
  * A month budget shows the month as a small calendar, Monday first.
  *
  * A day forgotten until the period closed can still be put right: the
- * line underneath turns the strip to the period before (Dec 2026).
+ * line underneath turns the strip to the period before (Dec 2026). A
+ * closed period with nothing in it is asked about: it only counts once
+ * it is answered (cutdown.js `silent`).
  */
 import { useState } from 'react';
-import { periodDays, hasPrevious } from '../../lib/habits/cutdown';
+import { periodDays, hasPrevious, unansweredLine } from '../../lib/habits/cutdown';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export default function CutWeek({ habit, now, onToggle }) {
+export default function CutWeek({ habit, now, onToggle, onNone }) {
   const month = (habit.budget && habit.budget.per) === 'month';
   const canGoBack = hasPrevious(habit, now);
   const [back, setBack] = useState(false);
   const prev = back && canGoBack;
   const days = periodDays(habit, now, prev ? 1 : 0);
   const word = month ? 'month' : 'week';
+  const ask = onNone ? unansweredLine(habit, now) : '';
   const lead = month && days.length ? (new Date(days[0].iso + 'T12:00:00').getDay() + 6) % 7 : 0;
   return (
     <>
@@ -48,6 +51,12 @@ export default function CutWeek({ habit, now, onToggle }) {
         );
       })}
     </div>
+    {ask && (
+      <div className="cut-week-ask">
+        <span>{ask}</span>
+        <button type="button" onClick={onNone}>None</button>
+      </div>
+    )}
     {canGoBack && (
       <button type="button" className="cut-week-back" onClick={() => setBack(b => !b)}>
         {prev ? `Back to this ${word}` : `Missed a day last ${word}?`}
