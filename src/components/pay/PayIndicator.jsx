@@ -115,7 +115,7 @@ export default function PayIndicator({ S, onEdit, today = todayIso() }) {
             </ul>
           ) : <p className="payind-empty">No subscriptions renew before then.</p>}
           <div className="payind-pop-foot">
-            <span>{info.paidToday ? 'Paid today · ' : ''}{freqLabel(pay.freq)}{pay.weekendEarly ? ', Friday before a weekend' : ''}</span>
+            <span>{info.paidToday ? 'Paid today · ' : ''}{freqLabel(pay.freq)}{pay.weekendEarly ? ', or the working day before' : ''}</span>
             {onEdit && <button type="button" className="payind-link" onClick={() => { setOpen(false); onEdit(info.next); }}>Change</button>}
           </div>
         </div>,

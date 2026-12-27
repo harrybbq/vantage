@@ -14,9 +14,10 @@
  *
  * ── Why the flow rows are rewritten too ──────────────────────────────
  * A row routed into an account carries `accountId`, and the derivations
+ * (or, since 27 Dec 2026, a `split` across accounts), and the derivations
  * treat that as routed (income into an account never reaches the cash
  * line). With accounts hidden, a row aimed at one has nowhere visible to
- * go, so the view drops the `accountId` and the row counts as the plain
+ * go, so the view drops the `accountId` and the `split`, and the row counts as the plain
  * income or expense it is. A row that also names a pot keeps its
  * `goalId` and still routes into the pot. The stored row keeps its
  * `accountId`: callers that WRITE rows must write from the real
@@ -35,10 +36,11 @@ export function visibleAccounts(S, show) {
 export function visibleItems(items, show) {
   const list = Array.isArray(items) ? items : EMPTY;
   if (show) return list;
-  if (!list.some(it => it && it.accountId)) return list;
+  const aimed = it => it && (it.accountId || it.split);
+  if (!list.some(aimed)) return list;
   return list.map(it => {
-    if (!it || !it.accountId) return it;
-    const { accountId: _hidden, ...rest } = it;
+    if (!aimed(it)) return it;
+    const { accountId: _hidden, split: _too, ...rest } = it;
     return rest;
   });
 }

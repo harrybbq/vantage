@@ -7,13 +7,15 @@
  *   SavingsProjectionBody — net/month + resize-aware chart with date
  *                           axis and Cash / Savings line toggles
  */
-import { balanceNow, monthlyRate } from '../../lib/savings/interest';
 import { livePots } from '../../lib/savings/completePot';
+import { potsNow } from '../../lib/savings/pots';
+import { forecastOf } from '../../lib/savings/forecast';
+import { activeAt, cashSeries as cashLine, loosePots, potTotals, savingsSeries as savingsLine, toMonthly } from '../../lib/savings/derive';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PickList } from '../widgets/GoalsWidget';
 import { useBootFill } from '../../hooks/useBootFill';
 import { useShowAccounts } from '../../hooks/useShowAccounts';
-import { visibleAccounts, visibleItems } from '../../lib/savings/visibleAccounts';
+import { savingsView } from '../../lib/savings/visibleAccounts';
 
 function money(n) {
   const neg = n < 0;
@@ -24,12 +26,6 @@ function money(n) {
 // stable palette colour by its position in the goals list.
 const POT_PALETTE = ['#2fbf83', '#5b8cff', '#d0498f', '#12a5a5', '#d99114', '#7a4fd0', '#e05252', '#4dc485'];
 const potColor = (g, i) => g.color || POT_PALETTE[i % POT_PALETTE.length];
-function toMonthly(amount, freq) {
-  const v = parseFloat(amount) || 0;
-  if (freq === 'year') return v / 12;
-  if (freq === 'week') return v * 52 / 12;
-  return v;
-}
 
 // ── Savings pots ──────────────────────────────────────────────────────────
 function Donut({ pct, color, label, sub }) {
@@ -59,7 +55,7 @@ function Donut({ pct, color, label, sub }) {
 export function SavingsPotsBody({ S, count = 1, picks, onSetCount, onSetPicks, navigate }) {
   // Pots fill from empty as the app boots, and read true at all other times.
   const boot = useBootFill();
-  const goals = livePots(S.savings).filter(g => (g.target || 0) > 0);
+  const goals = livePots(potsNow(S)).filter(g => (g.target || 0) > 0);
   const max = Math.max(1, goals.length);
   const [picking, setPicking] = useState(false);
 
@@ -170,31 +166,12 @@ export function SavingsPotsBody({ S, count = 1, picks, onSetCount, onSetPicks, n
 //            the bottom axis;
 //   height → the money axis simply gains pixels (taller widget = more
 //            vertical resolution + £ gridline labels appear).
-// Maths mirror SavingsProjections.jsx: time-framed items (from/until),
-// routed income skips the cash line, savings accounts compound at
-// their APY plus linked monthly contributions.
+// The sums are the board's own (lib/savings/derive, forecast), so the two
+// cannot disagree: the savings line spends a pot when it pays out.
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SAVINGS_COLOR = '#d4a017';
+const EMPTY = Object.freeze([]);
 
-function monthOffset(ym) {
-  if (!ym) return null;
-  const [y, mo] = ym.split('-').map(Number);
-  const now = new Date();
-  return (y - now.getFullYear()) * 12 + (mo - 1 - now.getMonth());
-}
-function activeAt(it, m) {
-  const s = monthOffset(it.from), e = monthOffset(it.until);
-  if (s != null && m < s) return false;
-  if (e != null && m > e) return false;
-  return true;
-}
-// Cash-flow contribution per month — routed income (salary paid
-// straight into a pot/account) never touches the cash line.
-function signedM(it, m) {
-  if (!activeAt(it, m)) return 0;
-  if (it.kind === 'income' && (it.goalId || it.accountId)) return 0;
-  return (it.kind === 'income' ? 1 : -1) * toMonthly(it.amount, it.freq);
-}
 function monthLabel(m, withYear) {
   const now = new Date();
   const total = now.getMonth() + m;
@@ -215,10 +192,11 @@ export function SavingsProjectionBody({ S, navigate }) {
   // read as the plain income or expense it is. Read-only — this body
   // writes nothing.
   const showAccounts = useShowAccounts();
-  const items = useMemo(() => visibleItems(proj.items || [], showAccounts), [proj.items, showAccounts]);
-  const accounts = visibleAccounts(S, showAccounts);
+  const V = useMemo(() => savingsView(S, showAccounts), [S, showAccounts]);
+  const items = (V.projection && V.projection.items) || EMPTY;
+  const accounts = V.savingsAccounts || EMPTY;
   const hasAccounts = accounts.length > 0;
-  const savedTotal = livePots(S.savings).reduce((s, g) => s + (g.current || 0), 0);
+  const savedTotal = loosePots(potTotals(V));
   const start = (proj.startBalance != null && proj.startBalance !== '') ? (parseFloat(proj.startBalance) || 0) : savedTotal;
 
   // Which lines are plotted — never lets the last one be switched off.
@@ -254,25 +232,8 @@ export function SavingsProjectionBody({ S, navigate }) {
 
   const netM = items.reduce((s, it) => s + (activeAt(it, 0) ? (it.kind === 'income' ? 1 : -1) * toMonthly(it.amount, it.freq) : 0), 0);
 
-  const cashSeries = useMemo(() => {
-    const out = [start];
-    let bal = start;
-    for (let m = 1; m <= horizon; m++) { bal += items.reduce((s, it) => s + signedM(it, m), 0); out.push(bal); }
-    return out;
-  }, [start, horizon, items]);
-
-  const savingsSeries = useMemo(() => {
-    if (!hasAccounts) return null;
-    const cur = accounts.map(a => balanceNow(a));
-    const rate = accounts.map(a => monthlyRate(a.apy));
-    const addAt = (accId, m) => items.reduce((s, it) => s + ((it.accountId === accId && activeAt(it, m)) ? toMonthly(it.amount, it.freq) : 0), 0);
-    const out = [cur.reduce((s, b) => s + b, 0)];
-    for (let m = 1; m <= horizon; m++) {
-      for (let i = 0; i < cur.length; i++) cur[i] = cur[i] * (1 + rate[i]) + addAt(accounts[i].id, m);
-      out.push(cur.reduce((s, b) => s + b, 0));
-    }
-    return out;
-  }, [hasAccounts, accounts, items, horizon]);
+  const cashSeries = useMemo(() => cashLine(start, items, horizon), [start, horizon, items]);
+  const savingsSeries = hasAccounts ? savingsLine(forecastOf(V), horizon) : null;
 
   if (!items.length) {
     return <div className="sw-empty" onClick={() => navigate && navigate('achievements')}>Set up a projection in Savings to see it here.</div>;

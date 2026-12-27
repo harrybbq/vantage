@@ -6,8 +6,10 @@
  * One schedule, as a NEW key (additive; nothing else in S is touched):
  *   S.pay = { anchor: 'YYYY-MM-DD', freq, weekendEarly, setAt }
  *   freq          'month' | '4week' | '2week' | 'week' | 'once'
- *   weekendEarly  monthly only: a pay date on a Saturday or Sunday is
- *                 paid the Friday before, as most UK payrolls do
+ *   weekendEarly  monthly only: a pay date on a weekend or a bank holiday
+ *                 is paid the working day before, as most UK payrolls do
+ *                 (bank holidays since 27 Dec 2026: England and Wales, the
+ *                 calendar bank payments run on)
  * Every pay day is DERIVED from the anchor at read time, never written
  * out one by one, for the same reason trips are not copied onto the
  * calendar: a copy has to be kept in step forever.
@@ -55,10 +57,35 @@ export function payOf(S) {
 
 export const freqLabel = id => (PAY_FREQS.find(f => f.id === id) || PAY_FREQS[0]).label;
 
-/** A monthly date on a weekend → the Friday before. */
-function weekendToFriday(d) {
-  const wd = d.getDay();
-  return wd === 6 ? addDays(d, -1) : wd === 0 ? addDays(d, -2) : d;
+/** Easter Sunday (the Gregorian calculation). */
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
+}
+const holidayCache = new Map();
+/** The year's bank holidays, with the days that stand in for one on a weekend. One-off ones are not known. */
+function bankHolidays(y) {
+  if (holidayCache.has(y)) return holidayCache.get(y);
+  const monday = (m, from) => { const d = new Date(y, m, from); return addDays(d, (8 - d.getDay()) % 7); };
+  const ny = new Date(y, 0, 1), xmas = new Date(y, 11, 25).getDay();
+  const e = easter(y);
+  const set = new Set([
+    ny.getDay() === 6 ? new Date(y, 0, 3) : ny.getDay() === 0 ? new Date(y, 0, 2) : ny,
+    addDays(e, -2), addDays(e, 1), monday(4, 1), monday(4, 25), monday(7, 25),
+    new Date(y, 11, 25), new Date(y, 11, 26),
+    ...(xmas === 6 ? [new Date(y, 11, 27), new Date(y, 11, 28)] : xmas === 0 ? [new Date(y, 11, 27)] : xmas === 5 ? [new Date(y, 11, 28)] : []),
+  ].map(isoOf));
+  holidayCache.set(y, set);
+  return set;
+}
+/** The day itself, or the working day before it when it is a weekend or a bank holiday. */
+export function workingDayOnOrBefore(d) {
+  let x = d;
+  while (x.getDay() === 0 || x.getDay() === 6 || bankHolidays(x.getFullYear()).has(isoOf(x))) x = addDays(x, -1);
+  return x;
 }
 
 /** Day `dom` of a month, clamped to its length (31 → 30 Nov, 28/29 Feb). */
@@ -82,7 +109,7 @@ export function payDaysBetween(S, fromIso, toIso) {
     let y = from.getFullYear(), m = from.getMonth() - 1;
     for (let guard = 0; guard < 400; guard++) {
       let d = monthDay(y, m, dom);
-      if (p.weekendEarly) d = weekendToFriday(d);
+      if (p.weekendEarly) d = workingDayOnOrBefore(d);
       const iso = isoOf(d);
       if (iso > toIso) break;
       if (iso >= fromIso) out.push(iso);
@@ -100,6 +127,15 @@ export function payDaysBetween(S, fromIso, toIso) {
     out.push(iso);
   }
   return out;
+}
+
+/** The pay day belonging to one month ('YYYY-MM'), or null without a monthly schedule. */
+export function monthlyPayDay(S, ym) {
+  const p = payOf(S);
+  if (!p || p.freq !== 'month') return null;
+  const [y, m] = ym.split('-').map(Number);
+  const d = monthDay(y, m - 1, dayAt(p.anchor).getDate());
+  return isoOf(p.weekendEarly ? workingDayOnOrBefore(d) : d);
 }
 
 export const isPayDay = (S, iso) => payDaysBetween(S, iso, iso).length > 0;

@@ -26,6 +26,9 @@
  *
  * Pure. Takes a state, returns a state.
  */
+import { payersOf } from './pots.js';
+import { completeLinked, landPots, moveMoney } from './entries.js';
+import { withSnapshot } from './history.js';
 
 /**
  * Append one contribution to a pot.
@@ -53,7 +56,7 @@ export function addContribution(prev, goalId, contribution) {
   const nextCurrent = Math.round((opening + ledgered + amount) * 100) / 100;
   const justHit = nextCurrent >= goal.target && goal.current < goal.target;
 
-  let next = {
+  const next = {
     ...prev,
     savings: goals.map(g => g.id === goalId
       ? { ...g, current: nextCurrent, contributions: nextContribs }
@@ -62,22 +65,20 @@ export function addContribution(prev, goalId, contribution) {
 
   // Crossing the target completes the linked achievement through the
   // same pipeline as ticking it by hand — coin reward included, so the
-  // route the money took does not change what it is worth.
-  if (justHit && goal.achievementId) {
-    const linked = (prev.achievements || []).find(a => a.id === goal.achievementId);
-    if (linked && !linked.completed) {
-      next.achievements = (prev.achievements || []).map(a =>
-        a.id === goal.achievementId ? { ...a, completed: true } : a
-      );
-      if (linked.coins && linked.coins > 0) {
-        next.coins = (prev.coins || 0) + linked.coins;
-        next.coinHistory = [
-          { type: 'earn', label: linked.name, amount: linked.coins, ts: Date.now() },
-          ...(prev.coinHistory || []),
-        ];
-      }
-    }
-  }
+  // route the money took does not change what it is worth. A pot with
+  // accounts is as full as they are, so landPots (entries.js) watches it.
+  return justHit && !payersOf(goal, prev.savingsAccounts).length ? completeLinked(next, goal.achievementId) : next;
+}
 
-  return next;
+/**
+ * Adding to a pot by hand. A pot with accounts holds what they hold, so
+ * the money goes into one of them, and on the pot's history as well.
+ */
+export function addMoney(prev, goalId, contribution, { accountId = null, now = Date.now() } = {}) {
+  const goal = (prev.savings || []).find(g => g.id === goalId);
+  const payers = goal ? payersOf(goal, prev.savingsAccounts) : [];
+  const next = addContribution(prev, goalId, contribution);
+  if (next === prev || !payers.length) return next;
+  const into = payers.find(a => a.id === accountId) || payers[0];
+  return landPots(prev, withSnapshot(moveMoney(next, into.id, Number(contribution.amount), now), now), now);
 }

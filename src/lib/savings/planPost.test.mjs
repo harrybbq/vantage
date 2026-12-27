@@ -13,7 +13,8 @@ import {
   duePlanMonth, proposePlanPosts, applyPlanPosts, skipPlanMonth, postedMonths,
   contributionId,
 } from './planPost.js';
-import { addContribution } from './contribute.js';
+import { addContribution, addMoney } from './contribute.js';
+import { enterBalance } from './entries.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -134,7 +135,9 @@ const state = (over = {}) => ({
   ok(g1.contributions.every(c => c.ts.startsWith('2026-08-31')),
     'stamped at the end of the month it belongs to, so it buckets there');
 
-  eq(after.savingsAccounts.find(a => a.id === 'a1').balance, 5100, 'the ISA balance moved');
+  eq(after.savingsAccounts.find(a => a.id === 'a1').balance, 5350, 'the ISA took both: the pot is what it holds, so money for the pot goes in it');
+  eq(after.savingsAccounts.find(a => a.id === 'a1').paidIn, { 2026: 350 }, 'and the tax year keeps count');
+  eq(after.savingsAccounts.find(a => a.id === 'a1').countedTo, '2026-08-31', 'it now holds everything planned for August');
   eq(after.savingsAccounts.find(a => a.id === 'a2').balance, 1050, 'and so did the unlinked saver');
   eq(after.savings.find(g => g.id === 'g2').current, 1000, 'a pot nothing was routed at is untouched');
   eq(after.projection.startBalance, 2000, 'and the current-account figure is the user’s to set');
@@ -167,6 +170,72 @@ const state = (over = {}) => ({
   const after = applyPlanPosts(S, AUG, edited, NOW.getTime());
   eq(after.savings.find(g => g.id === 'g1').current, 5100, 'what was confirmed is what was posted');
   eq(after.planLedger.months[AUG].itemIds, ['i2'], 'and the dropped rows stayed dropped');
+}
+
+// ── A typed balance and the monthly post never add the same money ──
+{
+  const pay = { anchor: '2026-08-21', freq: 'month', weekendEarly: true };
+  const S = armPlanLedger(state({ pay }), new Date(2026, 7, 1));
+  const typed = enterBalance({ ...S, savingsAccounts: S.savingsAccounts.map(a => ({ ...a, balanceAt: new Date(2026, 7, 2).getTime() })) }, 'a1', '5350', new Date(2026, 7, 25).getTime());
+  eq(typed.savingsAccounts[0].paidIn, { 2026: 350 }, 'typed after pay day: that payment is taken to be in it');
+  eq(proposePlanPosts(typed, AUG, NOW).map(r => r.itemId), ['i4'], 'so only the other account is asked about');
+  const early = enterBalance(S, 'a1', '5000', new Date(2026, 7, 10).getTime());
+  eq(proposePlanPosts(early, AUG, NOW).map(r => r.itemId), ['i2', 'i3', 'i4'], 'typed before pay day: it still has to be posted');
+  eq(enterBalance(S, 'nope', '1') === S, true, 'no such account, nothing written');
+}
+
+// ── Splits, a cap, a bonus and the government's 25%, posted month by month ──
+{
+  const T = (m, d) => new Date(2027, m, d, 12);
+  let S = {
+    pay: { anchor: '2027-01-21', freq: 'month', weekendEarly: true }, achievements: [], planLedger: { from: '2027-04', months: {} },
+    savings: [{ id: 'home', name: 'Home', target: 90000, current: 0, contributions: [], firstHome: true, payFrom: ['lisa'] }, { id: 'car', name: 'Car', target: 9000, current: 0, contributions: [], payFrom: ['cash'] }],
+    savingsAccounts: [{ id: 'lisa', name: 'LISA', lisa: true, kind: 'cash', balance: 10000, apy: 0, balanceAt: T(3, 1).getTime() }, { id: 'cash', name: 'Cash ISA', kind: 'cash', balance: 7000, apy: 0, balanceAt: T(3, 1).getTime() }],
+    projection: { items: [{ id: 'r', kind: 'expense', label: 'Savings', amount: 1050, freq: 'month', start: '2027-04-06', split: [{ id: 'l', accountId: 'lisa', amount: 1050, cap: 4000, overflowId: 'cash' }] }],
+      payments: [{ id: 'b', label: 'Work bonus', accountId: 'cash', on: '2027-06-25', every: 3, amount: 1400 }] },
+  };
+  const seen = [];
+  for (let m = 3; m <= 7; m++) {
+    const month = `2027-0${m + 1}`, rows = proposePlanPosts(S, month, T(m + 1, 2));
+    seen.push(rows.map(r => [r.label, r.accountName, r.amount]));
+    S = applyPlanPosts(S, month, rows, T(m + 1, 2).getTime());
+  }
+  eq(seen, [
+    [['Savings', 'LISA', 1050]],
+    [['Savings', 'LISA', 1050], ['Government bonus', 'LISA', 262.5]],
+    [['Savings', 'LISA', 1050], ['Government bonus', 'LISA', 262.5], ['Work bonus', 'Cash ISA', 1400]],
+    [['Savings', 'LISA', 850], ['Savings, over the limit', 'Cash ISA', 200], ['Government bonus', 'LISA', 262.5]],
+    [['Savings, over the limit', 'Cash ISA', 1050], ['Government bonus', 'LISA', 212.5]],
+  ], 'each month proposes exactly what the forecast said, capped at £4,000');
+  eq(S.savingsAccounts.map(a => a.balance), [15000, 9650], 'and the balances end where the forecast put them');
+  eq(S.savingsAccounts[0].paidIn, { 2027: 4000 }, 'the government bonus is not counted against the allowance');
+  eq(S.savings.map(g => g.current), [5000, 2650], 'and the pots\' own histories agree');
+}
+
+// ── The LISA typed in, the overflow still to post ──
+{
+  const S = {
+    pay: { anchor: '2027-01-21', freq: 'month', weekendEarly: true }, planLedger: { from: '2027-04', months: {} }, savings: [],
+    savingsAccounts: [{ id: 'lisa', name: 'LISA', balance: 13675, balanceAt: new Date(2027, 6, 1).getTime(), paidIn: { 2027: 3150 } }, { id: 'cash', name: 'Cash', balance: 100, balanceAt: new Date(2027, 6, 1).getTime() }],
+    projection: { items: [{ id: 'r', kind: 'expense', label: 'Savings', amount: 1050, freq: 'month', split: [{ id: 'l', accountId: 'lisa', amount: 1050, cap: 4000, overflowId: 'cash' }] }] },
+  };
+  const typed = enterBalance(S, 'lisa', '14525', new Date(2027, 6, 25).getTime());
+  eq(typed.savingsAccounts[0].paidIn, { 2027: 4000 }, 'the allowance is used up');
+  eq(typed.savingsAccounts[0].bonusDue, { '2027-08-21': 212.5 }, 'its bonus is on the way');
+  const rows = proposePlanPosts(typed, '2027-07', new Date(2027, 7, 2));
+  eq(rows.map(r => [r.accountName, r.amount]), [['Cash', 200]], 'the £200 that went over is still asked about, once');
+  eq(applyPlanPosts(typed, '2027-07', rows, new Date(2027, 7, 2).getTime()).savingsAccounts[1].overDue, {}, 'and then forgotten');
+}
+
+// ── Adding by hand to a pot with accounts moves the money ──
+{
+  const S = state({ savings: [{ id: 'g1', name: 'House', target: 5200, current: 5000, contributions: [], achievementId: 'h' }], achievements: [{ id: 'h', name: 'Done', completed: false, coins: 50 }] });
+  const n1 = addMoney(S, 'g1', { id: 'c', amount: 150 }, { now: NOW.getTime() });
+  eq([n1.savingsAccounts[0].balance, n1.savings[0].current, n1.achievements[0].completed], [5150, 5150, false], 'the account and the history both move');
+  const n2 = addMoney(n1, 'g1', { id: 'c2', amount: 60 }, { now: NOW.getTime() });
+  eq([n2.achievements[0].completed, n2.coins], [true, 50], 'crossing the target ticks the goal it is linked to');
+  ok(addMoney(n2, 'g1', { id: 'c2', amount: 60 }) === n2, 'the same one twice is refused, account included');
+  eq(addMoney(S, 'g1', { id: 'w', amount: -100 }, { now: NOW.getTime() }).savingsAccounts[0].balance, 4900, 'and it can come out again');
 }
 
 // ── Skipping ──

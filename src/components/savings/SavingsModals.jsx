@@ -11,7 +11,8 @@
 import { useState, useRef, useEffect } from 'react';
 import Icon from '../Icon';
 import { Modal } from '../Modals';
-import { addContribution } from '../../lib/savings/contribute';
+import { addMoney } from '../../lib/savings/contribute';
+import { payersOf } from '../../lib/savings/pots';
 
 // ── Add Savings Goal (F4 Sprint 2) ──
 function AddSavingsGoalModal({ openId, onClose, achievements, onAdd }) {
@@ -150,24 +151,34 @@ function SavingsImagePicker({ image, onChange }) {
 }
 
 // ── Add Contribution to a Savings Goal ──
-function AddContributionModal({ openId, onClose, savings, onAdd }) {
+function AddContributionModal({ openId, onClose, savings, accounts, onAdd }) {
   // openId format: 'addContributionModal:<savingsId>'
   const isOpen = typeof openId === 'string' && openId.startsWith('addContributionModal:');
   const goalId = isOpen ? openId.split(':')[1] : null;
   const goal = goalId ? (savings || []).find(g => g.id === goalId) : null;
-  const [form, setForm] = useState({ amount: '', note: '' });
-  useEffect(() => { if (goalId) setForm({ amount: '', note: '' }); }, [goalId]);
+  const [form, setForm] = useState({ amount: '', note: '', into: '' });
+  useEffect(() => { if (goalId) setForm({ amount: '', note: '', into: '' }); }, [goalId]);
   if (!isOpen || !goal) return null;
+  // A pot with accounts holds what they hold, so the money goes in one.
+  const payers = payersOf(goal, accounts);
   function submit() {
     const amount = parseFloat(form.amount);
     if (!amount || amount === 0) return;
-    onAdd(goalId, { id: 'c' + Date.now(), amount, note: form.note.trim() || null, ts: new Date().toISOString() });
+    onAdd(goalId, { id: 'c' + Date.now(), amount, note: form.note.trim() || null, ts: new Date().toISOString() }, form.into || null);
     onClose(openId);
   }
   return (
     <Modal id={openId} openId={openId} onClose={onClose}>
       <h3>Add to {goal.name}</h3>
       <div className="fg"><label>Amount (£) — negative to subtract</label><input type="number" step="any" placeholder="200" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} autoFocus /></div>
+      {payers.length > 0 && (
+        <div className="fg"><label>Account</label>
+          <select value={form.into || payers[0].id} onChange={e => setForm(f => ({ ...f, into: e.target.value }))}>
+            {payers.map(a => <option key={a.id} value={a.id}>{a.name || 'Account'}</option>)}
+          </select>
+          <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px' }}>Its balance moves by this much too.</div>
+        </div>
+      )}
       <div className="fg"><label>Note (optional)</label><input type="text" placeholder="e.g. Bonus, Tax refund" value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} /></div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose(openId)}>Cancel</button>
@@ -273,19 +284,19 @@ export default function SavingsModals({ openId, onClose, S, update }) {
       savings: (prev.savings || []).filter(g => g.id !== id),
     }));
   }
-  function handleAddContribution(goalId, contribution) {
+  function handleAddContribution(goalId, contribution, accountId) {
     // Append + recompute + fire any linked achievement. The body moved
     // to lib/savings/contribute.js when the monthly plan post became a
     // second caller — two copies of "a pot crossed its target" would
     // have drifted, and the copy that drifted would be the one that
     // stopped paying the reward.
-    update(prev => addContribution(prev, goalId, contribution));
+    update(prev => addMoney(prev, goalId, contribution, { accountId }));
   }
 
   return (
     <>
       <AddSavingsGoalModal openId={openId} onClose={onClose} achievements={S.achievements} onAdd={handleAddSavingsGoal} />
-      <AddContributionModal openId={openId} onClose={onClose} savings={S.savings} onAdd={handleAddContribution} />
+      <AddContributionModal openId={openId} onClose={onClose} savings={S.savings} accounts={S.savingsAccounts} onAdd={handleAddContribution} />
       <EditSavingsGoalModal openId={openId} onClose={onClose} savings={S.savings} achievements={S.achievements} onEdit={handleEditSavingsGoal} onDelete={handleDeleteSavingsGoal} />
     </>
   );

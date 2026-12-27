@@ -9,6 +9,7 @@
  */
 import { habitElapsed } from '../habits/progress.js';
 import { isCut } from '../habits/cutdown.js';
+import { potsNow } from '../savings/pots.js';
 import { activeHabits } from '../habits/finished.js';
 import { coachSafetyModes } from './snapshot.js';
 import { safeBrief } from './safety.js';
@@ -66,7 +67,7 @@ function vitalsLoggedToday(S) {
 // Closest-to-done savings goal (not yet complete).
 function closestSaving(S) {
   let best = null;
-  for (const g of (S.savings || [])) {
+  for (const g of potsNow(S)) {
     if (g.completedAt || !(g.target > 0) || (g.current || 0) >= g.target) continue;
     const pct = (g.current || 0) / g.target;
     if (!best || pct > best.pct) best = { name: g.name, pct, remaining: g.target - (g.current || 0) };

@@ -21,6 +21,8 @@ const MARKERS = [
   ['Money', 'Amount (£) — negative to subtract'],
   ['Money', 'Edit Savings Goal'],
   ['Money', 'Set your next pay day'],
+  ['Money', 'Bonuses and one-offs'],
+  ['Money', 'This is my first home'],
   ['Money', 'If it lands on a weekend'],
   // The Upgrade section (owner-only since it was built).
   ['Upgrade', 'Owner · Vantage'],

@@ -10,21 +10,25 @@
  * new key:
  *   S.savings         [{id,name,icon,image,target,current,targetDate,
  *                       achievementId,contributions:[{id,amount,note,ts}],createdAt}]
- *   S.projection      {items,groups,horizon,startBalance}
+ *   S.projection      {items,groups,horizon,startBalance,payments}
  *   S.projection.items[{id,kind,label,amount,freq,goalId,accountId,
- *                       groupId,from,until,payDay}]
- *   S.savingsAccounts [{id,name,balance,apy,balanceAt}]
+ *                       groupId,from,until,payDay,split,start,end}]
+ *   S.savingsAccounts [{id,name,balance,apy,balanceAt,…}]
  *     `balance` is as of `balanceAt`; today's figure is interest.js.
+ *
+ * Since 27 Dec 2026 the pots, their dates and the savings line come from
+ * one run of forecast.js; this file dresses it for the screen and keeps
+ * the month's flow sums. Rows: rows.js. Accounts: accounts.js. Who pays
+ * for which pot: pots.js.
  */
-import { balanceNow, monthlyRate } from './interest.js';
+import { balanceNow } from './interest.js';
+import { isInvested } from './accounts.js';
+import { linesOf, isRouted, toMonthly } from './rows.js';
+import { payersOf, listOf, feeds } from './pots.js';
+import { forecastOf } from './forecast.js';
+import { addYm, monthsApart } from './dates.js';
 
-/** A row's amount expressed per month, whatever cadence it is entered at. */
-export function toMonthly(amount, freq) {
-  const v = parseFloat(amount) || 0;
-  if (freq === 'year') return v / 12;
-  if (freq === 'week') return v * 52 / 12;
-  return v;
-}
+export { toMonthly, isRouted };
 
 export const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -57,42 +61,36 @@ export function activeAt(item, m, now = new Date()) {
  */
 export function signedMonthly(item, m, now) {
   if (!activeAt(item, m, now)) return 0;
-  if (item.kind === 'income' && (item.goalId || item.accountId)) return 0;
+  if (item.kind === 'income' && isRouted(item)) return 0;
   return (item.kind === 'income' ? 1 : -1) * toMonthly(item.amount, item.freq);
 }
 
-/** The accounts a pot keeps its money in. */
-export function accountsForPot(accounts, goalId) {
-  if (!goalId) return [];
-  return (accounts || []).filter(a => a.goalId === goalId);
-}
+const asGoal = g => (g && typeof g === 'object' ? g : g ? { id: g } : null);
+
+/** The accounts a pot keeps its money in, in the order they pay for it. */
+export const accountsForPot = (accounts, goal) => (goal ? payersOf(asGoal(goal), accounts) : []);
 
 /**
- * Monthly total routed into one pot.
- *
- * Two ways money reaches a pot: a row pointed straight at it, or a row
- * pointed at a SAVINGS ACCOUNT that belongs to it — which is how one pot
- * can be spread across an ISA and an instant saver and still know its
- * own rate.
- *
- * Deduped by row id, because a row is allowed to name both the pot and
- * an account belonging to that pot, and counting it twice would halve
- * every ETA it touched.
+ * Monthly total routed into one pot: rows pointed straight at it, and
+ * rows or split lines pointed at an account that pays for it. A row that
+ * names both the pot and one of its accounts is one line, counted once.
+ * Nominal: a cap that is reached part way through the year is the
+ * forecast's business, not this month's.
  */
-export function routedFor(items, goalId, accounts = [], m = 0, now) {
-  if (!goalId) return 0;
-  const own = new Set(accountsForPot(accounts, goalId).map(a => a.id));
-  return (items || [])
-    .filter(it => activeAt(it, m, now) && (it.goalId === goalId || (it.accountId && own.has(it.accountId))))
-    .reduce((s, it) => s + toMonthly(it.amount, it.freq), 0);
+export function routedFor(items, goal, accounts = [], m = 0, now) {
+  const g = asGoal(goal);
+  if (!g) return 0;
+  const own = new Set(accountsForPot(accounts, g).map(a => a.id));
+  return listOf(items).filter(it => activeAt(it, m, now)).flatMap(linesOf)
+    .filter(l => l.goalId === g.id || (l.accountId && own.has(l.accountId)))
+    .reduce((s, l) => s + l.amount, 0);
 }
 
 /** Monthly total routed into one account. */
 export function routedToAccount(items, accountId, m = 0, now) {
   if (!accountId) return 0;
-  return (items || [])
-    .filter(it => it.accountId === accountId && activeAt(it, m, now))
-    .reduce((s, it) => s + toMonthly(it.amount, it.freq), 0);
+  return listOf(items).filter(it => activeAt(it, m, now)).flatMap(linesOf)
+    .filter(l => l.accountId === accountId).reduce((s, l) => s + l.amount, 0);
 }
 
 /** Whole months (fractional by day) between two dates. */
@@ -109,45 +107,34 @@ function asDate(iso) {
 }
 
 /**
- * Everything one pot knows about itself.
+ * Everything one pot knows about itself, for the screen.
  *
- * `pace` is where the pot SHOULD be — how far through the run from the
- * day it was created to its target date today is — which is what makes
- * "behind" mean something. Without a target date there is no pace to be
- * behind of, so such a pot is never called behind; it is simply open.
+ * On pace means the forecast has it landing on or before its date. The
+ * `pace` line is what it needs to hold TODAY for the money already
+ * planned to get it there on the day, so the line and the word cannot
+ * disagree. A pot with no date has neither: it is open, never late.
  */
-export function derivePot(goal, items, accounts = [], now = new Date()) {
+export function derivePot(goal, S, f = forecastOf(S), now = new Date(), routedIn = null) {
+  const p = f.pots[goal.id] || { value: Number(goal.current) || 0, target: Number(goal.target) || 0, payers: [], blocked: [] };
   const target = Number(goal.target) || 0;
-  const current = Number(goal.current) || 0;
-  const pct = target > 0 ? clamp01(current / target) : 0;
-  const done = target > 0 && current >= target;
-  const left = Math.max(0, target - current);
-
   const targetDate = asDate(goal.targetDate);
-  const started = asDate(goal.createdAt) || (targetDate ? new Date(targetDate.getFullYear() - 1, targetDate.getMonth(), 1) : null);
-
-  let pace = null;
-  let monthsLeft = null;
-  let needed = null;
-  if (targetDate && started) {
-    const span = Math.max(1, monthsBetween(started, targetDate));
-    pace = clamp01(Math.max(0, monthsBetween(started, now)) / span);
-    monthsLeft = Math.max(0, monthsBetween(now, targetDate));
-    needed = monthsLeft > 0 ? left / monthsLeft : left;
-  }
-
-  const routed = routedFor(items, goal.id, accounts, 0, now);
-  const etaMonths = routed > 0 && left > 0 ? Math.ceil(left / routed) : null;
-
-  const state = done ? 'funded'
-    : pace == null ? 'open'
-    : pct + 0.02 >= pace ? 'ontrack'
-    : 'behind';
-
+  const current = p.value;
+  const done = !!p.done;
+  const accounts = listOf(S && S.savingsAccounts);
+  const monthsLeft = targetDate ? Math.max(0, monthsBetween(now, targetDate)) : null;
   return {
-    pct, done, pace, left, monthsLeft, needed, routed, etaMonths, state,
-    targetDate, started, target, current,
-    accounts: accountsForPot(accounts, goal.id),
+    pct: target > 0 ? clamp01(current / target) : 0,
+    done, target, current, left: Math.max(0, target - current),
+    pace: !done && targetDate && target > 0 && p.neededNow != null ? clamp01(p.neededNow / target) : null,
+    monthsLeft, targetDate,
+    routed: routedIn != null ? routedIn : routedFor(S && S.projection && S.projection.items, goal, accounts, 0, now),
+    lands: done ? null : p.landMonth || null,
+    monthsAway: done ? null : p.monthsAway ?? null,
+    shortBy: p.shortBy || 0,
+    extra: p.shortBy > 0 && monthsLeft != null ? p.shortBy / Math.max(1, monthsLeft) : 0,
+    state: done ? 'funded' : !targetDate ? 'open' : p.onTime ? 'ontrack' : 'behind',
+    accounts: p.payers.map(id => accounts.find(a => a.id === id)).filter(Boolean),
+    blocked: (p.blocked || []).map(id => accounts.find(a => a.id === id)).filter(Boolean),
   };
 }
 
@@ -188,46 +175,52 @@ export function cashSeries(startBalance, items, horizon, now = new Date(), bills
 }
 
 /**
- * Projected SAVINGS at month m: every account compounding at its own
- * rate, plus whatever is routed into it that month.
+ * Projected SAVINGS at month m, after anything spent that month: point 0
+ * is today, point m the end of the month m from now.
  */
-export function savingsSeries(accounts, items, horizon, now = new Date()) {
-  const list = accounts || [];
-  // From today's balance (interest to date included), stepping at the
-  // monthly rate that compounds to the APY — apy/12 compounded monthly
-  // overshoots it (4.1% became 4.18% a year).
-  const at = now instanceof Date ? now.getTime() : Number(now) || Date.now();
-  const bal = list.map(a => balanceNow(a, at));
-  const rate = list.map(a => monthlyRate(a.apy));
-  const out = [bal.reduce((s, v) => s + v, 0)];
-  for (let m = 1; m <= horizon; m++) {
-    for (let i = 0; i < bal.length; i++) {
-      bal[i] = bal[i] * (1 + rate[i]) + routedToAccount(items, list[i].id, m, now);
-    }
-    out.push(bal.reduce((s, v) => s + v, 0));
-  }
-  return out;
-}
+export const savingsSeries = (f, horizon) =>
+  [Object.values(f.start).reduce((s, v) => s + v, 0), ...f.months.slice(1, horizon + 1).map(m => m.totalAfter)];
 
 /** The headline numbers above the pots. */
-export function potTotals(goals, items, accounts = [], now = new Date()) {
+export function potTotals(S, f = forecastOf(S), now = new Date()) {
   // A completed pot has been spent; its money is not "in pots" any more.
-  const list = (goals || []).filter(g => g && !g.completedAt);
-  const derived = list.map(g => ({ goal: g, d: derivePot(g, items, accounts, now) }));
-  const saved = list.reduce((s, g) => s + (Number(g.current) || 0), 0);
-  const target = list.reduce((s, g) => s + (Number(g.target) || 0), 0);
-  const routed = derived.reduce((s, x) => s + x.d.routed, 0);
-  const behind = derived.filter(x => x.d.state === 'behind').length;
-  const doneCount = derived.filter(x => x.d.done).length;
-  const next = derived
-    .filter(x => !x.d.done && x.d.etaMonths != null)
-    .sort((a, b) => a.d.etaMonths - b.d.etaMonths)[0] || null;
+  const list = listOf(S && S.savings).filter(g => !g.completedAt);
+  const items = listOf(S && S.projection && S.projection.items).filter(it => activeAt(it, 0, now)).flatMap(linesOf);
+  // Money into an account two pots share counts towards one of them.
+  const to = feeds(S, now instanceof Date ? now.getTime() : now);
+  const into = {};
+  for (const l of items) { const id = (l.accountId && to[l.accountId]) || l.goalId; if (id) into[id] = (into[id] || 0) + l.amount; }
+  const derived = list.map(goal => ({ goal, d: derivePot(goal, S, f, now, into[goal.id] || 0) }));
+  const open = derived.filter(x => !x.d.done);
+  const saved = derived.reduce((s, x) => s + x.d.current, 0);
+  const target = derived.reduce((s, x) => s + x.d.target, 0);
+  const next = open.filter(x => x.d.lands).sort((a, b) => a.d.monthsAway - b.d.monthsAway)[0] || null;
   return {
-    derived, saved, target, routed, behind, doneCount,
+    derived, saved, target,
+    routed: derived.reduce((s, x) => s + x.d.routed, 0),
+    behind: open.filter(x => x.d.state === 'behind').length,
+    undated: open.filter(x => x.d.state === 'open').length,
+    dated: open.filter(x => x.d.targetDate).length,
+    doneCount: derived.length - open.length,
     pct: target > 0 ? clamp01(saved / target) : 0,
     count: list.length,
-    next: next ? { goal: next.goal, months: next.d.etaMonths } : null,
+    next: next ? { goal: next.goal, month: next.d.lands, months: next.d.monthsAway } : null,
   };
+}
+
+/**
+ * Money in pots that have no account. It is where the cash line starts
+ * when nobody has said: the other pots are on the savings line already,
+ * and starting both lines from them counted that money twice.
+ */
+export const loosePots = t => t.derived.filter(x => !x.d.accounts.length).reduce((s, x) => s + x.d.current, 0);
+
+/** The Off pace figure. "None" only when every pot has a date to be on pace for. */
+export function paceWords({ behind, undated, dated }) {
+  const no = `${undated} ${undated === 1 ? 'pot has' : 'pots have'} no date`;
+  if (behind) return { value: `${behind} ${behind === 1 ? 'pot' : 'pots'}`, note: `${behind === 1 ? 'lands after its' : 'land after their'} date${undated ? ` · ${no}` : ''}`, tone: 'bad' };
+  if (undated) return { value: `${undated} undated`, note: `${no}${dated ? ` · ${dated === 1 ? 'the other lands' : `the other ${dated} land`} on time` : ''}`, tone: '' };
+  return { value: 'none', note: dated ? 'every pot lands on time' : 'nothing left to save for', tone: 'good' };
 }
 
 /**
@@ -243,15 +236,19 @@ export function flowTotals(items, goals = [], accounts = [], now = new Date(), b
   const list = items || [];
   // Every account that belongs to some pot — money into one of those is
   // money into a pot, even though the row never names the pot.
-  const potAccounts = new Set((accounts || []).filter(a => a.goalId).map(a => a.id));
+  const potAccounts = new Set([
+    ...listOf(goals).flatMap(g => payersOf(g, accounts)),
+    ...listOf(accounts).filter(a => a.goalId && !listOf(goals).some(g => g.id === a.goalId)),
+  ].map(a => a.id));
   const billsMonthly = Math.max(0, Number(bills) || 0);
   const income = list.filter(i => i.kind === 'income' && activeAt(i, 0, now))
     .reduce((s, i) => s + toMonthly(i.amount, i.freq), 0);
   const spend = list.filter(i => i.kind === 'expense' && activeAt(i, 0, now))
     .reduce((s, i) => s + toMonthly(i.amount, i.freq), 0) + billsMonthly;
   const routed = list
-    .filter(i => activeAt(i, 0, now) && (i.goalId || (i.accountId && potAccounts.has(i.accountId))))
-    .reduce((s, i) => s + toMonthly(i.amount, i.freq), 0);
+    .filter(i => activeAt(i, 0, now)).flatMap(linesOf)
+    .filter(l => l.goalId || potAccounts.has(l.accountId))
+    .reduce((s, l) => s + l.amount, 0);
   return {
     income, spend, bills: billsMonthly, net: income - spend, routed,
     rate: income > 0 ? routed / income : 0,
@@ -303,7 +300,7 @@ export function flowSections(items, groups, now = new Date(), bills = null) {
       amount,
       share: amount / denom,
       colour: it.color || null,
-      routed: !!(it.goalId || it.accountId),
+      routed: isRouted(it),
       count: 1,
     });
   }
@@ -320,7 +317,7 @@ export function flowSections(items, groups, now = new Date(), bills = null) {
       amount,
       share: amount / denom,
       colour: g.color || null,
-      routed: kids.every(i => i.goalId || i.accountId),
+      routed: kids.every(isRouted),
       count: kids.length,
     });
   }
@@ -344,9 +341,9 @@ export function flowSections(items, groups, now = new Date(), bills = null) {
   return out;
 }
 
-/** Blended rate across accounts, weighted by balance. */
+/** Blended rate across the CASH accounts, weighted by balance: a rate assumed for shares is not one anybody is paying. */
 export function blendedApy(accounts, now = Date.now()) {
-  const list = accounts || [];
+  const list = listOf(accounts).filter(a => !isInvested(a));
   const total = list.reduce((s, a) => s + balanceNow(a, now), 0);
   if (total <= 0) return 0;
   return list.reduce((s, a) => s + balanceNow(a, now) * (parseFloat(a.apy) || 0), 0) / total;
@@ -382,6 +379,12 @@ export function monthLabel(m, now = new Date()) {
   const mo = ((t % 12) + 12) % 12;
   return MONTHS[mo] + (mo === 0 ? ' ’' + String(y).slice(2) : '');
 }
+
+/** '2027-09' → 'Sep 2027' */
+export const ymLabel = ym => { const [y, m] = String(ym || '').split('-').map(Number); return y && m ? `${MONTHS[m - 1]} ${y}` : ''; };
+/** The month `m` points from now on the chart. */
+export const chartIndex = (f, ym) => (ym ? monthsApart(f.today.slice(0, 7), ym) : null);
+export const chartMonth = (f, m) => addYm(f.today.slice(0, 7), m);
 
 /** A pot's colour: its own if set, else a stable one from its position. */
 export const POT_PALETTE = ['#2fbf83', '#5b8cff', '#d0498f', '#12a5a5', '#d99114', '#7a4fd0', '#e05252', '#4dc485'];

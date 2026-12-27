@@ -3,16 +3,19 @@
  * that were holding it.
  *
  * ── Which accounts, in what order ────────────────────────────────────
- * Only the ones the user ticked as "can pay out a completed pot"
- * (`drainable: true`), and in the order they sit in the Accounts list.
- * Each is emptied as far as it needs to be before the next is touched.
- * An account nobody ticked is never drawn on — an ISA the user does not
- * want raided stays whole even if it is the only money there.
+ * The pot's own list (`payFrom`, pots.js), top first, each emptied as far
+ * as it needs to be before the next is touched. Until 27 Dec 2026 there
+ * was one list for every pot, the accounts ticked "pays out completed
+ * pots" in the order they sat, so buying a car could empty the house
+ * fund. Those ticks (`drainable`) are kept in state and no longer read.
  *
- * If the ticked accounts hold less than the pot, they are all drawn to
- * zero and the rest is reported as `short`. The pot still completes:
- * the confirm step shows the shortfall first, and whether the rest came
- * from a current account is the user's business, not ours.
+ * A Lifetime ISA is on no list but a first home's, whatever the list
+ * says: `payersOf` leaves it out, and any other withdrawal costs 25%.
+ *
+ * If its accounts hold less than was spent, they are drawn to zero and
+ * the rest is reported as `short`. The pot still completes: the confirm
+ * step shows the shortfall first, and whether the rest came from a
+ * current account is the user's business, not ours.
  *
  * ── What happens to the pot ──────────────────────────────────────────
  * Nothing is deleted and `current` is not touched: a pot that reached
@@ -25,6 +28,7 @@
  * up to today is folded in before anything is taken out.
  */
 import { balanceNow, settleAccount } from './interest.js';
+import { payersOf, blockedFor, potsNow } from './pots.js';
 import { withSnapshot } from './history.js';
 
 const pence = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -34,14 +38,19 @@ export const livePots = goals => (goals || []).filter(g => g && !g.completedAt);
 
 /**
  * What completing this pot WOULD do — for the confirm step.
+ * `amount` is what it really cost; left out, it is the target of a full
+ * pot, or what one that isn't full yet holds.
  * @returns null if no such live pot, else
- *   { goal, amount, draws: [{ id, name, before, take, after }], covered, short, drainable }
+ *   { goal, amount, draws: [{ id, name, before, take, after }], covered, short, payers, blocked }
  */
-export function planPotCompletion(S, goalId, now = Date.now(), { accounts: useAccounts = true } = {}) {
+export function planPotCompletion(S, goalId, now = Date.now(), { accounts: useAccounts = true, amount: spent = null } = {}) {
   const goal = (S?.savings || []).find(g => g.id === goalId);
   if (!goal || goal.completedAt) return null;
-  const amount = pence(Math.max(0, Number(goal.current) || 0));
-  const accounts = useAccounts ? (S?.savingsAccounts || []).filter(a => a && a.drainable) : [];
+  const accounts = useAccounts ? payersOf(goal, S?.savingsAccounts) : [];
+  const holds = accounts.length ? Number((potsNow(S, now).find(g => g && g.id === goalId) || goal).current) || 0 : Number(goal.current) || 0;
+  const target = Number(goal.target) || 0;
+  const usual = accounts.length && target > 0 ? Math.min(target, holds) : holds;
+  const amount = pence(Math.max(0, spent != null && Number.isFinite(Number(spent)) ? Number(spent) : usual));
   let left = amount;
   const draws = [];
   for (const a of accounts) {
@@ -52,7 +61,8 @@ export function planPotCompletion(S, goalId, now = Date.now(), { accounts: useAc
   }
   return {
     goal, amount, draws: draws.filter(d => d.take > 0),
-    covered: pence(amount - left), short: left, drainable: accounts.length,
+    covered: pence(amount - left), short: left, payers: accounts.length,
+    blocked: useAccounts ? blockedFor(goal, S?.savingsAccounts).map(a => a.name || 'Lifetime ISA') : [],
   };
 }
 
@@ -64,9 +74,9 @@ export function planPotCompletion(S, goalId, now = Date.now(), { accounts: useAc
  * nothing drawn, and `savingsAccounts` and `savingsHistory` are not
  * touched at all — not even re-mapped.
  */
-export function completePot(prev, goalId, now = Date.now(), { accounts = true } = {}) {
+export function completePot(prev, goalId, now = Date.now(), { accounts = true, amount = null } = {}) {
   if (!accounts) {
-    const plan = planPotCompletion(prev, goalId, now, { accounts: false });
+    const plan = planPotCompletion(prev, goalId, now, { accounts: false, amount });
     if (!plan) return prev;
     return {
       ...prev,
@@ -77,7 +87,7 @@ export function completePot(prev, goalId, now = Date.now(), { accounts = true } 
         : g)),
     };
   }
-  const plan = planPotCompletion(prev, goalId, now);
+  const plan = planPotCompletion(prev, goalId, now, { amount });
   if (!plan) return prev;
   const takes = new Map(plan.draws.map(d => [d.id, d.take]));
   return withSnapshot({

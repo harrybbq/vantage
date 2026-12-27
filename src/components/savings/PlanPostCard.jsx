@@ -61,7 +61,8 @@ export default function PlanPostCard({ S, update, showAccounts: showProp = false
             {/* One string, not three text nodes: the owner's copy renders
                 exactly as it did before the accounts gate. */}
             {`This is what your cash flow says moved last month. Confirm it and it lands on the ${
-              showAccounts ? 'pots and accounts' : 'pots'} below; change an amount first if it was different.`}
+              showAccounts ? 'pots and accounts' : 'pots'} below; change an amount first if it was different.${
+              showAccounts ? ' An account whose balance you have entered since pay day already has it, so it isn’t listed.' : ''}`}
           </p>
         </div>
         <div className="pp-total">

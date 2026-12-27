@@ -208,6 +208,41 @@ as that's a lot of responsibility, keep it owner-gated."
   card still mention savings (true of the data held); an owner's call.
 - **Finance left the rating (owner, 2026-12-14):** "drop the Finance sector … focus this app on the health, habits, planning, organising focus with macro logging and now gym session tracking." OVR is built from Brain, Fitness and Social (`CATEGORIES` in `lib/ratings/derive.js` and its server mirror `netlify/lib/recompute.js`, weights 1 / 0.5 / 0.35); `PILLAR_FULL` keeps its four-category value so no one's category numbers moved. `finance` still reads 1 in every rating object, snapshot and league split, so the `rating_snapshots.finance` column and older app versions keep their shape; Finance points are still derived but count toward nothing. The category picker offers Finance only to an item that already has it; the three Finance honours (Books Open, Thirty and Hundred in the Black) show only once earned (`RETIRED_HONOURS`). `FORMULA_EPOCH_ISO` (`netlify/lib/ratingsEpoch.js`) must be the day this DEPLOYS. Measured before the change: 2 of the 7 accounts with snapshots had any Finance, the highest 18, never their best category.
 
+## Savings forecasts (owner-only, 2026-12-27)
+One run of `lib/savings/forecast.js` is behind every date and total Savings
+shows. It replaced "what's left ÷ this month's payments". The owner's
+acceptance test is the first test in `forecast.test.mjs`; keep it passing.
+- **Where things are said.** Cash-flow rows (`S.projection.items`) stay the
+  one place monthly money is described: a row can carry `split` (accounts,
+  each with a `cap` per tax year and an `overflowId`) and exact `start` /
+  `end` days; `from` / `until` months are written beside them for the month
+  sums and older versions (`rows.js`, `schedule.js windowPatch`). Bonuses
+  are `S.projection.payments`, each date with its own amount
+  (`schedule.js`). Paid on `S.pay` (the working day before a weekend or
+  bank holiday, `payday.js`), else the month's last day.
+- **One source of truth.** A pot with accounts IS what they hold
+  (`pots.js`): read `potsNow(S)`, never `S.savings[].current`, anywhere an
+  amount is shown; it is a view, never written back. `goal.payFrom` is the
+  pot's own list and order (without it, the accounts with that `goalId`).
+  A shared account serves dated pots first, soonest first; no pound is
+  counted twice. `account.drainable` is kept and no longer read.
+- **Lifetime ISA** (`accounts.js`): £4,000 a tax year, enforced; 25% the
+  month after each payment, kept apart from interest. It pays only for a
+  pot with `firstHome`, in the forecast and in Complete (`payersOf` is the
+  one gate). An unmarked account is read from its name, so one called
+  "LISA" is protected from the first look.
+- **What a balance already holds.** `account.countedTo` says which planned
+  payments are in it, so typing a balance after pay day and then confirming
+  the month never adds the money twice. Every deposit goes through
+  `entries.js`, which also keeps `paidIn` (per tax year), `bonusDue` and
+  `overDue`. Balances save when the field is left, not per keystroke.
+- **Honest rates.** Shares have "assumed growth": it moves the forecast,
+  never today's balance (`interest.js isInvested`). `nearRate` is used while
+  a pot due within five years needs the account. Blended is cash only.
+- A pot is spent at the end of the month it is due, or lands in if later or
+  undated: a month's `end` is before that, `after` is what is left.
+- Career › Money has its own house forecast with its own inputs. Not joined.
+
 ## Back burner: Open Banking (owner-only) — decided 2026-09-09
 Money is the one place left where the app asks for data it could sense.
 An Open Banking link (TrueLayer / Plaid / GoCardless) would do to
