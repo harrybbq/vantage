@@ -13,8 +13,8 @@
  * Every token and id here is INVENTED. Run: npm run check:agentrelay
  */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { agentRelayHandler, boardBody, parseNote, FIELDS, STATES, ACTS } from './agentRelay.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { noteFor, worthSending, sessionOf, quote } = createRequire(import.meta.url)(join(root, 'tools/agent-relay/scripts/report.cjs'));
+const { noteFor, worthSending, sessionOf, projectOf, quote } = createRequire(import.meta.url)(join(root, 'tools/agent-relay/scripts/report.cjs'));
 let n = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); n++; };
 const deq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
@@ -120,7 +120,6 @@ const CASES = [
   [hook('PreToolUse', { tool_name: 'WebFetch', tool_input: { url: S } }), 'working', 'web', ''],
   [hook('PreToolUse', { tool_name: 'mcp__Figma__get_screenshot', tool_input: { x: S } }), 'working', 'tool', 'get_screenshot'],
   [hook('PreToolUse', { tool_name: 'AskUserQuestion', tool_input: { questions: [S] } }), 'waiting', 'question', ''],
-  [hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: S } }), 'waiting', 'permission', ''],
   [hook('PermissionRequest', { tool_name: 'ExitPlanMode', tool_input: { plan: S } }), 'waiting', 'plan', ''],
   [hook('Notification', { notification_type: 'permission_prompt', message: S }), 'waiting', 'permission', ''],
   [hook('SubagentStart', { agent_id: 'a1', agent_type: S }), 'working', 'think'], [hook('SubagentStop', { agent_id: 'a1' }), 'ended', ''],
@@ -133,6 +132,7 @@ for (const [input, state, act, detail = ''] of CASES) {
   deq(note, { state, act, detail }, `${input.hook_event_name} ${input.tool_name || ''}`);
   ok(ACTS.includes(act) && parseNote({ ...NOTE, ...note }), 'and the relay accepts it');
 }
+eq(noteFor(hook('PermissionRequest', { tool_name: 'Bash' })), null, 'a permission check may be approved without a person');
 eq(noteFor(hook('SessionStart', { source: 'compact' })), null, 'compacting is not a rest');
 eq(noteFor(hook('SessionEnd', { reason: 'clear' })), null, '/clear is not an end');
 {
@@ -167,13 +167,34 @@ eq(noteFor(hook('SessionEnd', { reason: 'clear' })), null, '/clear is not an end
   eq(got.length, 1, 'one note'); eq(got[0].h['x-agent-relay-token'], POST, 'key in its header');
   ok(parseNote(JSON.parse(got[0].b)), 'a note the relay accepts');
   await run(inp('PreToolUse', { tool_name: 'Bash', tool_input: { command: S } })); eq(got.length, 1, 'throttled');
-  await run(inp('PermissionRequest', { tool_name: 'Bash', tool_input: { command: S } })); eq(got.length, 2, 'waiting goes at once');
-  await run(inp('PostToolUse', { tool_name: 'Bash', tool_response: S })); eq(got.length, 3, 'and so does carrying on');
+  await run(inp('PreToolUse', { tool_name: 'AskUserQuestion', tool_input: { questions: [S] } })); eq(got.length, 2, 'waiting goes at once');
+  await run(inp('Notification', { notification_type: 'permission_prompt', message: S })); eq(got.length, 2, 'and keeps its first reason');
+  eq(JSON.parse(got[1].b).act, 'question', 'which was a question');
+  await run(inp('PostToolUse', { tool_name: 'AskUserQuestion', tool_response: S })); eq(got.length, 3, 'and so does carrying on');
   status = 401; await run(inp('Stop', { background_tasks: [] })); eq(got.length, 4, 'refused');
   status = 200; await run(inp('UserPromptSubmit')); eq(got.length, 4, 'then quiet');
   deq(await run('not json'), { code: 0, out: '' }, 'bad input is silent too');
   ok(!got.some(g => g.b.includes('SENTINEL')), 'nothing private left the machine');
   srv.close(); rmSync(tmp, { recursive: true, force: true });
+}
+
+// ── Which project: a cloud session can start above its repositories ───
+{
+  const top = mkdtempSync(join(tmpdir(), 'relay-proj-'));
+  const repo = name => {
+    const d = join(top, name); mkdirSync(join(d, 'src'), { recursive: true }); writeFileSync(join(d, 'src', 'a.js'), '');
+    const git = (...a) => assert.equal(spawnSync('git', ['-C', d, ...a]).status, 0, a.join(' '));
+    git('init', '-q'); git('remote', 'add', 'origin', `https://example.invalid/owner/${name}.git`);
+    return d;
+  };
+  eq(projectOf({ cwd: top }, top).sure, false, 'no repository: the folder name, and look again');
+  const one = repo('One');
+  deq(projectOf({}, join(one, 'src')), { project: 'one', sure: true }, 'inside a repository');
+  deq(projectOf({ cwd: top }, top), { project: 'one', sure: true }, 'the only repository below');
+  const two = repo('two');
+  eq(projectOf({ cwd: top }, top).sure, false, 'two below: not a guess');
+  deq(projectOf({ cwd: top, tool_input: { file_path: join(two, 'src', 'a.js') } }, top), { project: 'two', sure: true }, 'until a file says which');
+  rmSync(top, { recursive: true, force: true });
 }
 
 // ── The entry and the hook file ───────────────────────────────────────
@@ -187,7 +208,7 @@ eq(noteFor(hook('SessionEnd', { reason: 'clear' })), null, '/clear is not an end
   const { hooks } = JSON.parse(readFileSync(join(root, 'tools/agent-relay/hooks/hooks.json'), 'utf8'));
   for (const [e, groups] of Object.entries(hooks)) {
     for (const h of groups.flatMap(g => g.hooks)) ok(h.async === true || e === 'SessionEnd', `${e} never holds the agent up`);
-    ok(noteFor(hook(e, { tool_name: 'Bash' })), `${e} is handled`);
+    ok(noteFor(hook(e, { tool_name: 'AskUserQuestion' })), `${e} is handled`);
   }
 }
 ok(!logged.join('\n').match(/INVENTED/), 'no key or id in the logs');

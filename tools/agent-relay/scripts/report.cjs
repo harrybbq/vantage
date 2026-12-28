@@ -50,7 +50,10 @@ function noteFor(input) {
       if (file && (act === 'read' || act === 'write')) return { state: 'working', act, detail: clean(String(file).split(/[/\\]/).pop()) };
       return { state: 'working', act, detail: act === 'tool' ? clean(tool.split('__').pop()) : '' };
     }
-    case 'PermissionRequest': return { state: 'waiting', act: ASKS[tool] || 'permission', detail: '' };
+    // Fires for every check, also ones approved without a person. Only a
+    // question or a plan is certain to be waiting for one; for the rest the
+    // permission_prompt notification says so, once the prompt has stood ~6 s.
+    case 'PermissionRequest': return ASKS[tool] ? { state: 'waiting', act: ASKS[tool], detail: '' } : null;
     case 'Notification': return { state: 'waiting', act: input.notification_type === 'elicitation_dialog' ? 'question' : 'permission', detail: '' };
     case 'PostToolUse': case 'PostToolUseFailure': case 'PermissionDenied': return { state: 'working', act: 'think', detail: '' };
     case 'SubagentStart': return { state: 'working', act: 'think', detail: '' };
@@ -73,18 +76,49 @@ function worthSending(event, note, last, seq) {
   // A finished tool matters only as "no longer waiting for you".
   if (WAITERS.has(event)) return last.state === 'waiting';
   if (note.state !== last.state) return true;
+  // "Waiting" keeps its first reason: the notification that follows a
+  // question calls it a permission.
+  if (note.state === 'waiting') return false;
   if (note.state !== 'working') return note.act !== last.act;
   return seq - last.seq >= REPEAT_MS;
 }
 
-function projectName(dir) {
-  let name = '';
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40);
+
+/** The repository a folder is in, by its remote's name (else its folder's), or ''. */
+function repoOf(dir) {
+  const git = (...a) => {
+    const r = spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8', timeout: 1000, windowsHide: true });
+    return r.status === 0 ? r.stdout.trim() : '';
+  };
   try {
-    const r = spawnSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8', timeout: 1000, windowsHide: true });
-    if (r.status === 0) name = r.stdout.trim().replace(/\/+$/, '').split(/[/:\\]/).pop().replace(/\.git$/i, '');
-  } catch { /* no git: the folder name does */ }
-  name = (name || path.basename(dir || '')).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40);
-  return name || 'unknown';
+    const top = git('rev-parse', '--show-toplevel');
+    if (!top) return '';
+    const url = git('remote', 'get-url', 'origin').replace(/\/+$/, '');
+    return slug(url.split(/[/:\\]/).pop().replace(/\.git$/i, '') || path.basename(top));
+  } catch { return ''; }
+}
+
+/**
+ * { project, sure }. A cloud session can start in the folder ABOVE its
+ * repositories: then it is the repository of the file in hand, or the only
+ * one there. Not sure means look again next time.
+ */
+function projectOf(input, start) {
+  const t = input.tool_input || {};
+  const file = t.file_path || t.notebook_path;
+  const dirs = [start, input.cwd, file && path.isAbsolute(String(file)) && path.dirname(String(file))];
+  for (const d of dirs) {
+    const name = d && repoOf(d);
+    if (name) return { project: name, sure: true };
+  }
+  try {
+    const kids = fs.readdirSync(start, { withFileTypes: true })
+      .filter(k => k.isDirectory() && fs.existsSync(path.join(start, k.name, '.git')));
+    const name = kids.length === 1 && repoOf(path.join(start, kids[0].name));
+    if (name) return { project: name, sure: true };
+  } catch { /* unreadable: the folder name does */ }
+  return { project: slug(path.basename(start || '')) || 'unknown', sure: false };
 }
 
 /** Which session this is, the same id for as long as it lives. */
@@ -124,13 +158,13 @@ function main() {
   const last = readLast();
   if (!worthSending(input.hook_event_name, note, last, seq)) return;
 
-  const project = (last && last.project) || projectName(env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
+  const { project, sure } = last && last.sure ? last : projectOf(input, env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
   const save = extra => {
     // Hooks overlap: an older one must not overwrite what a newer one wrote.
     const cur = readLast();
     if (cur && cur.seq > seq) return;
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(file, JSON.stringify({ seq, state: note.state, act: note.act, project, ...extra }), { mode: 0o600 });
+    fs.writeFileSync(file, JSON.stringify({ seq, state: note.state, act: note.act, project, sure, ...extra }), { mode: 0o600 });
   };
   save({});
   const ok = send({ session, agent, project, place, ...note, seq }, env, input.hook_event_name === 'SessionEnd' ? 1.4 : 6);
@@ -141,4 +175,4 @@ if (require.main === module) {
   try { main(); } catch { /* never the agent's problem */ }
   process.exitCode = 0;
 }
-module.exports = { noteFor, worthSending, sessionOf, projectName, quote };
+module.exports = { noteFor, worthSending, sessionOf, projectOf, quote };

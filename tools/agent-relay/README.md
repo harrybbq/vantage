@@ -24,5 +24,9 @@ replies. The server refuses a note with any other field.
 `git archive --format=zip -o agent-relay.zip HEAD:tools/agent-relay`
 
 ## Known gaps
+- A permission prompt shows as waiting after about six seconds, not at once: the
+  immediate signal also fires for checks that are approved without you.
+- A session holding several repositories shows its folder's name until it opens a
+  file in one of them.
 - After you approve a permission, the agent shows as waiting until that tool ends.
 - The board can't stop or instruct an agent. It only shows status.
