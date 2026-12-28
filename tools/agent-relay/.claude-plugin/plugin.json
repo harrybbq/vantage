@@ -1,0 +1,6 @@
+{
+  "name": "agent-relay",
+  "version": "1.0.0",
+  "description": "Tells the owner's JUBLIS dashboard whether each agent is working, waiting or resting. Sends status, project and file or tool name only.",
+  "author": { "name": "harrybbq" }
+}

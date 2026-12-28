@@ -120,11 +120,12 @@ async function seenV2(res) {
   return { status: res.status, headers, body: await res.text() };
 }
 
-// Written as v2 from the start, not converted: ESM because they import
-// src/lib, with no lib/handlers twin. Each has its own test, which checks
+// Written as v2 from the start, not converted: ESM, with no
+// lib/handlers twin. Each has its own test, which checks
 // its config literal and drives it through the adapter.
 //   gym-week — the owner's read-only muscle tally for JUBLIS (gymWeek.test.mjs)
-const NATIVE_V2 = ['gym-week'];
+//   agent-relay — what the owner's agents are doing, for JUBLIS (agentRelay.test.mjs)
+const NATIVE_V2 = ['gym-week', 'agent-relay'];
 
 // ── Static checks on the entry sources ─────────────────────────────────
 {
