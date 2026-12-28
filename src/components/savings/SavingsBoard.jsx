@@ -2,7 +2,8 @@
  * The savings board.
  *
  * Three surfaces over the same state: the POTS (each one a vessel that
- * fills, with a dashed line showing where it ought to be by now), the
+ * fills, with a dashed line showing what it needs today to land on its
+ * date), the
  * PROJECTION (cash and savings out to a horizon, fed by an editable
  * cash flow), and the ACCOUNTS behind the savings line.
  *
@@ -14,7 +15,8 @@
  *
  * Desktop shows all three down one page; a phone shows one at a time
  * under a sub-tab. Both read the same derivations from
- * src/lib/savings/derive.js, so they cannot disagree about a number.
+ * src/lib/savings/derive.js, and every date and total from one run of
+ * forecast.js, so they cannot disagree about a number.
  *
  * The Goals / Savings toggle above this is the achievement section's own
  * and is deliberately untouched — this component is only ever what the
@@ -24,7 +26,6 @@
  * place £ amounts are rendered. The coach snapshot, public_stats and
  * anything a friend can see get counts and names, never balances.
  */
-import { balanceNow } from '../../lib/savings/interest';
 import { planPotCompletion, completePot, undoCompletePot, livePots } from '../../lib/savings/completePot';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import Icon from '../Icon';
@@ -32,13 +33,16 @@ import { CountUp } from '../../hooks/useCountUp';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useShowAccounts } from '../../hooks/useShowAccounts';
 import { OWNER_SURFACES_IN_BUILD } from '../../lib/native/ownerSurfaces';
-import { visibleAccounts, visibleItems, savingsView } from '../../lib/savings/visibleAccounts';
+import { savingsView } from '../../lib/savings/visibleAccounts';
+import { forecastOf } from '../../lib/savings/forecast';
 import ProjectionChart from './ProjectionChart';
 import FlowEditor from './FlowEditor';
 import PlanPostCard from './PlanPostCard';
+import PaidFrom, { setPot } from './PaidFrom';
+import { CommitInput } from './fields';
 import {
-  derivePot, last12Months, potTotals, flowTotals,
-  cashSeries, savingsSeries, money, potColor, monthLabel,
+  last12Months, potTotals, flowTotals, paceWords, loosePots,
+  cashSeries, savingsSeries, money, potColor, monthLabel, ymLabel,
 } from '../../lib/savings/derive';
 import { subsStats } from '../../lib/money/recurring';
 
@@ -47,15 +51,17 @@ import { subsStats } from '../../lib/money/recurring';
    the bundle at all — absent from the store binary, not hidden in it. */
 const AccountsPanel = OWNER_SURFACES_IN_BUILD ? lazy(() => import('./AccountsPanel')) : null;
 
+const EMPTY = Object.freeze([]);
 const HORIZONS = [{ m: 12, label: '1y' }, { m: 24, label: '2y' }, { m: 60, label: '5y' }];
 
 const STATE_LABEL = {
   funded: 'Funded in full',
-  behind: 'Behind pace',
-  ontrack: 'On pace',
+  behind: 'Lands late',
+  ontrack: 'Lands on time',
   open: 'No target date',
 };
-const STATE_SHORT = { funded: 'funded', behind: 'behind', ontrack: 'on pace', open: 'open' };
+const inMonths = n => (n === 0 ? 'this month' : n === 1 ? 'next month' : `in ${n} months`);
+const STATE_SHORT = { funded: 'funded', behind: 'late', ontrack: 'on time', open: 'no date' };
 
 function fmtDate(d) {
   return d ? d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—';
@@ -77,8 +83,8 @@ function Vessel({ goal, d, colour, selected, onSelect }) {
         <div className="sb-vessel-fill" style={{ height: `${Math.max(2, d.pct * 100)}%` }}>
           <span className="sb-vessel-meniscus" aria-hidden="true" />
         </div>
-        {/* Where the pot should be by now, given how long it has had.
-            Without a target date there is no such line to draw. */}
+        {/* What it needs to hold today for the money already planned to
+            get it there on its date. No date, no line. */}
         {d.pace != null && (
           <div className="sb-vessel-pace" style={{ bottom: `${d.pace * 100}%` }} aria-hidden="true" />
         )}
@@ -91,7 +97,7 @@ function Vessel({ goal, d, colour, selected, onSelect }) {
       </div>
       <div className="sb-vessel-state">
         {d.done ? 'funded'
-          : d.etaMonths != null ? `lands in ${d.etaMonths} mo`
+          : d.lands ? `lands ${ymLabel(d.lands)}`
           : STATE_SHORT[d.state]}
       </div>
     </button>
@@ -112,21 +118,24 @@ function Vessel({ goal, d, colour, selected, onSelect }) {
  * The confirm step for completing a pot: exactly what comes out of which
  * account, before anything does. See lib/savings/completePot.
  */
-function CompleteConfirm({ plan, onConfirm, onCancel, showAccounts }) {
+function CompleteConfirm({ planFor, onConfirm, onCancel, showAccounts }) {
+  // What it really cost, when that isn't the target.
+  const [spent, setSpent] = useState(null);
+  const plan = planFor(spent);
   if (!plan) return null;
-  const none = plan.drainable === 0;
   /* Without accounts there is nothing to draw on and nothing to say about
      it: the pot is marked spent, and that is the whole of it. */
-  const accountsNote = OWNER_SURFACES_IN_BUILD && showAccounts && plan.amount > 0;
+  const accountsNote = OWNER_SURFACES_IN_BUILD && showAccounts;
   return (
     <div className="sb-complete" role="dialog" aria-label={`Complete ${plan.goal.name}`}>
       <div className="sb-complete-head">
-        Complete <b>{plan.goal.name}</b>{plan.amount > 0 ? <> — {money(plan.amount)} spent</> : null}
+        Complete <b>{plan.goal.name}</b>
+        <label className="sb-complete-cost">What it cost <span className="sb-row-amt"><i>£</i>
+          <CommitInput min="0" value={plan.amount} onCommit={v => setSpent(v === '' ? null : Number(v))} aria-label="What it cost" /></span></label>
       </div>
-      {accountsNote && (none ? (
+      {accountsNote && (plan.payers === 0 ? (
         <p className="sb-complete-note">
-          No accounts are ticked to pay out completed pots, so no balance will change.
-          Tick them under Accounts (“Pays out completed pots”) and they are drawn on in list order.
+          No account pays for this pot, so no balance will change. Open the pot and add one under “Paid from” if the money is in an account.
         </p>
       ) : (
         <>
@@ -141,15 +150,18 @@ function CompleteConfirm({ plan, onConfirm, onCancel, showAccounts }) {
           </div>
           {plan.short > 0 && (
             <p className="sb-complete-note is-short">
-              Your ticked accounts hold {money(plan.covered)} — {money(plan.short, { pence: true })} short.
+              Its accounts hold {money(plan.covered)}, {money(plan.short, { pence: true })} short.
               They will be emptied; the rest is not taken from anywhere.
             </p>
           )}
         </>
       ))}
+      {accountsNote && plan.blocked.length > 0 && (
+        <p className="sb-complete-note">{plan.blocked.join(' and ')} is left alone: a Lifetime ISA only pays for a first home.</p>
+      )}
       <div className="sb-complete-actions">
         <button type="button" className="btn btn-sm" onClick={onCancel}>Cancel</button>
-        <button type="button" className="btn btn-primary btn-sm" onClick={onConfirm}>Complete pot</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => onConfirm(plan.amount)}>Complete pot</button>
       </div>
     </div>
   );
@@ -198,7 +210,7 @@ function CompletedStrip({ goals, accounts, onUndo, showAccounts }) {
   );
 }
 
-function PotCard({ goal, d, colour, expanded, onToggleExpand, onCollapse, achievement, onOpenModal, planComplete, onComplete, showAccounts }) {
+function PotCard({ goal, d, colour, expanded, onToggleExpand, onCollapse, achievement, onOpenModal, planComplete, onComplete, showAccounts, accounts, update }) {
   const [confirming, setConfirming] = useState(false);
   const bars = useMemo(() => (expanded ? last12Months(goal) : []), [goal, expanded]);
   const barMax = Math.max(...bars.map(Math.abs), 1);
@@ -213,24 +225,24 @@ function PotCard({ goal, d, colour, expanded, onToggleExpand, onCollapse, achiev
     {
       label: 'Target date',
       value: fmtDate(d.targetDate),
-      note: d.monthsLeft != null ? `${Math.round(d.monthsLeft)} months out` : 'no date set',
+      note: d.monthsLeft != null ? (d.monthsLeft > 0 ? `${Math.max(1, Math.round(d.monthsLeft))} months out` : 'passed') : 'no date set',
     },
     {
-      label: 'Needs /mo',
-      value: d.done || d.needed == null ? '—' : money(d.needed),
-      note: d.done ? 'target met' : d.needed == null ? 'set a date' : 'to hit the date',
-      tone: d.needed != null && !d.done && d.needed > d.routed ? 'bad' : 'good',
+      label: 'Lands',
+      value: d.done ? 'done' : d.lands ? ymLabel(d.lands) : '—',
+      note: d.done ? 'target met' : d.lands ? inMonths(d.monthsAway) : 'not at this rate',
+      tone: d.state === 'behind' ? 'bad' : 'gold',
     },
     {
-      label: 'Routed now',
+      label: 'Going in',
       value: `${money(d.routed)}/mo`,
-      note: d.routed ? 'from cash flow' : 'not linked',
+      note: d.routed ? 'from cash flow this month' : 'nothing this month',
     },
     {
-      label: 'Lands in',
-      value: d.done ? 'done' : d.etaMonths != null ? `${d.etaMonths} mo` : '—',
-      note: d.etaMonths != null ? 'at this rate' : 'route money in',
-      tone: 'gold',
+      label: 'To be on time',
+      value: d.done || !d.targetDate ? '—' : d.extra > 0 ? `+${money(d.extra)}/mo` : 'nothing more',
+      note: d.done ? 'target met' : !d.targetDate ? 'set a date' : d.shortBy > 0 ? `${money(d.shortBy)} short on the day` : 'the plan covers it',
+      tone: d.extra > 0 ? 'bad' : 'good',
     },
   ];
 
@@ -268,9 +280,8 @@ function PotCard({ goal, d, colour, expanded, onToggleExpand, onCollapse, achiev
             <span className="sb-detail-lamp" aria-hidden="true" />
             <span className="sb-detail-state-label">{STATE_LABEL[d.state]}</span>
             <span className="sb-potcard-why">
-              {d.done ? `${money(d.left)} to go`
-                : d.needed == null ? `${money(d.routed)}/mo going in`
-                : `${money(d.needed)}/mo needed vs ${money(d.routed)} in`}
+              {d.done ? 'Ready when you are'
+                : `${d.lands ? `Lands ${ymLabel(d.lands)}` : 'Not at this rate'}${d.extra > 0 ? `. ${money(d.extra)} more a month would make it` : ''}`}
             </span>
           </div>
 
@@ -292,10 +303,10 @@ function PotCard({ goal, d, colour, expanded, onToggleExpand, onCollapse, achiev
           </div>
           {confirming && (
             <CompleteConfirm
-              plan={planComplete()}
+              planFor={planComplete}
               showAccounts={showAccounts}
               onCancel={() => setConfirming(false)}
-              onConfirm={() => { setConfirming(false); onComplete(); }}
+              onConfirm={amount => { setConfirming(false); onComplete(amount); }}
             />
           )}
         </div>
@@ -315,22 +326,8 @@ function PotCard({ goal, d, colour, expanded, onToggleExpand, onCollapse, achiev
 
       {expanded && (
         <div className="sb-potcard-more">
-          {/* Where the money actually sits. A pot spread across an ISA and
-              an instant saver is still one pot, and this is the only place
-              that says which accounts are carrying it. */}
-          {OWNER_SURFACES_IN_BUILD && d.accounts.length > 0 && (
-            <div className="sb-potcard-accounts">
-              <div className="sb-detail-eyebrow">Held in</div>
-              <div className="sb-potcard-acclist">
-                {d.accounts.map(a => (
-                  <span key={a.id} className="sb-potcard-acc">
-                    {a.name || 'Account'}
-                    <b>{money(balanceNow(a))}</b>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Where the money actually sits, and the order it is spent in. */}
+          {OWNER_SURFACES_IN_BUILD && showAccounts && <PaidFrom goal={goal} accounts={accounts} update={update} />}
 
           {achievement && (
             <div className="sb-detail-link">
@@ -392,13 +389,14 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
      pointing at one — while S.savingsAccounts stays exactly as stored.
      These are read-only views: every write below goes through `prev`. */
   const showAccounts = useShowAccounts();
-  const items = useMemo(() => visibleItems(proj.items || [], showAccounts), [proj.items, showAccounts]);
-  const accounts = visibleAccounts(S, showAccounts);   // stable: S.savingsAccounts itself, or one frozen []
   const viewS = useMemo(() => savingsView(S, showAccounts), [S, showAccounts]);
+  const items = (viewS.projection && viewS.projection.items) || EMPTY;
+  const accounts = viewS.savingsAccounts || EMPTY;
   const accOpts = useMemo(() => ({ accounts: showAccounts }), [showAccounts]);
   const horizon = proj.horizon || 12;
 
-  const totals = useMemo(() => potTotals(goals, items, accounts), [goals, items, accounts]);
+  const f = forecastOf(viewS);
+  const totals = potTotals(viewS, f);
   /* Subscriptions & Bills is its own store and its own panel further
      down the page, but the money leaves the same account every month —
      so it is part of where the month goes, and part of what is left. */
@@ -410,25 +408,21 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
     () => flowTotals(items, goals, accounts, new Date(), bills.amount),
     [items, goals, accounts, bills.amount],
   );
-  /* Unset means "whatever is in the pots" rather than zero — carried
-     over from the planner this replaces, where a blank field otherwise
-     drew a cash line starting at the floor for everyone who had never
-     opened it. */
+  /* Unset means "whatever is in the pots that have no account" rather
+     than zero (derive.js loosePots). */
   const hasCustomStart = proj.startBalance != null && proj.startBalance !== '';
-  const startBalance = hasCustomStart ? proj.startBalance : totals.saved;
+  const loose = loosePots(totals);
+  const startBalance = hasCustomStart ? proj.startBalance : loose;
   const cash = useMemo(
     () => cashSeries(startBalance, items, horizon, new Date(), bills.amount),
     [startBalance, items, horizon, bills.amount],
   );
-  const sav = useMemo(() => savingsSeries(accounts, items, horizon), [accounts, items, horizon]);
+  const sav = useMemo(() => savingsSeries(f, horizon), [f, horizon]);
 
   // Funded pots sink to the end; otherwise the order is the user's own.
   // Completed (spent) pots leave the vessels for the strip below them.
-  const ordered = useMemo(() => {
-    const withIdx = goals.map((g, i) => ({ g, i, d: derivePot(g, items, accounts) }))
-      .filter(x => !x.g.completedAt);
-    return withIdx.sort((a, b) => (a.d.done ? 1 : 0) - (b.d.done ? 1 : 0) || a.i - b.i);
-  }, [goals, items, accounts]);
+  const ordered = totals.derived.map(({ goal: g, d }) => ({ g, d, i: goals.indexOf(g) }))
+    .sort((a, b) => (a.d.done ? 1 : 0) - (b.d.done ? 1 : 0) || a.i - b.i);
 
   const selected = selId ? ordered.find(x => x.g.id === selId) || null : null;
   const setHorizon = m => update(prev => ({
@@ -452,6 +446,7 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
     );
   }
 
+  const pace = paceWords(totals);
   const headline = (
     <div className="sb-headline">
       <div className="sb-headline-total">
@@ -475,15 +470,13 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
       </div>
       <div className="sb-stat">
         <div className="sb-eyebrow">Next lands</div>
-        <div className="sb-stat-val is-gold">{totals.next ? `${totals.next.months} mo` : '—'}</div>
-        <div className="sb-stat-note">{totals.next ? totals.next.goal.name : 'route money into a pot'}</div>
+        <div className="sb-stat-val is-gold">{totals.next ? ymLabel(totals.next.month) : '—'}</div>
+        <div className="sb-stat-note">{totals.next ? `${totals.next.goal.name}, ${inMonths(totals.next.months)}` : 'nothing lands at this rate'}</div>
       </div>
       <div className="sb-stat">
         <div className="sb-eyebrow">Off pace</div>
-        <div className={`sb-stat-val${totals.behind ? ' is-bad' : ' is-good'}`}>
-          {totals.behind ? `${totals.behind} pot${totals.behind > 1 ? 's' : ''}` : 'none'}
-        </div>
-        <div className="sb-stat-note">{totals.behind ? 'short of where they should be' : 'every dated pot is on pace'}</div>
+        <div className={`sb-stat-val${pace.tone ? ` is-${pace.tone}` : ''}`}>{pace.value}</div>
+        <div className="sb-stat-note">{pace.note}</div>
       </div>
     </div>
   );
@@ -494,16 +487,24 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
         <div>
           <h3 className="sb-panel-title">Pots</h3>
           <p className="sb-panel-sub">
-            Each column fills as the pot does — the dashes are where it should be by now.
+            Each column fills as the pot does. The dashes are what it needs today to land on its date.
             Click one to open it where it stands.
           </p>
         </div>
         <div className="sb-legend">
-          <span><i className="is-ontrack" />on pace</span>
-          <span><i className="is-behind" />behind</span>
+          <span><i className="is-ontrack" />on time</span>
+          <span><i className="is-behind" />late</span>
           <span><i className="is-funded" />funded</span>
         </div>
       </div>
+      {/* A Lifetime ISA already marked for a pot, from before the app asked
+          whether it is a first home: say why it isn't in the figure. */}
+      {OWNER_SURFACES_IN_BUILD && totals.derived.filter(x => x.d.blocked.length && !Array.isArray(x.goal.payFrom)).map(({ goal: g, d }) => (
+        <p key={g.id} className="sb-warn is-first">
+          {d.blocked.map(a => a.name || 'Your Lifetime ISA').join(' and ')} isn’t counted in {g.name} yet: a Lifetime ISA only pays for a first home.{' '}
+          <button type="button" onClick={() => setPot(update, g.id, { firstHome: true })}>{g.name} is my first home</button>
+        </p>
+      ))}
       {livePots(goals).length ? (
         /* The opened pot takes over its own slot rather than a panel off
            to one side, so the thing you clicked is the thing that
@@ -522,10 +523,10 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
                   ? (S.achievements || []).find(a => a.id === g.achievementId)
                   : null}
                 onOpenModal={onOpenModal}
-                planComplete={() => planPotCompletion(S, g.id, Date.now(), accOpts)}
-                showAccounts={showAccounts}
-                onComplete={() => {
-                  update(prev => completePot(prev, g.id, Date.now(), accOpts));
+                planComplete={amount => planPotCompletion(S, g.id, Date.now(), { ...accOpts, amount })}
+                showAccounts={showAccounts} accounts={accounts} update={update}
+                onComplete={amount => {
+                  update(prev => completePot(prev, g.id, Date.now(), { ...accOpts, amount }));
                   setSelId(null); setExpanded(false);
                 }}
               />
@@ -556,12 +557,13 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
   const chartEl = (
     <ProjectionChart
       cash={cash} sav={sav} horizon={horizon} savings={showAccounts}
+      f={f} accounts={accounts}
       marks={totals.derived
-        .filter(x => !x.d.done && x.d.etaMonths != null && x.d.etaMonths <= horizon)
-        .map(x => ({ m: x.d.etaMonths, label: x.goal.icon || '●', name: x.goal.name }))}
+        .filter(x => x.d.lands && x.d.monthsAway <= horizon)
+        .map(x => ({ m: x.d.monthsAway, ym: x.d.lands, label: x.goal.icon || '●', name: x.goal.name }))}
       horizons={HORIZONS} onHorizon={setHorizon}
       startBalance={proj.startBalance}
-      startPlaceholder={String(Math.round(totals.saved))}
+      startPlaceholder={String(Math.round(loose))}
       onStartBalance={v => update(prev => ({
         ...prev,
         projection: { items: [], groups: [], horizon: 12, ...prev.projection, startBalance: v },
@@ -576,7 +578,7 @@ export default function SavingsBoard({ S, update, onOpenModal }) {
   const accountsOn = !!(AccountsPanel && showAccounts);
   const accountsSurface = accountsOn ? (
     <Suspense fallback={null}>
-      <AccountsPanel S={S} update={update} sav={sav} horizon={horizon} items={items} />
+      <AccountsPanel S={S} update={update} f={f} horizon={horizon} items={items} />
     </Suspense>
   ) : null;
   // A tab that is not offered cannot be the one showing.

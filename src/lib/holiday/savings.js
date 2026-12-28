@@ -7,6 +7,8 @@
  * migration: trips without a link behave exactly as they always have.
  */
 
+import { potsNow } from '../savings/pots.js';
+
 /** Parse the free-text budget field ("£1,200", "1200 eur", "1.2k"). */
 export function parseBudget(text) {
   if (text == null || text === '') return null;
@@ -25,7 +27,7 @@ export function parseBudget(text) {
  */
 export function tripSavings(S, trip) {
   if (!trip?.savingsGoalId) return null;
-  const goal = (S.savings || []).find(g => g.id === trip.savingsGoalId);
+  const goal = potsNow(S).find(g => g.id === trip.savingsGoalId);
   if (!goal) return null;
 
   const target = Number(goal.target) || 0;

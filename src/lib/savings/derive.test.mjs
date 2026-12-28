@@ -9,8 +9,9 @@ import {
   toMonthly, clamp01, activeAt, signedMonthly, routedFor, routedToAccount,
   monthsBetween, derivePot, last12Months, cashSeries, savingsSeries,
   potTotals, flowTotals, blendedApy, money, moneyK, monthLabel, potColor,
-  accountsForPot, flowSections, sectionColor, BILLS_COLOUR,
+  accountsForPot, flowSections, sectionColor, BILLS_COLOUR, paceWords, ymLabel,
 } from './derive.js';
+import { runForecast } from './forecast.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -70,31 +71,38 @@ const home = {
   id: 'home', name: 'First Home', target: 40000, current: 20000,
   targetDate: '2027-08-25', createdAt: '2025-08-25T00:00:00.000Z',
 };
-const d = derivePot(home, items, [], NOW);
+const state = (o = {}) => ({ savings: [home], savingsAccounts: [], projection: { items }, ...o });
+const run = S => runForecast(S, { now: NOW.getTime(), months: 60 });
+const pot = (g, o) => { const S = state({ savings: [g], ...o }); return derivePot(g, S, run(S), NOW); };
+const d = pot(home);
 near(d.pct, 0.5, 'half saved');
 eq(d.done, false, 'not funded');
 eq(d.left, 20000, 'twenty thousand to go');
-near(d.pace, 0.5, 'and exactly halfway through its run, so on pace');
-eq(d.state, 'ontrack', 'which reads as on track');
-near(d.needed, 20000 / d.monthsLeft, 'needed is what is left over the months left');
 eq(d.routed, 700, 'routed comes from the flow rows');
-eq(d.etaMonths, Math.ceil(20000 / 700), 'and the ETA from that rate');
+eq(d.state, 'behind', '£700 a month does not make £20,000 in a year');
+// From today: 13 payments (this month's to 31 July 2027 is 12) of £700, and £99 from January.
+near(d.shortBy, 20000 - 12 * 700 - 7 * 99, 'and it says by how much');
+near(d.extra, d.shortBy / d.monthsLeft, 'and how much more a month would do it');
+ok(d.pace > d.pct, 'the line it should be at is above where it is');
+eq(d.lands, '2028-09', 'and when it does land: five of £700, then £799 from January');
 
-const behind = derivePot({ ...home, current: 4000 }, items, [], NOW);
-eq(behind.state, 'behind', 'well short of pace is behind');
-const funded = derivePot({ ...home, current: 40000 }, items, [], NOW);
+const fine = pot({ ...home, current: 33000 });
+eq(fine.state, 'ontrack', 'on pace means the plan gets it there in time');
+ok(fine.pace <= fine.pct && fine.shortBy === 0, 'and the line agrees with the word');
+const funded = pot({ ...home, current: 40000 });
 eq(funded.state, 'funded', 'at target it is funded');
-eq(funded.etaMonths, null, 'a funded pot has no ETA');
+eq(funded.lands, null, 'a funded pot has nothing to land');
 eq(funded.left, 0, 'and nothing left');
+eq(funded.pace, null, 'or to keep pace with');
 
 // A pot with no target date has no pace to be behind of.
-const open = derivePot({ id: 'x', target: 1000, current: 10, createdAt: '2026-01-01' }, [], [], NOW);
+const open = pot({ id: 'x', target: 1000, current: 10, createdAt: '2026-01-01' });
 eq(open.pace, null, 'no target date, no pace');
 eq(open.state, 'open', 'so it is open rather than behind — it was never promised a date');
-eq(open.etaMonths, null, 'and with nothing routed, no ETA');
+eq(open.lands, null, 'and with nothing routed, no landing');
 
 // Divide-by-zero guards.
-const zero = derivePot({ id: 'z', target: 0, current: 0 }, [], [], NOW);
+const zero = pot({ id: 'z', target: 0, current: 0 });
 eq(zero.pct, 0, 'a pot with no target is 0%, not NaN');
 ok(Number.isFinite(zero.left), 'and its remainder is a number');
 
@@ -141,11 +149,12 @@ eq(billedCash[6], 500 + 6 * (1000 - 200), 'they come off every projected month')
 eq(cashSeries('500', flow, 6, NOW, 0), cash, 'nobody with no bills sees a different line');
 eq(cashSeries('500', flow, 6, NOW, -300), cash, 'and a negative total is ignored, not paid in');
 
-const accounts = [{ id: 'a1', name: 'Saver', balance: '1000', apy: '12' }];
-const sav = savingsSeries(accounts, [{ id: 'r', kind: 'expense', amount: '100', freq: 'month', accountId: 'a1' }], 12, NOW);
+const savers = { savings: [], savingsAccounts: [{ id: 'a1', name: 'Saver', balance: '1000', apy: '12', balanceAt: NOW.getTime() }], projection: { items: [{ id: 'r', kind: 'expense', amount: '100', freq: 'month', accountId: 'a1' }] } };
+const sav = savingsSeries(run(savers), 12);
+eq(sav.length, 13, 'today and twelve months');
 eq(sav[0], 1000, 'savings start at the balance');
-ok(sav[12] > 1000 + 1200, 'and end above balance plus deposits, because they compound');
-eq(savingsSeries([], [], 12, NOW)[12], 0, 'no accounts is zero, not NaN');
+ok(sav[12] > 1000 + 1300, 'and end above balance plus deposits, because they compound');
+eq(savingsSeries(run({}), 12)[12], 0, 'no accounts is zero, not NaN');
 
 // ── Totals ──
 const goals = [
@@ -153,15 +162,23 @@ const goals = [
   { id: 'japan', target: 4800, current: 4800, targetDate: '2027-03-14', createdAt: '2025-10-01' },
   { id: 'kitchen', target: 12000, current: 100, targetDate: '2027-01-01', createdAt: '2026-01-01' },
 ];
-const t = potTotals(goals, items, [], NOW);
-eq(t.saved, 24900, 'saved is the sum of currents');
+const three = state({ savings: goals });
+const t = potTotals(three, run(three), NOW);
+eq(t.saved, 24900, 'saved is the sum of the pots');
 eq(t.target, 56800, 'target the sum of targets');
 eq(t.count, 3, 'three pots');
 eq(t.doneCount, 1, 'one of them funded');
 eq(t.routed, 700 + 180, 'routed totals across pots');
-eq(t.behind, 1, 'the kitchen is behind');
-ok(t.next && t.next.goal.id === 'home', 'and the next to land is the one with the shortest ETA');
-eq(potTotals([], [], [], NOW).pct, 0, 'no pots is 0%, not NaN');
+eq([t.behind, t.dated, t.undated], [2, 2, 0], 'both dated pots still open will miss their date');
+ok(t.next && t.next.goal.id === 'home', 'and the next to land is the soonest');
+eq(potTotals({}, run({}), NOW).pct, 0, 'no pots is 0%, not NaN');
+
+// ── Off pace, in words that are true ──
+eq(paceWords({ behind: 0, undated: 2, dated: 0 }), { value: '2 undated', note: '2 pots have no date', tone: '' }, 'nothing dated: never "none"');
+eq(paceWords({ behind: 0, undated: 2, dated: 1 }), { value: '2 undated', note: '2 pots have no date · the other lands on time', tone: '' }, 'some dated: still not "none"');
+eq(paceWords({ behind: 1, undated: 2, dated: 1 }), { value: '1 pot', note: 'lands after its date · 2 pots have no date', tone: 'bad' }, 'late');
+eq(paceWords({ behind: 0, undated: 0, dated: 2 }), { value: 'none', note: 'every pot lands on time', tone: 'good' }, 'all of them on time');
+eq(ymLabel('2027-09'), 'Sep 2027', 'a month reads as one');
 
 const f = flowTotals([...flow, { id: 'r2', kind: 'expense', amount: '600', freq: 'month', goalId: 'home' }], [], [], NOW);
 eq(f.income, 3000, 'income totals');
@@ -172,6 +189,7 @@ near(f.rate, 0.2, 'and the saved rate is routed over income');
 eq(flowTotals([], [], [], NOW).rate, 0, 'no income means a 0 rate, not a divide by zero');
 
 near(blendedApy([{ balance: '1000', apy: '2' }, { balance: '3000', apy: '6' }], NOW.getTime()), 5, 'blended APY is balance-weighted');
+near(blendedApy([{ balance: '1000', apy: '4' }, { balance: '9000', apy: '8', kind: 'stocks' }, { name: 'S&S ISA', balance: '500', apy: '7' }], NOW.getTime()), 4, 'cash only: a rate assumed for shares is nobody\'s interest');
 eq(blendedApy([]), 0, 'no accounts blends to zero');
 
 
@@ -201,9 +219,11 @@ const both = [{ id: 'b1', kind: 'expense', amount: '400', freq: 'month', goalId:
 eq(routedFor(both, 'home', potAccounts, 0, NOW), 400,
   'a row naming the pot AND its account is counted once, not twice — double counting would halve the ETA');
 
-const linkedPot = derivePot({ id: 'home', target: 10000, current: 0 }, viaAccounts, potAccounts, NOW);
+const linkedS = { savings: [{ id: 'home', target: 10000, current: 4 }], savingsAccounts: potAccounts.map(a => ({ ...a, apy: 0, balanceAt: NOW.getTime() })), projection: { items: viaAccounts } };
+const linkedPot = derivePot(linkedS.savings[0], linkedS, run(linkedS), NOW);
 eq(linkedPot.routed, 500, 'the pot picks the rate up through its accounts');
-eq(linkedPot.etaMonths, 20, 'and dates itself from it');
+eq(linkedPot.current, 7000, 'and holds what they hold, not what was typed beside them');
+eq(linkedPot.lands, '2027-01', 'and dates itself from both: six payments of £500 from the end of August');
 eq(linkedPot.accounts.map(a => a.id), ['isa', 'saver'], 'and knows which accounts they are');
 
 const linkedFlow = flowTotals(

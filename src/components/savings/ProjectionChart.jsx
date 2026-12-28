@@ -3,6 +3,7 @@
  *
  * Cash is what is left over each month, accumulated. Savings is every
  * account compounding at its own rate plus whatever is routed into it.
+ * A pot that pays out comes off the savings line that month.
  * The dashed marks are the months pots are due to land, which is the
  * whole reason the two lines sit on one chart: the question is not
  * "will I have money" but "will I have it when the pot is due".
@@ -18,7 +19,8 @@
  * and the height is whatever the CSS says.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { moneyK, money, monthLabel } from '../../lib/savings/derive';
+import { moneyK, money, monthLabel, ymLabel } from '../../lib/savings/derive';
+import MonthTable from './MonthTable';
 import { OWNER_SURFACES_IN_BUILD } from '../../lib/native/ownerSurfaces';
 
 const PAD_L = 54;
@@ -29,7 +31,7 @@ const MIN_W = 260;
 
 export default function ProjectionChart({
   cash, sav, horizon, marks, horizons, onHorizon,
-  startBalance, startPlaceholder, onStartBalance, savings: savingsProp = true,
+  startBalance, startPlaceholder, onStartBalance, savings: savingsProp = true, f = null, accounts = [],
 }) {
   // Folds to false in a native build, taking the savings copy with it.
   const savings = OWNER_SURFACES_IN_BUILD && savingsProp;
@@ -39,6 +41,7 @@ export default function ProjectionChart({
   const [picked, setShow] = useState({ cash: true, savings: true });
   const show = savings ? picked : { ...picked, savings: false };
   const [hover, setHover] = useState(null);
+  const [table, setTable] = useState(false);
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -79,7 +82,9 @@ export default function ProjectionChart({
     return { v, y: sy(v), label: moneyK(v) };
   });
 
-  const xStep = [1, 3, 6, 12, 24].find(s => horizon / s <= 6) || 24;
+  // Six dates at most, and fewer where they would run into each other.
+  const room = Math.max(1, Math.min(6, Math.floor((W - PAD_L - PAD_R) / 58)));
+  const xStep = [1, 3, 6, 12, 24].find(s => horizon / s <= room) || 24;
   const xTicks = [];
   for (let m = 0; m <= horizon; m += xStep) xTicks.push({ m, x: sx(m) });
 
@@ -100,7 +105,7 @@ export default function ProjectionChart({
           <h3 className="sb-panel-title">Projection</h3>
           <p className="sb-panel-sub">
             {savings
-              ? <>Cash from what is left over; savings compounding at each account&apos;s rate.</>
+              ? <>Cash from what is left over. Savings from your payments, bonuses, interest and assumed growth, less each pot when it pays out.</>
               : 'Cash from what is left over, month by month.'}
           </p>
         </div>
@@ -138,6 +143,9 @@ export default function ProjectionChart({
           ><i />{label}</button>
         ))}
         {marks.length > 0 && <span className="sb-series-note"><i className="is-mark" />pot lands</span>}
+        {savings && f && accounts.length > 0 && (
+          <button type="button" className="sb-row-more" aria-expanded={table} onClick={() => setTable(t => !t)}>{table ? 'Hide the months' : 'Month by month'}</button>
+        )}
       </div>
 
       <div className="sb-chart" ref={wrapRef}>
@@ -182,7 +190,7 @@ export default function ProjectionChart({
           )}
 
           {xTicks.map(t => (
-            <text key={t.m} x={t.x} y={H - 6} textAnchor="middle" className="sb-chart-tick">
+            <text key={t.m} x={t.x} y={H - 6} textAnchor={t.m > 0 && t.x > W - 30 ? 'end' : 'middle'} className="sb-chart-tick">
               {monthLabel(t.m)}
             </text>
           ))}
@@ -193,6 +201,7 @@ export default function ProjectionChart({
             <div className="sb-tip-month">{hm === 0 ? 'now' : monthLabel(hm)}</div>
             {show.cash && <div className="sb-tip-cash">Cash {money(cash[hm])}</div>}
             {show.savings && <div className="sb-tip-sav">Savings {money(sav[hm])}</div>}
+            {savings && f && hm > 0 && (f.months[hm]?.payouts || []).map(p => <div key={p.goalId} className="sb-tip-sav">{p.name} −{money(p.amount)}</div>)}
             {savings && (
               <div className="sb-tip-total">
                 Total {money((show.cash ? cash[hm] : 0) + (show.savings ? sav[hm] : 0))}
@@ -202,10 +211,12 @@ export default function ProjectionChart({
         )}
       </div>
 
+      {table && savings && f && <MonthTable f={f} accounts={accounts} horizon={horizon} />}
+
       {marks.length > 0 && (
         <div className="sb-marks-key">
           {marks.map((mk, i) => (
-            <span key={i}>{mk.label} {mk.name} · {monthLabel(mk.m)}</span>
+            <span key={i}>{mk.label} {mk.name} · {ymLabel(mk.ym)}</span>
           ))}
         </div>
       )}

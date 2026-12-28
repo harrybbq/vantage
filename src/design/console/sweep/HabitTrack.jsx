@@ -34,7 +34,7 @@ import { habitView, etaLabel, shortSpan, resetsLabel, STAGE_WEEKS } from '../../
 import { recordOf, recordLabel } from '../../../lib/habits/record';
 import { nextTarget, roadAhead } from '../../../lib/habits/road';
 import { strikeState, replenishLabel } from '../../../lib/habits/strikes';
-import { toggleUse, periodDays, periods, budgetOf, bestStreak, dryTotal, hasPrevious } from '../../../lib/habits/cutdown';
+import { toggleUse, periodDays, periods, budgetOf, bestStreak, dryTotal, hasPrevious, unanswered, unansweredLine, answerNone } from '../../../lib/habits/cutdown';
 import { runsOf } from '../../../lib/habits/progress';
 import { URGE_MS, addUrge, urgeCount, urgeLabel, urgeClock, urgeExtend, readUrge, writeUrge } from '../../../lib/habits/urge';
 import { canTakeBack, takeBackSlip } from '../../../lib/habits/landing';
@@ -75,7 +75,7 @@ function Record({ rec }) {
     <span className="cx-ht-rec">
       {rec.marks.length > 1 && (
         <span className={cx('cx-ht-marks', rec.kind === 'periods' && 'is-periods')} aria-hidden="true">
-          {rec.marks.map(m => <i key={m.iso} className={m.ok ? (m.dry ? 'is-dry' : '') : 'is-slip'} />)}
+          {rec.marks.map(m => <i key={m.iso} className={m.silent ? 'is-quiet' : m.ok ? (m.dry ? 'is-dry' : '') : 'is-slip'} />)}
         </span>
       )}
       <span>{label}</span>
@@ -152,6 +152,23 @@ function UrgeStrip({ habit, ends, now, onPassed, onMore, onClose }) {
         <Button variant="primary" onClick={onPassed} data-testid="cx-urge-passed">It passed</Button>
         <Button onClick={onMore}>Another five</Button>
         <Button variant="ghost" iconOnly icon="x" label="Stop the timer" onClick={onClose} />
+      </span>
+    </div>
+  );
+}
+
+/** A closed week or month with nothing in it: "none" and "never logged" are different, so ask. */
+function AskNone({ habit, now, line, onNone, onAdd }) {
+  const waiting = unanswered(habit, now);
+  const last = waiting[waiting.length - 1];
+  // Only the period just gone has its days on screen to tap.
+  const canAdd = last && last.end === periodDays(habit, now)[0].iso;
+  return (
+    <div className="cx-ht-ask" role="group" aria-label={`${habit.name}: nothing logged`} data-testid="cx-habit-ask">
+      <p>{line} <span>{waiting.length > 1 ? 'They count' : 'It counts'} once you answer.</span></p>
+      <span className="cx-ht-ask-acts">
+        <Button onClick={onNone} data-testid="cx-habit-none">{waiting.length > 1 ? 'None in any' : 'None'}</Button>
+        {canAdd && <Button variant="ghost" onClick={onAdd}>Add a day</Button>}
       </span>
     </div>
   );
@@ -251,8 +268,8 @@ function History({ habit, v, now, onTakeBack }) {
     const per = budgetOf(habit).per, u = per === 'month' ? 'mo' : 'wk';
     const ps = periods(habit, now).filter(p => p.tracked).slice(-26);
     const top = Math.max(budgetOf(habit).max, ...ps.map(p => p.used), 1);
-    bars = ps.map(p => ({ key: p.start, h: p.used / top, cls: p.current ? 'is-now' : p.over ? 'is-over' : p.used === 0 ? 'is-dry' : '', title: `${p.used} used` }));
-    const closed = ps.filter(p => !p.current);
+    bars = ps.map(p => ({ key: p.start, h: p.used / top, cls: p.current ? 'is-now' : p.over ? 'is-over' : p.silent ? 'is-quiet' : p.used === 0 ? 'is-dry' : '', title: p.silent ? 'Nothing logged' : `${p.used} used` }));
+    const closed = ps.filter(p => !p.current && !p.silent);
     facts = [['Best run', `${bestStreak(habit, now)} ${u}`], ['On budget', `${closed.filter(p => p.onTarget).length} of ${closed.length}`],
       [per === 'month' ? 'Dry months' : 'Dry weeks', String(dryTotal(habit, now))], ['Budget', `${budgetOf(habit).max} a ${per}`]];
     caption = `${ps.length} ${per === 'month' ? 'months' : 'weeks'}, oldest first. The last bar is this ${per}.`;
@@ -320,6 +337,7 @@ export default function HabitLane({ habit, open, onToggle, phone = false, update
     update(prev => takeBackSlip(prev, habit.id));
     onShowCoinToast?.(`Taken back. Your run goes on from ${new Date(run.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, false);
   };
+  const quiet = v.cut ? unansweredLine(habit, now) : '';
   const panelId = `cx-ht-more-${habit.id}`;
 
   const time = v.cut
@@ -373,6 +391,10 @@ export default function HabitLane({ habit, open, onToggle, phone = false, update
       {ends && (
         <UrgeStrip habit={habit} ends={ends} now={now} onPassed={passed}
                    onMore={() => setTimer(urgeExtend(ends, Date.now()))} onClose={() => setTimer(null)} />
+      )}
+      {quiet && (
+        <AskNone habit={habit} now={now} line={quiet} onNone={() => update(prev => answerNone(prev, habit.id))}
+                 onAdd={() => { if (!open) onToggle(); }} />
       )}
       {open && (
         <div className="cx-ht-more" id={panelId}>

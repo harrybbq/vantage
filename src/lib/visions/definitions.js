@@ -24,6 +24,7 @@
  *   200  — committed (a few weeks of effort)
  *   500  — long-haul (multi-month)
  */
+import { potsNow } from '../savings/pots.js';
 import { trackedMs } from '../habits/progress.js';
 
 const DAY_MS = 86_400_000;
@@ -88,13 +89,13 @@ function hadPerfectTrackerWeek(S) {
 }
 
 function savingsGoalsCompleted(S) {
-  return (S.savings || []).filter(g => (g.target || 0) > 0 && (g.current || 0) >= g.target).length;
+  return potsNow(S).filter(g => (g.target || 0) > 0 && (g.current || 0) >= g.target).length;
 }
 function activeSavingsGoals(S) {
   return (S.savings || []).filter(g => (g.target || 0) > 0).length;
 }
 function totalSaved(S) {
-  return (S.savings || []).reduce((sum, g) => sum + (g.current || 0), 0);
+  return potsNow(S).reduce((sum, g) => sum + (g.current || 0), 0);
 }
 // Lifetime coins earned (positive coin-history entries only) — survives
 // spending, unlike the current balance.

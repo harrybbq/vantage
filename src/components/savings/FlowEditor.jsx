@@ -10,9 +10,12 @@
  * into the row rather than dropped:
  *   · drag to reorder, and to move between folders
  *   · folders (groups) with rename, collapse and delete
- *   · a from/until window, for money that starts or stops
+ *   · a first and last day, for money that starts or stops
  *   · routing into a pot AND/OR a savings account (accounts: owner only)
- *   · a pay day for routed income
+ *   · the day it is paid: pay day, or a day of its own
+ *   · a split across accounts, each with a limit for the tax year and
+ *     somewhere for the rest to go (SplitLines; owner only)
+ * and, under the rows, bonuses and one-offs on their own dates.
  *
  * Accounts are owner-only (lib/savings/visibleAccounts). For anyone else
  * the rows are DRAWN from a view in which no row points at an account —
@@ -29,9 +32,18 @@ import {
   toMonthly, money, potColor, flowSections, sectionColor, SECTION_PALETTE,
 } from '../../lib/savings/derive';
 import { visibleAccounts, visibleItems } from '../../lib/savings/visibleAccounts';
+import { windowOf, windowPatch } from '../../lib/savings/schedule';
+import { splitOf } from '../../lib/savings/rows';
+import { isLisa } from '../../lib/savings/accounts';
+import { payOf } from '../../lib/money/payday';
+import SplitLines, { splitTotal } from './SplitLines';
+import DatedPayments from './DatedPayments';
 import { OWNER_SURFACES_IN_BUILD } from '../../lib/native/ownerSurfaces';
 
 const uid = p => p + Date.now().toString(36) + Math.round(Math.random() * 1e4).toString(36);
+const ORD = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+/** The day of the month pay day is marked on, or null without a monthly one. */
+const payDayOf = S => { const pay = payOf(S); return pay && pay.freq === 'month' ? Number(pay.anchor.slice(8)) : null; };
 
 /**
  * Pick a colour for a section of the bar.
@@ -81,12 +93,19 @@ function ColorPicker({ value, onPick, label }) {
 function FlowRow({
   it, goals, accounts, denom, dropHint, dragId,
   openMore, setOpenMore, setDropHint,
-  updateItem, patchItem, removeItem, reorder, showAccounts,
+  updateItem, patchItem, removeItem, reorder, showAccounts, S,
 }) {
     const m = toMonthly(it.amount, it.freq);
     const isIncome = it.kind === 'income';
-    const routed = !!(it.goalId || it.accountId);
-    const hasWindow = !!(it.from || it.until);
+    const split = OWNER_SURFACES_IN_BUILD && Array.isArray(it.split) && it.split.length ? it.split : null;
+    const routed = !!(it.goalId || it.accountId || split);
+    const win = windowOf(it);
+    const hasWindow = !!(win.start || win.end);
+    const dates = patch => patchItem(it.id, windowPatch(S, it, { ...win, ...patch }));
+    const setSplit = lines => patchItem(it.id, lines.length
+      ? { split: lines, amount: splitTotal(lines), accountId: null, goalId: null }
+      : { split: null });
+    const payDay = payDayOf(S);
     const more = openMore.has(it.id) || routed || hasWindow;
     const hint = dropHint && dropHint.id === it.id ? (dropHint.before ? ' drop-before' : ' drop-after') : '';
     const potIdx = goals.findIndex(g => g.id === it.goalId);
@@ -144,7 +163,7 @@ function FlowRow({
             <i>£</i>
             <input
               type="number" inputMode="decimal" placeholder="0"
-              value={it.amount ?? ''}
+              value={it.amount ?? ''} readOnly={!!split} title={split ? 'Added up from the split below' : undefined}
               onChange={e => updateItem(it.id, 'amount', e.target.value)}
             />
           </span>
@@ -168,7 +187,8 @@ function FlowRow({
         <div className="sb-row-sub">
           {more ? (
             <>
-              {(goals.length > 0 || accounts.length > 0) && (
+              {split && <SplitLines lines={split} accounts={accounts} onChange={setSplit} />}
+              {!split && (goals.length > 0 || accounts.length > 0) && (
                 <span className="sb-row-into">
                   <span className="sb-row-arrow">↳ into</span>
                   {goals.length > 0 && (
@@ -198,23 +218,30 @@ function FlowRow({
                       {accounts.map(a => <option key={a.id} value={a.id}>{a.name || 'Account'}</option>)}
                     </select>
                   )}
-                  {isIncome && routed && (
-                    <label className="sb-row-payday">on day
-                      <select value={it.payDay || 1}
-                              onChange={e => updateItem(it.id, 'payDay', parseInt(e.target.value, 10))}>
-                        {Array.from({ length: 28 }, (_, i) => i + 1).map(dd => <option key={dd} value={dd}>{dd}</option>)}
-                      </select>
-                    </label>
+                  {OWNER_SURFACES_IN_BUILD && accounts.length > 0 && (
+                    <button type="button" className="sb-row-more" onClick={() => {
+                      const first = it.accountId || null, acc = accounts.find(a => a.id === first);
+                      setSplit([{ id: uid('l'), accountId: first, amount: it.amount ?? '', ...(isLisa(acc) ? { cap: '', overflowId: null } : null) }]);
+                    }}>split or limit</button>
                   )}
                 </span>
               )}
 
               <span className="sb-row-when">
                 <span className="sb-row-arrow">⏱</span>
-                <label>from<input type="month" value={it.from || ''}
-                                  onChange={e => updateItem(it.id, 'from', e.target.value || null)} /></label>
-                <label>until<input type="month" value={it.until || ''}
-                                   onChange={e => updateItem(it.id, 'until', e.target.value || null)} /></label>
+                <label>from<input type="date" className="sb-field" value={win.start} onChange={e => dates({ start: e.target.value })} /></label>
+                <label>to<input type="date" className="sb-field" value={win.end} onChange={e => dates({ end: e.target.value })} /></label>
+                {routed && it.freq !== 'week' && it.freq !== 'year' && (
+                  <label className="sb-row-payday">paid on
+                    <select className="sb-field" value={it.payDay || ''} onChange={e => {
+                      const own = e.target.value ? Number(e.target.value) : null;
+                      patchItem(it.id, { payDay: own, ...(it.start || it.end ? windowPatch(S, { ...it, payDay: own }, win) : null) });
+                    }}>
+                      <option value="">{payDay ? `pay day (${ORD(payDay)})` : 'the last day'}</option>
+                      {Array.from({ length: 28 }, (_, i) => i + 1).map(dd => <option key={dd} value={dd}>{`the ${ORD(dd)}`}</option>)}
+                    </select>
+                  </label>
+                )}
               </span>
 
               <button
@@ -223,8 +250,8 @@ function FlowRow({
                   // Without accounts on screen, "clear" clears what is on
                   // screen; a stored accountId is not this view's to drop.
                   patchItem(it.id, showAccounts
-                    ? { goalId: null, accountId: null, from: null, until: null }
-                    : { goalId: null, from: null, until: null });
+                    ? { goalId: null, accountId: null, split: null, from: null, until: null, start: null, end: null }
+                    : { goalId: null, from: null, until: null, start: null, end: null });
                   setOpenMore(prev => { const n = new Set(prev); n.delete(it.id); return n; });
                 }}
               >clear</button>
@@ -435,7 +462,7 @@ export default function FlowEditor({ S, update, flow, bills = null, showAccounts
             dropHint={dropHint} dragId={dragId} openMore={openMore}
             setOpenMore={setOpenMore} setDropHint={setDropHint}
             updateItem={updateItem} patchItem={patchItem}
-            removeItem={removeItem} reorder={reorder} showAccounts={showAccounts} />
+            removeItem={removeItem} reorder={reorder} showAccounts={showAccounts} S={S} />
         ))}
 
         {groups.map(g => {
@@ -477,7 +504,7 @@ export default function FlowEditor({ S, update, flow, bills = null, showAccounts
                     dropHint={dropHint} dragId={dragId} openMore={openMore}
                     setOpenMore={setOpenMore} setDropHint={setDropHint}
                     updateItem={updateItem} patchItem={patchItem}
-                    removeItem={removeItem} reorder={reorder} showAccounts={showAccounts} />
+                    removeItem={removeItem} reorder={reorder} showAccounts={showAccounts} S={S} />
                     ))
                     : <div className="sb-group-empty">Drag rows in, or add one.</div>}
                 </div>
@@ -495,6 +522,14 @@ export default function FlowEditor({ S, update, flow, bills = null, showAccounts
         <span className="sb-row-spacer" />
         {trash && <button type="button" className="sb-undo" onClick={undoRemove}>↺ Undo remove</button>}
       </div>
+
+      {showAccounts && accounts.length > 0 && (
+        <DatedPayments payments={(proj.payments || []).filter(Boolean)} accounts={accounts}
+                       onChange={fn => update(prev => ({ ...prev, projection: { items: [], groups: [], horizon, ...prev.projection, payments: fn(((prev.projection || {}).payments || []).filter(Boolean)) } }))} />
+      )}
+      {showAccounts && payDayOf(S) == null && items.some(i => i.accountId || i.goalId || splitOf(i).length) && (
+        <p className="sb-pay-hint">No monthly pay day is marked, so payments count on the last day of the month. Mark it on the Track calendar and they follow it.</p>
+      )}
 
       <div className="sb-flow-foot">
         <span className="sb-eyebrow">Routed into pots</span>

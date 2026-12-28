@@ -22,7 +22,7 @@ function CutTrail({ habit, now }) {
   const ps = periods(habit, now, n);
   const top = Math.max(max + 2, ...ps.map(p => p.used), 3);
   const unit = per === 'month' ? 'mo' : 'wk';
-  const tracked = ps.filter(p => p.tracked && !p.current).length;
+  const tracked = ps.filter(p => p.tracked && !p.current && !p.silent).length;
   const stats = [
     ['On target', `${ps.filter(p => p.onTarget && !p.current).length} / ${tracked}`],
     [per === 'month' ? 'Dry months' : 'Dry weeks', dryTotal(habit, now)],
@@ -35,6 +35,7 @@ function CutTrail({ habit, now }) {
       ? d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
       : `w/c ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
     if (!p.tracked) return `${when}: before the budget`;
+    if (p.silent) return `${when}: nothing logged`;
     return `${when}: ${p.used} day${p.used === 1 ? '' : 's'}${p.current ? ' so far' : p.over ? ', over budget' : p.dry ? ', dry' : ', on target'}`;
   };
   return (
@@ -46,10 +47,10 @@ function CutTrail({ habit, now }) {
            aria-label={`${onTargetTotal(habit, now)} ${per === 'month' ? 'months' : 'weeks'} on target of the last ${ps.length}`}>
         <i className="habit-trail-budget" style={{ bottom: `${(max / top) * 100}%` }}><span>budget {max}</span></i>
         {ps.map(p => {
-          const cls = !p.tracked ? 'is-off' : p.current ? 'is-now' : p.over ? 'is-over' : p.dry ? 'is-dry' : 'is-ok';
+          const cls = !p.tracked || p.silent ? 'is-off' : p.current ? 'is-now' : p.over ? 'is-over' : p.dry ? 'is-dry' : 'is-ok';
           return (
             <div key={p.start} className={`habit-trail-col ${cls}`} title={label(p)}>
-              {p.tracked && p.used === 0 ? <em /> : <b style={{ height: `${(Math.max(p.used, p.tracked ? 0 : 0.15) / top) * 100}%` }} />}
+              {p.tracked && !p.silent && p.used === 0 ? <em /> : <b style={{ height: `${(Math.max(p.used, p.tracked && !p.silent ? 0 : 0.15) / top) * 100}%` }} />}
             </div>
           );
         })}

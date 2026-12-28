@@ -50,8 +50,8 @@ t('just this day', () => {
 t('next pay is strictly after today', () => {
   const S = setPayDay(S0, '2026-11-27', 'month', { now: 1 });
   assert.equal(nextPayDay(S, '2026-11-06'), '2026-11-27');
-  // 27 Dec 2026 is a Sunday → paid Friday 25 Dec.
-  assert.equal(nextPayDay(S, '2026-11-27'), '2026-12-25', 'on pay day, the next one is next month');
+  // 27 Dec 2026 is a Sunday and Friday is Christmas Day → paid Thursday 24 Dec.
+  assert.equal(nextPayDay(S, '2026-11-27'), '2026-12-24', 'on pay day, the next one is next month');
 });
 
 t('before pay: renewals from today up to, not including, pay day', () => {

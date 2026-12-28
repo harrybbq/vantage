@@ -23,6 +23,11 @@
  * than being stamped on open — a new build must never rewrite state as
  * it loads.
  *
+ * ── Not for shares ──────────────────────────────────────────────────
+ * A stocks and shares balance earns no interest. Its rate is an
+ * assumption, so it moves the forecast (forecast.js) and never today's
+ * figure or what is stored (accounts.js isInvested; 27 Dec 2026).
+ *
  * ── Settling ─────────────────────────────────────────────────────────
  * Anything that CHANGES a balance (typing a new one, the monthly plan
  * post paying in, completing a pot drawing it down) goes through
@@ -31,6 +36,9 @@
  * earn interest backdated to March, and a withdrawal would lose the
  * interest the money had already earned.
  */
+
+import { isInvested } from './accounts.js';
+import { isoDay } from './dates.js';
 
 const DAY = 86400000;
 
@@ -57,7 +65,7 @@ export function accountBalance(a, now = Date.now()) {
   const apy = num(a && a.apy);
   const since = Number(a && a.balanceAt) || INTEREST_EPOCH;
   const days = Math.max(0, Math.floor((now - since) / DAY));
-  if (base <= 0 || apy <= 0 || days === 0) return { balance: base, base, earned: 0, days, since };
+  if (base <= 0 || apy <= 0 || days === 0 || isInvested(a)) return { balance: base, base, earned: 0, days, since };
   const balance = base * Math.pow(1 + apy / 100, days / 365);
   return { balance, base, earned: balance - base, days, since };
 }
@@ -73,9 +81,15 @@ export const accountsTotal = (accounts, now = Date.now()) =>
  * The account after a change of `delta` (negative to draw down), with
  * interest-to-date folded in and the clock restarted. Never below zero;
  * rounded to the penny, because it is money and it is stored.
+ *
+ * `balanceAt` is the interest clock and restarts here. Which planned
+ * payments are in the balance is a different question (`countedTo`,
+ * accounts.js): until something has said, it is the day the balance was
+ * last entered, kept now before the clock moves past it.
  */
 export function settleAccount(a, delta = 0, now = Date.now()) {
   const today = balanceNow(a, now);
   const next = Math.max(0, Math.round((today + (Number(delta) || 0)) * 100) / 100);
-  return { ...a, balance: next, balanceAt: now };
+  const upTo = !a.countedTo && Number(a.balanceAt) > 0 ? { countedTo: isoDay(Number(a.balanceAt)) } : null;
+  return { ...a, ...upTo, balance: next, balanceAt: now };
 }

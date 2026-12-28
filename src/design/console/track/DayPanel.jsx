@@ -178,7 +178,7 @@ export default function DayPanel({
             <span className="cx-track-ar-tm cx-num">£</span>
             <span className="cx-track-ar-main">
               <span className="cx-track-ar-t">Pay day</span>
-              <span className="cx-track-ar-s">{freqLabel(pay.freq)}{pay.weekendEarly ? ', Friday before a weekend' : ''}</span>
+              <span className="cx-track-ar-s">{freqLabel(pay.freq)}{pay.weekendEarly ? ', or the working day before' : ''}</span>
             </span>
             <TIcon name="pencil" size={16} className="cx-track-ar-i" />
           </button>

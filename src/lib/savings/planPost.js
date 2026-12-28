@@ -38,7 +38,11 @@
  * Pure. No React, no network.
  */
 import { settleAccount } from './interest.js';
-import { toMonthly, activeAt } from './derive.js';
+import { linesOf } from './rows.js';
+import { listOf, feeds } from './pots.js';
+import { runForecast } from './forecast.js';
+import { monthEnd, ymOf } from './dates.js';
+import { bookPayment, upTo, landPots } from './entries.js';
 import { addContribution } from './contribute.js';
 import { withSnapshot } from './history.js';
 
@@ -72,14 +76,14 @@ const decided = (S, month) => !!(ledgerOf(S).months || {})[month];
 
 /** Rows that send money somewhere other than the current account. */
 export function routedRows(S) {
-  const items = (S && S.projection && S.projection.items) || [];
-  const accounts = (S && S.savingsAccounts) || [];
-  const byId = new Map(accounts.map(a => [a.id, a]));
-  return items.filter(it => {
-    if (it.goalId) return true;
-    const acc = it.accountId ? byId.get(it.accountId) : null;
-    return !!acc;
-  });
+  const items = listOf(S && S.projection && S.projection.items);
+  const known = new Set(listOf(S && S.savingsAccounts).map(a => a.id));
+  return items.filter(it => linesOf(it).some(l => l.goalId || known.has(l.accountId)));
+}
+/** Is there anything here to post from: a routed row, or a dated payment into an account? */
+function hasPlan(S) {
+  const known = new Set(listOf(S && S.savingsAccounts).map(a => a.id));
+  return routedRows(S).length > 0 || listOf(S && S.projection && S.projection.payments).some(p => known.has(p.accountId));
 }
 
 /**
@@ -91,7 +95,7 @@ export function routedRows(S) {
 export function armPlanLedger(prev, now = new Date()) {
   const ledger = ledgerOf(prev);
   if (ledger.from) return prev;
-  if (!routedRows(prev).length) return prev;
+  if (!hasPlan(prev)) return prev;
   return { ...prev, planLedger: { ...ledger, from: monthKey(now), months: ledger.months || {} } };
 }
 
@@ -108,41 +112,43 @@ export function duePlanMonth(S, now = new Date()) {
   const month = prevMonth(monthKey(now));
   if (month < ledger.from) return null;
   if (decided(S, month)) return null;
-  if (!routedRows(S).length) return null;
+  if (!hasPlan(S)) return null;
   return month;
 }
 
 /**
- * What the plan says moved in `month`.
+ * What the plan says moved in `month`, one row an account: splits, caps,
+ * overflow and dated payments worked out by the forecast itself
+ * (forecast.js), and a Lifetime ISA's government bonus when one arrived.
  *
- * A row naming both a pot and one of that pot's own accounts is ONE
- * movement, not two — the same dedupe routedFor makes, for the same
- * reason: counting it twice would double every figure it touched.
+ * A payment the balance already holds is left out: an account whose
+ * figure was typed in after pay day has it, and posting it again would
+ * count it twice.
+ *
+ * A row naming both a pot and an account is ONE movement, not two.
  */
 export function proposePlanPosts(S, month, now = new Date()) {
   if (!month) return [];
-  const accounts = (S && S.savingsAccounts) || [];
-  const goals = (S && S.savings) || [];
-  const byAccount = new Map(accounts.map(a => [a.id, a]));
-  const byGoal = new Map(goals.map(g => [g.id, g]));
-  const m = monthOffset(month, now);
-
+  const byAccount = new Map(listOf(S && S.savingsAccounts).map(a => [a.id, a]));
+  const byGoal = new Map(listOf(S && S.savings).map(g => [g.id, g]));
+  const at = now instanceof Date ? now.getTime() : now;
+  const toPot = feeds(S, at);
   const out = [];
-  for (const it of routedRows(S)) {
-    if (!activeAt(it, m, now)) continue;
-    const amount = Math.round(toMonthly(it.amount, it.freq) * 100) / 100;
+  for (const e of runForecast(S, { now: at, months: 0, only: true, postMonth: month }).log) {
+    if (ymOf(e.date) !== month) continue;
+    const amount = Math.round(e.amount * 100) / 100;
     if (!(amount > 0)) continue;
-    const account = it.accountId ? byAccount.get(it.accountId) : null;
-    const goalId = it.goalId || (account && account.goalId) || null;
+    const account = e.accountId ? byAccount.get(e.accountId) : null;
     // A completed pot takes no more contributions; money routed through
     // an account still lands in the account.
-    const hit = goalId ? byGoal.get(goalId) : null;
+    const hit = byGoal.get(e.goalId || (account && toPot[account.id]));
     const goal = hit && !hit.completedAt ? hit : null;
-    if (!goal && !account) continue;        // routed at something deleted or finished
+    if (!goal && !account) continue;
+    const own = e.source === 'gov' || e.source === 'over' ? `${e.itemId}.${e.accountId}` : e.itemId;
     out.push({
-      itemId: it.id,
-      label: it.label || 'Untitled',
-      amount,
+      itemId: `${own}${e.lineId ? `.${e.lineId}` : ''}${e.over ? '.over' : ''}`,
+      label: e.over ? `${e.label || 'Untitled'}, over the limit` : e.label || 'Untitled',
+      amount, date: e.date, source: e.source,
       goalId: goal ? goal.id : null,
       goalName: goal ? goal.name : null,
       accountId: account ? account.id : null,
@@ -197,9 +203,7 @@ export function applyPlanPosts(prev, month, rows, now = Date.now(), { accounts: 
     }
 
     // The account is where the money physically sits; the pot is what
-    // it is for. A row that names an account moves both, and a row that
-    // names only a pot moves only the pot — which is exactly how the
-    // two were modelled when accounts were linked to pots.
+    // it is for. The proposal names both, so both move.
     if (useAccounts && row.accountId) {
       const accounts = next.savingsAccounts || [];
       const idx = accounts.findIndex(a => a.id === row.accountId);
@@ -208,7 +212,9 @@ export function applyPlanPosts(prev, month, rows, now = Date.now(), { accounts: 
         // Interest earned so far is folded in before the deposit, and the
         // clock restarts — so the new money earns from today, not from
         // whenever the balance was last typed (see savings/interest).
-        nextAccounts[idx] = settleAccount(accounts[idx], amount, now);
+        // From here it holds everything planned up to the end of `month`.
+        const paid = settleAccount(upTo(accounts[idx], monthEnd(month)), amount, now);
+        nextAccounts[idx] = row.source === 'gov' ? paid : bookPayment(paid, amount, row.date || monthEnd(month));
         next = { ...next, savingsAccounts: nextAccounts };
         touched = true;
       }
@@ -232,7 +238,7 @@ export function applyPlanPosts(prev, month, rows, now = Date.now(), { accounts: 
   if (!useAccounts) return closed;
   // The post closes `month`, so the balances after it are that month's
   // end — stamped as its savings snapshot (lib/savings/history).
-  return withSnapshot(closed, now, month);
+  return landPots(prev, withSnapshot(closed, now, month), now);
 }
 
 /** Decide the month by deciding nothing moved. Recorded, so it is not

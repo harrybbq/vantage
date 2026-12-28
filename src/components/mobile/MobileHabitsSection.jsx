@@ -41,7 +41,7 @@
 
 import { useState, useEffect } from 'react';
 import { strikeState, replenishLabel } from '../../lib/habits/strikes';
-import { toggleUse } from '../../lib/habits/cutdown';
+import { toggleUse, answerNone } from '../../lib/habits/cutdown';
 import { nextTarget } from '../../lib/habits/road';
 import { habitView, shortSpan, resetsLabel } from '../../lib/habits/view';
 import HabitRunner, { stageForDays } from '../habits/HabitRunner';
@@ -141,7 +141,7 @@ function MobileHabitCard({ habit, update, onShowCoinToast, onOpenModal }) {
         )}
       </div>
 
-      {v.cut && <CutWeek habit={habit} now={now} onToggle={toggleDay} />}
+      {v.cut && <CutWeek habit={habit} now={now} onToggle={toggleDay} onNone={() => update(prev => answerNone(prev, habit.id))} />}
 
       {/* The action, directly under the clock it resets — allowance/count
           + the button. It used to be the card's last row, under the lane,

@@ -21,12 +21,16 @@
  * Pure apart from `Date.now()`. No React, no network.
  */
 import {
-  money, potTotals, flowTotals, flowSections, cashSeries,
+  money, potTotals, flowTotals, flowSections, cashSeries, savingsSeries, loosePots,
   toMonthly, potColor, sectionColor,
 } from '../savings/derive.js';
 import { subsStats, daysUntil } from '../money/recurring.js';
 import { balanceNow } from '../savings/interest.js';
 import { livePots } from '../savings/completePot.js';
+import { potsNow } from '../savings/pots.js';
+import { forecastOf } from '../savings/forecast.js';
+import { isRouted } from '../savings/rows.js';
+import { isInvested } from '../savings/accounts.js';
 import { strikeState } from '../habits/strikes.js';
 import { isCut, current as cutCurrent } from '../habits/cutdown.js';
 import { habitElapsed, runnerDays, cutHeadline, slipsByWeek, longestRunMs } from '../habits/progress.js';
@@ -110,7 +114,7 @@ const savingsBlocks = {
   total(S) {
     const goals = livePots(S.savings);
     if (!goals.length) return EMPTY_HERO('TOTAL SAVED', 'No pots yet');
-    const t = potTotals(goals, S.projection?.items || [], S.savingsAccounts || []);
+    const t = potTotals(S);
     const monthly = t.routed;
     return {
       d: {
@@ -129,7 +133,7 @@ const savingsBlocks = {
   },
 
   pots(S, opts) {
-    let goals = livePots(S.savings);
+    let goals = livePots(potsNow(S));
     if (opts?.picks?.length) goals = goals.filter(g => opts.picks.includes(g.id));
     if (opts?.count) goals = goals.slice(0, Math.max(1, opts.count));
     if (!goals.length) {
@@ -150,9 +154,11 @@ const savingsBlocks = {
     const goals = livePots(S.savings);
     const { monthly: bills } = subsStats({ subscriptions: S.subscriptions });
     const flow = flowTotals(items, goals, S.savingsAccounts || [], new Date(), bills);
-    const t = potTotals(goals, items, S.savingsAccounts || []);
+    const t = potTotals(S);
     const horizon = 24;
-    const cash = cashSeries(t.saved, items, horizon, new Date(), bills);
+    // Cash and savings together, less each pot when it pays out.
+    const sav = savingsSeries(forecastOf(S), horizon);
+    const cash = cashSeries(loosePots(t), items, horizon, new Date(), bills).map((v, m) => v + (sav[m] || 0));
     const end = cash[cash.length - 1];
     return {
       d: {
@@ -176,11 +182,11 @@ const savingsBlocks = {
     if (!list.length) return EMPTY_LIST('ACCOUNTS', 'No accounts added');
     const rows = list.slice(0, 6).map(a => ({
       n: a.name || 'Account',
-      m: a.apy ? `${a.apy}%` : '',
+      m: a.apy ? `${a.apy}%${isInvested(a) ? ' assumed' : ''}` : '',
       mc: 'var(--em)',
       v: money(balanceNow(a)),
     }));
-    const best = list.reduce((b, a) => Math.max(b, parseFloat(a.apy) || 0), 0);
+    const best = list.filter(a => !isInvested(a)).reduce((b, a) => Math.max(b, parseFloat(a.apy) || 0), 0);
     return {
       d: {
         head: 'ACCOUNTS', headR: '', headRs: '', rows,
@@ -261,7 +267,7 @@ const savingsBlocks = {
   plan(S) {
     const items = S.projection?.items || [];
     const goals = livePots(S.savings);
-    const routed = items.filter(i => i.kind === 'expense' && (i.goalId || i.accountId));
+    const routed = items.filter(i => i.kind === 'expense' && isRouted(i));
     if (!routed.length) {
       return { d: { eyebrow: 'MONTHLY PLAN', right: '', title: 'Nothing routed yet',
                     chips: [{ t: 'Set a standing amount in Savings', ghost: true }],
@@ -527,7 +533,7 @@ const holidayBlocks = {
     }
     // Savings pots are the owner's only: anyone else sees the budgets alone.
     const money = moneyNow();
-    const goals = money ? livePots(S.savings) : [];
+    const goals = money ? livePots(potsNow(S)) : [];
     const items = bars(trips.slice(0, 5).map((h, i) => {
       const budget = Number(h.budget) || 0;
       const pot = goals.find(g => g.id === h.savingsGoalId);

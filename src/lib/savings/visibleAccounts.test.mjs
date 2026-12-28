@@ -10,6 +10,7 @@ import {
 } from './visibleAccounts.js';
 import { potTotals, flowTotals, cashSeries, savingsSeries, derivePot } from './derive.js';
 import { completePot, undoCompletePot, planPotCompletion } from './completePot.js';
+import { runForecast } from './forecast.js';
 import { applyPlanPosts, proposePlanPosts, routedRows } from './planPost.js';
 
 let n = 0;
@@ -66,6 +67,9 @@ const heavy = () => ({
   const plain = [{ id: 'a', kind: 'income', amount: 1 }];
   ok(visibleItems(plain, false) === plain, 'nothing routed to an account: same array back');
   eq(visibleItems(undefined, false), [], 'no rows: empty');
+  const split = [{ id: 's', kind: 'expense', amount: 5, split: [{ id: 'l', accountId: 'isa', amount: 5 }] }];
+  eq(visibleItems(split, false), [{ id: 's', kind: 'expense', amount: 5 }], 'a split across accounts is dropped the same way');
+  ok(split[0].split.length === 1, 'and stays in state');
 }
 
 // ── savingsView ──
@@ -95,18 +99,21 @@ const heavy = () => ({
   eq(flow.routed, 250, 'only rows naming a pot are routed');
   const cash = cashSeries(1000, items, 3, NOW, 0);
   eq(cash[1] - cash[0], 3100 - 1750, 'the cash line gets the bonus that used to go to an account');
-  eq(savingsSeries(V.savingsAccounts, items, 3, NOW), [0, 0, 0, 0], 'no savings line to speak of');
-  const house = derivePot(V.savings[0], items, V.savingsAccounts, NOW);
+  const f = runForecast(V, { now: T, months: 12 });
+  eq(savingsSeries(f, 3), [0, 0, 0, 0], 'no savings line to speak of');
+  const house = derivePot(V.savings[0], V, f, NOW);
   eq(house.routed, 200, 'the ISA order no longer reaches the pot through its account');
   eq(house.accounts, [], 'a pot is held in no accounts');
-  const t = potTotals(V.savings, items, V.savingsAccounts, NOW);
+  eq(house.current, 8000, 'and holds what was added to it');
+  const t = potTotals(V, f, NOW);
   ok(Number.isFinite(t.routed) && Number.isFinite(t.pct), 'no NaN in the headline');
 
   // And the owner's numbers are exactly the unfiltered ones.
   const O = savingsView(S, true);
   eq(flowTotals(O.projection.items, O.savings, O.savingsAccounts, NOW, 0),
      flowTotals(S.projection.items, S.savings, S.savingsAccounts, NOW, 0), 'owner: unchanged');
-  eq(derivePot(S.savings[0], O.projection.items, O.savingsAccounts, NOW).routed, 500, 'owner: ISA order still reaches the house pot');
+  eq(derivePot(S.savings[0], O, runForecast(O, { now: T, months: 12 }), NOW).current, 12000, 'owner: the pot is what its ISA holds');
+  eq(derivePot(S.savings[0], O, runForecast(O, { now: T, months: 12 }), NOW).routed, 500, 'owner: ISA order still reaches the house pot');
 }
 
 // ── Plan post: pots only, accounts untouched ──
@@ -124,7 +131,10 @@ const heavy = () => ({
   // Defensive: a row that DOES name an account is still pots-only.
   const sneaky = applyPlanPosts(S, '2026-09', [{ itemId: 'toIsa', amount: 300, accountId: 'isa', goalId: null }], T, { accounts: false });
   ok(sneaky.savingsAccounts === S.savingsAccounts, 'accountId on a row is ignored with accounts off');
-  // Owner path unchanged.
+  // The owner's balances were typed in on 15 October, after September's
+  // pay day: September is in them, and only the pot with no account is asked.
+  eq(proposePlanPosts(S, '2026-09', NOW).map(r => r.itemId), ['toCar'], 'a payment already in a typed balance is not proposed again');
+  S.savingsAccounts.forEach(a => { a.balanceAt = new Date(2026, 8, 10).getTime(); });
   const own = applyPlanPosts(S, '2026-09', proposePlanPosts(S, '2026-09', NOW), T);
   ok(own.savingsAccounts !== S.savingsAccounts, 'owner: accounts move as before');
 }
@@ -134,7 +144,7 @@ const heavy = () => ({
   const S = heavy();
   const before = JSON.stringify({ a: S.savingsAccounts, h: S.savingsHistory });
   const p = planPotCompletion(S, 'car', T, { accounts: false });
-  eq([p.draws, p.drainable, p.short], [[], 0, 5000], 'the plan draws on nothing');
+  eq([p.draws, p.payers, p.short], [[], 0, 5000], 'the plan draws on nothing');
   const done = completePot(S, 'car', T, { accounts: false });
   ok(done.savingsAccounts === S.savingsAccounts, 'complete: accounts are the same array');
   ok(done.savingsHistory === S.savingsHistory, 'complete: no snapshot');
@@ -147,6 +157,7 @@ const heavy = () => ({
 
   // A pot completed with draws BEFORE the gate: undo as a non-owner
   // refunds nothing and keeps the record of what was drawn.
+  S.savings[1].payFrom = ['easy'];
   const drawn = completePot(S, 'car', T);
   const easyAfter = drawn.savingsAccounts.find(a => a.id === 'easy');
   const reopened = undoCompletePot(drawn, 'car', T + 1, { accounts: false });

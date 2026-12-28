@@ -28,7 +28,7 @@ export default function PayDayFields({ date, onDate, freq, onFreq, weekendEarly,
       {freq === 'month' && (
         <label className="payday-check">
           <input type="checkbox" checked={weekendEarly} onChange={e => onWeekendEarly(e.target.checked)} />
-          <span>If it lands on a weekend, I’m paid the Friday before</span>
+          <span>If it lands on a weekend or bank holiday, I’m paid the working day before</span>
         </label>
       )}
       <p className="payday-note">

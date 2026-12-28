@@ -14,6 +14,7 @@
  * The projection maths lives in lib/body/goal.js so it can be reasoned
  * about (and asserted on) without a browser.
  */
+import { potsNow } from '../../lib/savings/pots';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { bodyGoalPlan, refusalCopy, sessionsPerWeek, trainingCadence, trainingTrackers, summariseIntake } from '../../lib/body/goal';
@@ -687,7 +688,7 @@ export function pinnableGoals(S, hasPro = false) {
   }
 
   // Savings goals are the owner's only (lib/money/gate.js). A stored pin is kept, just not drawn.
-  for (const g of (moneyNow() ? (S.savings || []) : [])) {
+  for (const g of (moneyNow() ? potsNow(S) : [])) {
     if (!(g.target > 0)) continue;
     const pct = Math.max(0, Math.min(100, Math.round(((g.current || 0) / g.target) * 100)));
     out.push({

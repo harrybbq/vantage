@@ -47,6 +47,7 @@ html[data-design="console"] .cx-ht-marks i.is-slip { height: calc(4px * var(--u)
 html[data-design="console"] .cx-ht-marks.is-periods i { width: calc(12px * var(--u)); }
 html[data-design="console"] .cx-ht-marks.is-periods i.is-slip { background: var(--cx-danger); height: 100%; opacity: .75; }
 html[data-design="console"] .cx-ht-marks i.is-dry { background: var(--cx-gold); }
+html[data-design="console"] .cx-ht-marks i.is-quiet { background: none; box-shadow: inset 0 0 0 1px var(--cx-line-strong); opacity: 1; }
 
 html[data-design="console"] .cx-ht-act { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: var(--cx-sp-8); width: calc(196px * var(--u)); box-sizing: border-box; padding: var(--cx-sp-12) var(--cx-sp-20) var(--cx-sp-12) 0; }
 html[data-design="console"] .cx-ht-slip.is-on { border-color: var(--hc); color: var(--hc); }
@@ -101,6 +102,7 @@ html[data-design="console"] .cx-ht-bars i.is-now { background: var(--hc); }
 html[data-design="console"] .cx-ht-bars i.is-now.is-best { background: var(--cx-gold); box-shadow: inset 0 0 0 1.5px var(--hc); }
 html[data-design="console"] .cx-ht-bars i.is-over { background: var(--cx-danger); opacity: .8; }
 html[data-design="console"] .cx-ht-bars i.is-dry { background: var(--cx-gold); opacity: .75; }
+html[data-design="console"] .cx-ht-bars i.is-quiet { background: var(--cx-line-strong); }
 html[data-design="console"] .cx-ht-barcap { margin-top: var(--cx-sp-4); color: var(--cx-muted); font-size: var(--cx-fs-12); line-height: var(--cx-lh-12); }
 html[data-design="console"] .cx-ht-facts { margin: var(--cx-sp-12) 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cx-sp-12); }
 html[data-design="console"] .cx-ht-facts div { display: flex; flex-direction: column; min-width: 0; }
@@ -180,6 +182,16 @@ html[data-design="console"] .cx-ht-lane.is-phone .cx-ht-urge-acts .cx-btn:not(.c
   html[data-design="console"] .cx-ht-urge { grid-template-columns: auto minmax(0, 1fr); }
   html[data-design="console"] .cx-ht-urge-acts { grid-column: 1 / -1; }
 }
+
+/* ── A closed week with nothing in it: was that none? ── */
+html[data-design="console"] .cx-ht-ask {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cx-sp-8) var(--cx-sp-16);
+  padding: var(--cx-sp-8) var(--cx-sp-20); border-top: 1px solid var(--cx-line); background: var(--cx-s2);
+}
+html[data-design="console"] .cx-ht-ask p { margin: 0; flex: 1 1 calc(220px * var(--cx-ui, 1)); min-width: 0; color: var(--cx-text); font-size: var(--cx-fs-15); line-height: var(--cx-lh-15); }
+html[data-design="console"] .cx-ht-ask p span { color: var(--cx-muted); }
+html[data-design="console"] .cx-ht-ask-acts { display: flex; gap: var(--cx-sp-8); }
+html[data-design="console"] .cx-ht-lane.is-phone .cx-ht-ask { padding: var(--cx-sp-12) var(--cx-sp-16); }
 
 /* ── Missed days, taking a slip back, folding one away ── */
 html[data-design="console"] .cx-ht-missed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--cx-sp-8) var(--cx-sp-32); }

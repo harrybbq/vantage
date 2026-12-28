@@ -28,7 +28,7 @@
  *
  * Pure. No React, no network.
  */
-import { toMonthly } from '../savings/derive.js';
+import { toMonthly } from '../savings/rows.js';
 
 export { toMonthly };
 
