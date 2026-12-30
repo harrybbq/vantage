@@ -10,9 +10,17 @@ Build → verify → commit → push → create PR (`harrybbq/vantage`, base `ma
 **Both themes are free.** Cream and Dark OS ship to everyone — charging
 for the good-looking one meant every new account met the weaker version
 of the app first. Pro earns its money on **limits, customisation and
-widget count**: accent colour schemes stay Pro, the caps stay Pro, the
-wider widget set stays Pro. When adding anything, ask which side of that
-line it falls on — looks are free, *more* is paid.
+widget count**: the caps stay Pro, the wider widget set stays Pro. When
+adding anything, ask which side of that line it falls on: a finished
+look is free, *more* looks are paid.
+
+**Colours (owner, 2026-12-30):** Forest Green, Ocean Blue and Slate are
+free. Teal, Crimson, Indigo, Amber, Magenta, Steel and a pair of your own
+are Pro. Purple, Sunset, Rose, Moss, Lagoon and Ultramarine are earned by
+prestige and never sold; an account that had Pro before `EARNED_ONLY_FROM`
+(`lib/ratings/prestigeRewards.js`) keeps the first three. Rating points,
+league places, your own data, safety and being able to read the app are
+never sold either.
 
 Theme ids keep their legacy `-pro` suffix (`cream-pro`, `dark-os`)
 because they are what `S.theme` holds; only the labels changed. The
@@ -171,6 +179,32 @@ against it.
   leave the owner-only bundle, which is compiled out of the native build.
 - The wider purpose statement (the OVR rating as the spine) is still a
   candidate, not a decision.
+
+## The climb: the third design (owner, 2026-12-30)
+Chosen from mock-ups (https://claude.ai/artifact/QwXp6e8astGi23sDDptnEf,
+which also holds the design's source for the pages not built yet, in
+`source/`). `src/design/climb/README.md` has its rules; read it first.
+- **Three designs live side by side** (`S.design`: `classic`, `console`,
+  `climb`), and only the owner can switch (Settings › Appearance). The
+  owner: "dont delete the current design when implementing the new one.
+  allow me to toggle". So never edit `design/console/` for the climb.
+- `CLIMB_FROM` in `lib/design/design.js` opens it to accounts created
+  from that moment. It is null: setting it starts the friends' test, and
+  that is the owner's call. So is `on` in `lib/billing/priceTest.js`
+  (£4.99 a month or £29.99 a year, a question only, no payment).
+- **Order agreed:** the Hub, looks, the rating and the first evening
+  (built), then the friends' test, then Calendar, Goals, Rewards, Food,
+  Vitals, Habits, People, League, Honours, the moments, sign-in and "Your
+  climb" (this month free, the year free to look at, saving and printing
+  it with Pro). Until a page is drawn it is the console's, dyed by
+  `climb/pages.css`; when it is, its part of that file goes.
+- Agreed with it, for those pages: a day that has not happened cannot be
+  ticked, reporting someone in a group is one link under the list, no
+  confetti for a reward, an honour's medal has the second colour on top.
+- **A background picture per page** (all designs): `lib/backgrounds/
+  pages.js`. A page shows its own picture, else its route's. New pictures
+  are squeezed to about 120 kB, 1.5 MB in all; saved ones are never
+  touched again.
 
 ## The smaller app (decided 2026-11-12)
 Accounts created from `SMALLER_APP_FROM` (`lib/account/cohort.js`) get
