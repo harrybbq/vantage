@@ -3,6 +3,7 @@ import { DEFAULT_STATE } from '../data/initialState';
 import { supabase } from '../lib/supabase';
 import { mergeState, sameValue } from '../lib/state/merge';
 import { hasMeaningfulData, looksLikeFactoryDefault, meaningfulEvidence } from '../lib/state/meaningful';
+import { writePending as putPending, readPending as takePending, clearPending as dropPending } from '../lib/state/pending';
 import { reportError } from '../lib/telemetry/reportError';
 
 // Keys that are only relevant to the current session — never persisted
@@ -405,40 +406,18 @@ function writeBackup(userId, state) {
  * Full state, not the slim backup: this one becomes the basis of a
  * write, and the slim copy has no photo and no backgrounds.
  */
-const PENDING_PREFIX = 'vb4_pending:';
+const storage = () => { try { return window.localStorage; } catch { return null; } };
 
 function writePending(userId, state, baseUpdatedAt) {
   if (!userId || !state) return;
-  try {
-    localStorage.setItem(
-      PENDING_PREFIX + userId,
-      JSON.stringify({ ts: Date.now(), baseUpdatedAt: baseUpdatedAt || null, state: stripForSave(state) }),
-    );
-  } catch {
-    // Quota or serialisation failure. No worse off than before this
-    // existed, and never a reason to break the hide handler.
-  }
+  // Too big for what storage has left: the pictures cache goes first, then
+  // the edit is kept without its backgrounds (lib/state/pending.js).
+  putPending(storage(), userId, { state: stripForSave(state), baseUpdatedAt: baseUpdatedAt || null, ts: Date.now() },
+    () => localStorage.removeItem(VISUALS_PREFIX + userId));
 }
 
-function readPending(userId) {
-  if (!userId) return null;
-  try {
-    const raw = localStorage.getItem(PENDING_PREFIX + userId);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    // Same shape check the loader uses — a pending snapshot missing
-    // `profile` is the partial-write shape and must never be replayed.
-    if (parsed?.state && typeof parsed.state === 'object' && 'profile' in parsed.state) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function clearPending(userId) {
-  if (!userId) return;
-  try { localStorage.removeItem(PENDING_PREFIX + userId); } catch { /* nothing to do */ }
-}
+const readPending = (userId, cloud) => takePending(storage(), userId, cloud);
+const clearPending = userId => dropPending(storage(), userId);
 
 export function readBackup(userId) {
   if (!userId) return null;
@@ -684,7 +663,7 @@ export function useVisionBoardState(userId) {
         // Deliberately after the clear above: that block exists to
         // discard anything built on the slim optimistic paint, and it
         // would discard this too if this ran first.
-        const pending = readPending(userId);
+        const pending = readPending(userId, result.raw);
         if (pending) {
           // The base is the cloud copy ONLY when the snapshot is known
           // to have been taken against this exact version.

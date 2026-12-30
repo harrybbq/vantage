@@ -10,7 +10,7 @@ const ok = (c, m) => { assert.ok(c, m); n++; };
 
 const ME = 'user-a';
 const all = [
-  'vb4_backup:user-a', 'vb4_visuals:user-a', 'vb4_pending:user-a', 'vb4_seen_user:user-a',
+  'vb4_backup:user-a', 'vb4_visuals:user-a', 'vb4_pending:user-a', 'vb4_pending_lite:user-a', 'vb4_seen_user:user-a',
   'vb4_backup:user-b', 'vb4_pending:user-b', 'vb4_seen_user:user-b',
   'vb4_state', 'vb4_photo', 'vb4_bg', 'vb4_weather_cache', 'vb4_streak_dismissed',
   'vb4_appPreview:https://example.com', 'vb_habit_view_h1', 'vb_habit_urge', 'vb_habits_open',
@@ -20,7 +20,7 @@ const all = [
 
 {
   const out = keysToClear(all, { userId: ME });
-  for (const k of ['vb4_backup:user-a', 'vb4_visuals:user-a', 'vb4_pending:user-a', 'vb4_weather_cache', 'vb4_streak_dismissed',
+  for (const k of ['vb4_backup:user-a', 'vb4_visuals:user-a', 'vb4_pending:user-a', 'vb4_pending_lite:user-a', 'vb4_weather_cache', 'vb4_streak_dismissed',
     'vb4_appPreview:https://example.com', 'vb_habit_view_h1', 'vb_habit_urge', 'vb_habits_open']) {
     ok(out.includes(k), `sign-out clears ${k}`);
   }
