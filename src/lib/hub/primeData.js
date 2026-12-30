@@ -45,6 +45,7 @@ import { visitedCountries, countryForTrip, ALL_COUNTRIES } from '../holiday/dest
 import { upcomingNew, visitedSummary } from '../holiday/visited.js';
 import { trackerDone } from '../trackers/done.js';
 import { moneyNow } from '../money/gate.js';
+import { RATING_IDS, ratingName } from '../ratings/names.js';
 // The budget block has a flag called money; the formatter keeps its own name there.
 const fmtMoney = n => money(n);
 
@@ -466,10 +467,10 @@ const achievementBlocks = {
       return { d: { items: bars([['No honours yet', 0, PALETTE[2], '', 'keep logging']]) },
                s: { fl: 'HONOURS', fv: 'none yet' } };
     }
-    const cats = ['brain', 'fitness', 'social'];   // Finance left the rating (2026-12-14)
+    const cats = RATING_IDS;   // Finance left the rating (2026-12-14)
     const r = S.ratings || {};
     const items = bars(cats.map((c, i) => [
-      c.charAt(0).toUpperCase() + c.slice(1),
+      ratingName(c),
       clampPct(((r[c] || 1) / 99) * 100),
       PALETTE[i],
       '',

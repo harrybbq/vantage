@@ -11,6 +11,7 @@
  */
 
 import SelfCheck from './SelfCheck';
+import { ratingName } from '../lib/ratings/names';
 
 const TEST_VERSION = 1;
 
@@ -108,8 +109,8 @@ export default function SocialCheck({ S, update, onClose }) {
       questions={QUESTIONS}
       eyebrow="SOCIAL CHECK"
       completeEyebrow="SOCIAL SKILLS SELF-CHECK · COMPLETE"
-      feedsLabel="feeds your Social rating"
-      resultBlurb="This isn't a psychological assessment — it's a one-off snapshot of basic interpersonal-skills knowledge used to seed the Social category of your OVR."
+      feedsLabel={`feeds your ${ratingName('social')} number`}
+      resultBlurb="This isn't a psychological assessment, only a one-off snapshot of basic interpersonal-skills knowledge."
     />
   );
 }

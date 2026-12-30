@@ -40,8 +40,8 @@ import {
   pathsOf, stepIndexFor, stateOf, parentsOf, childrenOf,
   mapLayout,
 } from '../../lib/achievements/pathPlayer';
+import { ratingName } from '../../lib/ratings/names';
 
-const CATS = { finance: 'Finance', fitness: 'Fitness', brain: 'Brain', social: 'Social', general: 'General' };
 const WORD = { completed: 'done', locked: 'locked', active: 'open' };
 
 export default function PathPlayer({
@@ -268,7 +268,8 @@ export default function PathPlayer({
               <span className="ppl-state-dot" aria-hidden="true" />
               <span className="ppl-state">{WORD[curState]}</span>
               <span className="ppl-meta-gap" />
-              {cur?.category && <span className="ppl-cat">{CATS[cur.category] || cur.category}</span>}
+              {/* A category chosen before 2026-12-30, when goals had one. */}
+              {cur?.category && cur.category !== 'general' && <span className="ppl-cat">{ratingName(cur.category)}</span>}
               {!!cur?.coins && <span className="ppl-coins"><span aria-hidden="true">⬡</span>{cur.coins}</span>}
             </div>
             <button

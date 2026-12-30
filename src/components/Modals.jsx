@@ -28,6 +28,8 @@ import {
   emptyHolidayForm, HolidayTabBar, BasicsFields, ItineraryFields, BudgetFields, HOLIDAY_TABS,
 } from './holiday/HolidayFormTabs';
 import { ask } from '../lib/ask';
+import { ratingName } from '../lib/ratings/names';
+import { GOALS_A_WEEK, GOAL_AGE_DAYS } from '../lib/ratings/rules';
 
 /**
  * ImageField — URL input plus, on mobile, a photo-library picker.
@@ -300,33 +302,33 @@ const PRESET_EMOJIS = [
   '🤝','📈','🍎','⚽','🎵','🧗','🦋','🌱','🔥','👑',
 ];
 
-// Ranked-category options (F5 Sprint 3). Stored on each achievement
-// and tracker; powers the per-category rating in src/lib/ratings.
-const CATEGORY_OPTIONS = [
-  { id: 'general', label: 'General',  desc: 'Not tied to a category — won\'t count toward ratings.' },
-  { id: 'brain',   label: 'Brain',    desc: 'Knowledge, cognition, learning.' },
-  // Finance left the rating on 2026-12-14: offered only to an item that
-  // already has it, so editing one never silently changes its category.
-  { id: 'finance', label: 'Finance',  desc: 'No longer counts toward ratings.', retired: true },
-  { id: 'fitness', label: 'Fitness',  desc: 'Movement, health, physical practice.' },
-  { id: 'social',  label: 'Social',   desc: 'Friends, connection, community.' },
-];
-
-function CategoryPicker({ value, onChange }) {
+/**
+ * What a tracker counts toward besides Track (lib/ratings/rules.js). Every
+ * tracker counts toward Track, with nothing to choose; this is for the ones
+ * that are about your health or other people, whose tick is shared with that
+ * number. Tapping the chosen one again clears it. Stored as `category`, with
+ * the ids it always had: 'general' for neither.
+ *
+ * Goals had this picker too, until 2026-12-30. A finished goal counts toward
+ * Track whatever it is about, so there is nothing to pick; the category an
+ * older one was given stays on it.
+ */
+function AlsoCountsFor({ value, onChange }) {
+  const on = value === 'fitness' || value === 'social' ? value : null;
   return (
     <div className="fg">
-      <label>Category</label>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {CATEGORY_OPTIONS.filter(c => !c.retired || value === c.id).map(c => {
-          const active = (value || 'general') === c.id;
+      <label id="also-counts-for">Also counts for</label>
+      <div role="group" aria-labelledby="also-counts-for" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {['fitness', 'social'].map(id => {
+          const active = on === id;
           return (
             <button
-              key={c.id}
+              key={id}
               type="button"
-              onClick={() => onChange(c.id)}
-              title={c.desc}
+              aria-pressed={active}
+              onClick={() => onChange(active ? 'general' : id)}
               style={{
-                padding: '6px 12px', borderRadius: 6,
+                padding: '6px 16px', minHeight: 44, borderRadius: 6,
                 fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)',
                 letterSpacing: 0.6, fontWeight: 600,
                 cursor: 'pointer',
@@ -335,12 +337,12 @@ function CategoryPicker({ value, onChange }) {
                 color: active ? 'var(--em-text)' : 'var(--text)',
                 transition: 'all .12s',
               }}
-            >{c.label}</button>
+            >{ratingName(id)}</button>
           );
         })}
       </div>
       <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: 6 }}>
-        {(CATEGORY_OPTIONS.find(c => c.id === (value || 'general')) || {}).desc}
+        {on ? `Each tick is shared between ${ratingName('brain')} and ${ratingName(on)}.` : `Every tick counts toward ${ratingName('brain')}.`}
       </div>
     </div>
   );
@@ -452,7 +454,7 @@ function linkForSave(draft, prevLink, now = Date.now()) {
 }
 
 function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
-  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', link: null });
   function submit() {
     if (!form.name) return;
     const link = linkForSave(form.link, null);
@@ -466,10 +468,10 @@ function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
       y: 40 + Math.random() * 260,
       completed: false,
       coins: clampCoins(form.coins),
-      category: form.category || 'general',
+      category: 'general',
       createdAt: Date.now(),
     });
-    setForm({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+    setForm({ name: '', desc: '', icon: '', coins: '', link: null });
     onClose('addAchievementModal');
   }
   return (
@@ -497,15 +499,14 @@ function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
         <input type="text" placeholder="Or type a custom emoji…" maxLength={2} value={form.icon} onChange={e => setForm(f => ({ ...f, icon: e.target.value }))} />
       </div>
       <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" placeholder="e.g. 50" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per achievement.</span></div>
-      <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
       <TrackerLinkFields trackers={trackers} value={form.link} onChange={link => setForm(f => ({ ...f, link }))} />
       {/* The spacing rule, stated at the moment it starts applying.
           Hiding it made the rating feel arbitrary to anyone who noticed
           their completions weren't moving it. */}
       <div className="ach-rule-note">
-        Coins pay out the moment you complete this. Rating credit starts
-        7 days after you create it — the first 8 count in full, and each
-        one after that is worth a little less.
+        Coins pay out the moment you complete this. Finish it at least
+        {' '}{GOAL_AGE_DAYS} days after you make it and it is worth three days of
+        {' '}{ratingName('brain')} on your rating too, up to {GOALS_A_WEEK} goals a week.
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addAchievementModal')}>Cancel</button>
@@ -523,7 +524,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
   const achId = isOpen ? openId.split(':')[1] : null;
   const ach = achId ? (achievements || []).find(a => a.id === achId) : null;
 
-  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', link: null });
 
   // Sync form when the target achievement changes (i.e. modal opens
   // for a new id). Don't sync on every render — that wipes user edits.
@@ -534,7 +535,6 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
         desc: ach.desc || '',
         icon: ach.icon || '',
         coins: ach.coins != null ? String(ach.coins) : '',
-        category: ach.category || 'general',
         link: ach.link && ach.link.trackerId ? { ...ach.link } : null,
       });
     }
@@ -549,7 +549,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
       desc: form.desc.trim(),
       icon: form.icon || ach.icon || '🏆',
       coins: clampCoins(form.coins),
-      category: form.category || 'general',
+      // `category` is left out: whatever the goal was filed under stays on it.
       // null clears it — an unlinked achievement goes back to a manual tick.
       link: linkForSave(form.link, ach.link),
     });
@@ -587,7 +587,6 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
         <input type="text" placeholder="Or type a custom emoji…" maxLength={2} value={form.icon} onChange={e => setForm(f => ({ ...f, icon: e.target.value }))} />
       </div>
       <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per achievement.</span></div>
-      <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
       {!ach.completed && (
         <TrackerLinkFields
           trackers={trackers}
@@ -663,7 +662,7 @@ function AddTrackerModal({ openId, onClose, onAdd }) {
       </div>
       <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '6px' }}>Hit the weekly target to earn coins every week.</div>
       <div style={{ borderTop: '1px solid var(--border-lt)', margin: '14px 0' }}></div>
-      <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
+      <AlsoCountsFor value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addTrackerModal')}>Cancel</button>
         <button className="btn btn-primary" onClick={submit}>Add</button>

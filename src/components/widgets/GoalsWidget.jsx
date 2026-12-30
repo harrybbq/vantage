@@ -23,6 +23,7 @@ import { useBootFill } from '../../hooks/useBootFill';
 import { useIntakeAverage } from '../../hooks/useIntakeAverage';
 import './GoalsWidget.css';
 import { moneyNow } from '../../lib/money/gate';
+import { ratingName } from '../../lib/ratings/names';
 
 const mono = { fontFamily: 'var(--mono)' };
 const money = n => '£' + Math.round(n).toLocaleString('en-GB');
@@ -713,7 +714,7 @@ export function pinnableGoals(S, hasPro = false) {
     out.push({
       id: 'ach:' + a.id,
       name: `${a.icon || '◆'} ${a.name}`,
-      tag: `${a.category || 'goal'} · milestone`,
+      tag: `${a.category && a.category !== 'general' ? ratingName(a.category) : 'goal'} · milestone`,
       // Binary by nature — the only honest fractions are "done" and
       // "how many prerequisites are cleared".
       pct: a.completed ? 100 : (ps.length ? Math.round((done / ps.length) * 100) : 0),

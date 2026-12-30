@@ -44,7 +44,7 @@ const len = v => (Array.isArray(v) ? v.length : 0);
  */
 export const PICKS = Object.freeze([
   {
-    id: 'fitness', label: 'Fitness', icon: 'dumbbell',
+    id: 'fitness', label: 'Health', icon: 'dumbbell',
     line: 'Daily trackers, food, weight and sleep.',
     first: {
       title: 'Log one thing today',
@@ -52,7 +52,7 @@ export const PICKS = Object.freeze([
       cta: 'Open my trackers', section: 'trackers', modal: null, target: 'add-tracker',
       check: 'Tick a tracker',
       doneTitle: 'First tracker ticked',
-      doneBody: 'That’s your first Fitness day. Tick it again tomorrow and the streak starts.',
+      doneBody: 'That’s day one on your rating. Tick it again tomorrow and the streak starts.',
       done: S => anyLog(S),
     },
   },

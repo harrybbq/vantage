@@ -59,7 +59,7 @@ export default function LeagueWidget({ navigate, size, isMobile, friendsHub: hub
   if (rows.length < 2) {
     return (
       <div className="cx-hub-empty-cta">
-        <p className="cx-hub-pre"><b>Pre-season.</b> The table fills as friends join. Everyone you add plays on the same four ratings.</p>
+        <p className="cx-hub-pre"><b>Pre-season.</b> The table fills as friends join. Everyone you add climbs by the same rules.</p>
         <button type="button" className="cx-btn" onClick={() => hub?.openAdd?.()}>
           <Icon name="user-plus" size={16} strokeWidth={1.75} /> Invite friends
         </button>

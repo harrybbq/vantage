@@ -79,7 +79,7 @@ export const inScope = (scope, navId) => !scope || scope.has(navId);
 /**
  * What "Add an area" offers: the picks not asked for yet, as
  * [{ id, label, icon, line, section, sub }] (`sub`: the view of that page
- * the pick is about, where the page has several). Fitness is never offered — it
+ * the pick is about, where the page has several). Health is never offered — it
  * turns nothing on that is not already there. [] when not scoped or
  * nothing is left, and the row goes.
  */

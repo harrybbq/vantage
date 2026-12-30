@@ -49,4 +49,19 @@ assert.deepEqual(categoryProfile({}, { today: T }), { best: null, workOn: null }
   assert.equal(nextStep(S, 'social', { today: T }).kind, 'keep', 'unknown friend count never nags');
 }
 
+// Since 2026-12-30: with a climb in S the step is today's line (todayLine.js), said as a sentence.
+{
+  const ratingClimb = { v: 1, from: '2026-10-01', start: {}, extra: 0, food: [], friends: [], weeks: [], two: [] };
+  const S = { ratingClimb, trackers: [tr('r', 'brain', 'Read 20 pages')], logs: {}, habits: [{ id: 'h', startTime: 1 }] };
+  assert.deepEqual(nextStep(S, 'brain', { today: T }), { kind: 'tick', text: 'Tick Read 20 pages today.' });
+  assert.deepEqual(nextStep({ ...S, logs: { [T]: { r: true } } }, 'brain', { today: T }), { kind: 'keep', text: 'Ticked for today. Come back tomorrow.' }, 'and never the self-check, which no longer counts');
+  assert.deepEqual(nextStep(S, 'fitness', { today: T }), { kind: 'food', text: 'Log some food.' });
+  assert.equal(nextStep(S, 'social', { today: T, friendCount: 0 }).text, 'Invite a friend.');
+  const p = categoryProfile({ ...S, ratings: { brain: 40, fitness: 9, social: 20 } }, { today: T });
+  assert.deepEqual([p.best.label, p.workOn.label], ['Track', 'Health'], 'by the names on the tabs');
+}
+// Under the old rules the words still read as words.
+assert.equal(nextStep({}, 'brain', { today: T }).text, 'Add a tracker. Every day you tick it counts, for good.');
+assert.equal(nextStep({}, 'fitness', { today: T }).text, 'Add a health tracker. Every day you tick it counts, for good.');
+
 console.log('ratings profile: ok');

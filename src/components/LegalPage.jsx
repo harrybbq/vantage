@@ -33,7 +33,7 @@ export function Ul({ items }) {
   );
 }
 
-const LAST_UPDATED = '23 December 2026';
+const LAST_UPDATED = '30 December 2026';
 
 function Updated() {
   return (
@@ -111,7 +111,8 @@ export function PageLink({ to, go, children }) {
 //   · AI coach payload: lib/coach/snapshot.js buildSnapshot() + the
 //     server's wearable guard in ai-coach-daily.js
 //   · AI caps: netlify/lib/aiQuota.js (food scan 3/week free, 40/day Pro)
-//   · ratings from logging days: lib/ratings/derive.js vitalsPoints etc.
+//   · what the ratings are made of: lib/ratings/rules.js, and what the server
+//     reads for them, supabase/rating_climb_2026_12.sql (dates, ids, counts)
 //   · invite preview: preview_friend_invite (dm_upgrade_2026_10.sql)
 //   · community foods: food_contributions_schema.sql
 //   · closed reports deleted after 12 months: launch batch B's SQL —
@@ -133,10 +134,10 @@ function PrivacyPolicyContent({ go }) {
           'Profile & social data (optional) — a display name, a unique @handle you may claim, a profile picture, your ratings and prestige, and — if you enable them — an activity streak, a 91-day activity heatmap, recent achievement wins, and an online-status indicator. See section 6 for who can see what.',
           'User-generated content — boards, trackers, achievements, shopping wish-list items, holiday plans, notes, group names and group pictures you create inside the App.',
           'Money you enter — savings goals, balances and contributions, accounts and interest rates, monthly income and spending, and subscriptions and bills with their costs and renewal dates. All of it is typed in by you; Vantage has no connection to your bank and does not see your transactions.',
-          'Habits you are breaking — each habit\'s name, when you stopped or last slipped, how many relapses you have recorded, the days you log against a budget, and how many urges you have ridden out. A habit\'s name can say something about your health (for example a quit-drinking habit): it is sent to the AI brief only if you use it (section 7), and shown to friends only if you turn on the habit-streak card (section 6).',
-          'Self-check scores — your scores from the Brain, Finance, Fitness and Social self-checks, used in your ratings.',
+          'Habits you are breaking — each habit\'s name, when you stopped or last slipped, how many relapses you have recorded, the days you log against a budget, and how many urges you have ridden out. How many days you kept a habit counts toward your Health rating (section 6). A habit\'s name can say something about your health (for example a quit-drinking habit): it is sent to the AI brief only if you use it (section 7), and shown to friends only if you turn on the habit-streak card (section 6).',
+          'Self-check scores — if you took one of the short self-checks the App used to offer, your score. It no longer counts toward your ratings.',
           'Friends — the people you add as friends, friend requests you send and receive, and invite links you create.',
-          'Direct messages — messages you exchange with accepted friends are stored in our database so they can be delivered and shown in your conversation history. They are transmitted over TLS but are not end-to-end encrypted; treat them like email, not like a sealed letter.',
+          'Direct messages — messages you exchange with accepted friends are stored in our database so they can be delivered and shown in your conversation history. They are transmitted over TLS but are not end-to-end encrypted; treat them like email, not like a sealed letter. The dates on which you and a friend both wrote count toward your Social rating (section 6); what you wrote is never read for it.',
           'Nutrition data — food log entries, macro targets and goals you record, stored in our database and linked to your account.',
           'Shared foods (optional) — if you choose to share a food you created, its name, brand and nutrition values are added to food search for every user. Your name is never shown with it; we keep a record that you shared it so it can be moderated, and it is removed when you delete your account.',
           'Health & fitness data (section 3) — things you type in yourself: weight, body measurements (such as waist, chest, hips and body fat), sleep, resting heart rate, workouts, steps and calories burned; your height, age and sex if you give them for a calorie estimate. And, only with your explicit consent, if you connect WHOOP or an Oura Ring: daily metrics such as sleep duration, resting heart rate, heart-rate variability, recovery/readiness score, strain, energy expenditure (calories), steps and workout summaries.',
@@ -161,7 +162,7 @@ function PrivacyPolicyContent({ go }) {
         <P>Vitals, body measurements, sleep, heart-rate, activity and nutrition information are health data — "special category" data under UK GDPR. We ask for your explicit consent to health data on a consent screen that every account sees once, and again before you connect WHOOP or an Oura Ring — no connected source is set up without it. Saying no is fine: features that do not need health data keep working, and anything you choose to type in yourself (such as a weight or a meal) is still saved to your account and shown only to you.</P>
         <Ul items={[
           'You can withdraw consent at any time in Settings → Privacy → Consent. To stop a connected source sending anything further, also use Disconnect on its WHOOP or Oura panel (this immediately deletes that device’s stored access tokens and, for WHOOP, withdraws Vantage’s access at WHOOP too). You can delete individual entries or your whole account at any time, and Settings → Tools → Health & sync → “Delete data synced from WHOOP/Oura” removes everything those devices sent while keeping what you entered yourself; metrics already recorded stay in your history until you do.',
-          'Health data is used solely to show you your own trends and widgets. It is never used for advertising and never sold. Your readings — weights, measurements, sleep, heart rate, meals — are never shown to other users. One thing others can see is derived from what you enter yourself: your ratings (shown to friends, and on the leaderboard and in groups if you take part) are partly worked out from how many days you logged vitals, activity or on-target nutrition — a day counts once, however much you logged. The ratings show a score, never the readings behind it. Nothing from WHOOP or an Oura Ring counts toward your ratings, your achievements and honours, or the activity heatmap friends see — those use only what you log yourself.',
+          'Health data is used solely to show you your own trends and widgets. It is never used for advertising and never sold. Your readings — weights, measurements, sleep, heart rate, meals — are never shown to other users. One thing others can see is derived from what you enter yourself: your ratings (shown to friends, and on the leaderboard and in groups if you take part) are partly worked out from how many days you logged food, vitals or activity, ticked a tracker you filed under Health, or kept a habit — a day counts once, however much you logged. The ratings show a score, never the readings or the habit behind it. Nothing from WHOOP or an Oura Ring counts toward your ratings, your achievements and honours, or the activity heatmap friends see — those use only what you log yourself.',
           'The daily AI brief (section 7) does not receive your Vitals log, body measurements, food log or anything from WHOOP or Oura — only the trackers, habits and other items listed there.',
           'WHOOP and Oura data is fetched from their respective APIs under your OAuth authorisation.',
         ]} />
@@ -198,7 +199,7 @@ function PrivacyPolicyContent({ go }) {
           'Groups — if you join a group, its members see your display name, profile picture, rating and weekly climb. The group\'s name, picture and weekly score appear on its division\'s board to other groups.',
           'Direct messages — visible only to you and the recipient (and stored as described in section 2). If the recipient reports a conversation, recent messages from it are included in the report for review.',
           'Invite links — if you share a friend-invite link, anyone who opens it, signed in or not, sees your display name, @handle, profile picture, rating and prestige, until the link expires (after 30 days) or has been used up.',
-          'Ratings — the ratings and prestige others see are scores. The Fitness rating (and the overall rating that includes it) is partly worked out from how many days you logged vitals, activity and nutrition; nobody sees the readings themselves (section 3).',
+          'Ratings — the ratings and prestige others see are scores: an overall rating, and three that go into it. Track comes from the days you ticked a tracker or added to your calendar, and the goals you finished. Health comes from the days you logged food, vitals or activity or ticked a tracker filed under Health, and the days you kept a habit. Social comes from the days you and a friend both wrote to each other, new friends, trackers filed under Social, and weeks in a group league. The sum uses the dates of those things and the numbers that say whether a day counts (such as the amount on a tracker with a daily target), never a name, a photo or a word of a message. Others see the scores, not what they are made of (section 3).',
           'Shared foods — a food you choose to share appears in everyone\'s food search with its name, brand and nutrition values, never with your name.',
         ]} />
       </Section>

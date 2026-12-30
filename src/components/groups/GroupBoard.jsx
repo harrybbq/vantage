@@ -20,11 +20,12 @@ import InviteModal from './InviteModal';
 import GroupCrest from './GroupCrest';
 import ReportBlockButton from '../friends/ReportBlockButton';
 import { ask } from '../../lib/ask';
+import { ratingName } from '../../lib/ratings/names';
 
 const CATS = [
-  { id: 'fitness', label: 'Fitness', color: '#1a7a4a' },
-  { id: 'brain',   label: 'Brain',   color: '#2563eb' },
-  { id: 'social',  label: 'Social',  color: '#7c3aed' },
+  { id: 'fitness', label: ratingName('fitness'), color: '#1a7a4a' },
+  { id: 'brain',   label: ratingName('brain'),   color: '#2563eb' },
+  { id: 'social',  label: ratingName('social'),  color: '#7c3aed' },
 ];
 
 const AVATAR_COLORS = ['#1a7a4a', '#2563eb', '#7c3aed', '#c2410c', '#0891b2', '#be185d', '#854d0e'];
@@ -128,10 +129,10 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             </div>
           </div>
 
-          {/* Where the week came from. These four are category points,
-              which do NOT add up to the OVR figure above — OVR weights
-              each member's best category in full and the rest less
-              (lib/ratings/derive.js). Labelled as such rather than
+          {/* Where the week came from. These three are the numbers' own
+              points, which do NOT add up to the OVR figure above — OVR
+              weights each member's best number in full and the rest less
+              (lib/ratings/rules.js). Labelled as such rather than
               quietly not adding up. */}
           <div className="grp-split">
             <div className="grp-rule">

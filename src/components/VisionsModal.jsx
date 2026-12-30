@@ -62,7 +62,7 @@ export default function VisionsModal({ open, S, onClose }) {
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)',
           margin: '8px 0 14px', lineHeight: 1.55,
         }}>
-          System-defined milestones — you can't fake them. Each one feeds your category ratings.
+          Milestones Vantage keeps for you, so you can&rsquo;t fake them. Once earned they are yours for good.
         </p>
 
         <ul style={{

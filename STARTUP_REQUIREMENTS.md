@@ -14,7 +14,9 @@ database and official sources: 21 December 2026.**
 - **The app code for both stores is mostly written and has never run on a
   phone.** There is an `android/` project, no `ios/` project, and no
   Firebase project.
-- **All the October and December SQL is applied.** No SQL is waiting.
+- **All the October and earlier December SQL is applied.** One file is
+  waiting: `supabase/rating_climb_2026_12.sql`, for the rating's new rules.
+  Run it just before that build goes live; its header has the order.
 
 What changed since the last full pass (October) and is reflected here:
 Money is the owner's only and out of the store build; Finance left the
@@ -213,8 +215,18 @@ already written in them.
 - 148 `[ ]` **You.** `public/background.jpg` carries an Adobe Stock number
   and no licence on record. Confirm you hold one, or say the word and it
   goes. Note where the other four backgrounds came from.
-- 103 `[ ]` **You.** Decide whether other people see the Fitness rating. It
-  counts logged health days, though never WHOOP or Oura data.
+- 103 `[ ]` **You.** Decide whether other people see the Health rating. It
+  counts logged health days and the days a habit was kept, though never
+  WHOOP or Oura data.
+- 169 `[ ]` **Solicitor.** **What the ratings are made of changed on 30
+  December 2026.** Two new inputs go into scores other people see: the days
+  a habit was kept (a habit can be "stop drinking"), and the dates on which
+  two friends both wrote to each other, read from the messages table without
+  the words. The policy says so (sections 2, 3 and 6). Ask: is a score that
+  rests partly on habit days special category data once friends see it (DPIA
+  question 3); is reading message dates for it covered by the contract
+  basis, for the friend as well as the person; and does either need its own
+  consent or an off switch.
 - 108 `[ ]` **Claude.** Let a habit be private, and serve the fonts from the
   site instead of Google.
 

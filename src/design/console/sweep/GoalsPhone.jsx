@@ -43,9 +43,9 @@ import { Button, Sheet } from '../ui';
 import TopBarActions from '../shell/TopBarActions';
 import { goalsView } from '../../../lib/achievements/goalsList';
 import { wouldCycle } from '../../../lib/achievements/pathPlayer';
+import { ratingName } from '../../../lib/ratings/names';
 import './goals-phone.css';
 
-const CATS = { finance: 'Finance', fitness: 'Fitness', brain: 'Brain', social: 'Social', general: 'General' };
 const WORD = { completed: 'Done', locked: 'Locked', active: 'Open' };
 const UNDO_MS = 7000;
 const LEAVE_MS = 360;     // a ticked row fills, then slides away, before the goal is written as done
@@ -106,7 +106,8 @@ function GoalSheet({ goal, view, prog, onClose, onGo, onComplete, onEdit, onLink
       <div className="cx-gl-sheet-in">
         <div className="cx-gl-tags">
           <span className={`cx-gl-tag is-${state}`}>{WORD[state]}</span>
-          {goal.category && <span className="cx-gl-tag">{CATS[goal.category] || goal.category}</span>}
+          {/* A category chosen before 2026-12-30, when goals had one. */}
+          {goal.category && goal.category !== 'general' && <span className="cx-gl-tag">{ratingName(goal.category)}</span>}
           {!!goal.coins && <span className="cx-gl-tag is-coins cx-num">{fmt(goal.coins)} coins</span>}
         </div>
         {goal.desc && <p className="cx-gl-desc">{goal.desc}</p>}

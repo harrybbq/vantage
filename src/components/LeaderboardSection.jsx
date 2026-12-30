@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import LeaderboardPanel from './LeaderboardPanel';
 import GroupsTab from './groups/GroupsTab';
 import SectionHelp from './SectionHelp';
+import { ratingName } from '../lib/ratings/names';
 
 const TABS = [
   ['group', 'My Group'],
@@ -66,7 +67,7 @@ export default function LeaderboardSection({
             <div className="sec-title">Leaderboard <SectionHelp
               title="Leaderboard"
               rows={[
-                { term: 'OVR', def: 'Every point you earn in Brain, Fitness or Social. Your best category counts in full, the others a bit less.' },
+                { term: 'OVR', def: `Every point you earn in ${ratingName('brain')}, ${ratingName('fitness')} or ${ratingName('social')}. Your best number counts in full, the others a bit less.` },
                 { term: 'Group score', def: "How much every member's OVR grew since Monday, added up." },
                 { term: 'Divisions', def: 'Top three go up on Monday, bottom three go down.' },
                 { term: 'Prestige', def: 'At a full 99 you can prestige: your OVR starts again and P1, P2… goes up by one, with a reward.' },

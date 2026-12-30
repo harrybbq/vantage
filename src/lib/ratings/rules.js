@@ -247,6 +247,18 @@ export function goalDays(S, { first, last }) {
 }
 
 /**
+ * How this week's finished goals stand, for the goals pages: how many have
+ * counted, out of how many can, and how many were finished too soon after
+ * they were made to count at all.
+ */
+export function goalCredit(S, today) {
+  const monday = mondayOf(today), sunday = addDays(monday, 6);
+  const inWeek = a => { const ms = a && a.completed ? msOf(a.completedAt) : null; return ms != null && dayOf(ms) >= monday && dayOf(ms) <= sunday; };
+  const early = a => { const made = msOf(a.createdAt); return made != null && msOf(a.completedAt) - made < GOAL_AGE_DAYS * DAY; };
+  return { counted: goalDays(S, { first: monday, last: sunday }).length, max: GOALS_A_WEEK, tooSoon: list(S?.achievements).filter(inWeek).filter(early).length };
+}
+
+/**
  * The days at least one habit was kept: clean on a Quit habit, inside the
  * budget on a Cut-down one. Only finished days, so a slip this evening
  * takes nothing back, and never the day the habit was added.
