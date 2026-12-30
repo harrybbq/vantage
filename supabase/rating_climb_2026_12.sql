@@ -1,0 +1,329 @@
+-- ============================================================================
+-- The rating's new rules (Track, Health, Social) — December 2026
+-- ============================================================================
+-- Run in the Supabase SQL editor. One transaction: if any statement fails,
+-- nothing changes. Safe to run twice.
+--
+-- ── RUN ORDER ───────────────────────────────────────────────────────────────
+--   RUN THIS FIRST, THEN DEPLOY, ON THE SAME DAY.
+--
+--   This file before the deploy: nothing happens. The app that is live does
+--     not know the column or the function. Nobody's number moves.
+--   The deploy, with this file already run: each account moves to the new
+--     rules the first time its rating is worked out (its owner opens the app,
+--     a friend opens the board, or the 03:00 snapshot job, whichever is
+--     first; everyone is over by the next morning). No number goes down.
+--   The deploy WITHOUT this file: the server finds no function, keeps the old
+--     rules and tells the app so, so the app and the boards go on agreeing.
+--     Nothing breaks. The day this file is run is then the day the numbers
+--     change, for everyone, with no further deploy.
+--   Either way no league pays for the step: the size of each account's step
+--     is written beside its climb (rating_climb.step) and is taken off the
+--     week it falls in.
+--
+--   Going back: redeploy the build before. It never reads this column, and
+--     profiles.prestige_baseline is still written at every prestige, so the
+--     old numbers come back as each account is next worked out. Leave the
+--     column where it is. Nothing here needs undoing.
+--
+-- ── PREREQUISITES (already run in the live DB) ──────────────────────────────
+--   ratings_schema.sql, prestige_schema.sql, audit_schema_2026_10.sql
+--   (profiles.prestiged_at), privacy_lockdown_2026_10b.sql, social_schema.sql,
+--   messages_schema.sql, groups_schema.sql, nutrition_schema.sql. The guard
+--   below stops with the name of whatever is missing.
+--
+-- ── WHAT IT DOES ────────────────────────────────────────────────────────────
+--   A. profiles.rating_climb   one new nullable jsonb column: where this climb
+--                              started. Written by the Netlify functions only.
+--                              Adding it rewrites no row.
+--   B. rating_facts(p_user)    what a rating is worked out from, in one read:
+--                              DATES, IDS AND COUNTS. Never a name, a title, a
+--                              note, a message, a photo or a whole state key.
+--
+-- Changes no existing row, policy, function or grant. Deletes nothing.
+--
+-- ── VERIFY AFTER RUNNING ────────────────────────────────────────────────────
+--   -- 1. The column is the server's alone. Expect: false, false, false, true
+--   select has_column_privilege('authenticated', 'public.profiles', 'rating_climb', 'select'),
+--          has_column_privilege('authenticated', 'public.profiles', 'rating_climb', 'update'),
+--          has_column_privilege('anon',          'public.profiles', 'rating_climb', 'select'),
+--          has_column_privilege('service_role',  'public.profiles', 'rating_climb', 'update');
+--   -- 2. So is the function. Expect: false, false, true
+--   select has_function_privilege('authenticated', 'public.rating_facts(uuid)', 'execute'),
+--          has_function_privilege('anon',          'public.rating_facts(uuid)', 'execute'),
+--          has_function_privilege('service_role',  'public.rating_facts(uuid)', 'execute');
+--   -- 3. How big an answer is, per account (bytes; a few thousand is normal):
+--   begin;
+--   select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+--   select left(id::text, 8) as account, length(public.rating_facts(id)::text) as bytes from public.profiles;
+--   rollback;
+-- ============================================================================
+
+begin;
+
+-- ── Guard ───────────────────────────────────────────────────────────────────
+do $$
+declare
+  need text;
+begin
+  foreach need in array array[
+    'user_data.state', 'profiles.prestige', 'profiles.prestige_baseline', 'profiles.prestiged_at',
+    'profiles.ratings', 'profiles.ratings_ovr', 'profiles.ratings_computed_at', 'profiles.last_active_at',
+    'friendships.accepted_at', 'messages.recipient_id', 'league_weeks.week_start', 'group_members.joined_at',
+    'nutrition_daily_summary.entry_count', 'nutrition_macros.daily_goal']
+  loop
+    if not exists (select 1 from information_schema.columns
+                    where table_schema = 'public'
+                      and table_name = split_part(need, '.', 1) and column_name = split_part(need, '.', 2)) then
+      raise exception 'public.% is missing: run the prerequisite SQL listed in this file''s header first.', need;
+    end if;
+  end loop;
+end
+$$;
+
+-- ── A. Where a climb started ────────────────────────────────────────────────
+-- { v, at, from, start: { brain, fitness, social }, extra, step: { at, by } }
+-- src/lib/ratings/rules.js says what each means; netlify/lib/recompute.js is
+-- the only writer.
+alter table public.profiles add column if not exists rating_climb jsonb;
+
+comment on column public.profiles.rating_climb is
+  'Where the rating''s current climb started (netlify/lib/recompute.js). Server-owned: never grant it to authenticated.';
+
+-- A new column inherits a TABLE-level grant if there is one. There should be
+-- none (privacy_lockdown_2026_10b.sql grants columns by name), so this is a
+-- belt to that brace; the check at the foot refuses the lot if it is not so.
+revoke select (rating_climb), insert (rating_climb), update (rating_climb)
+  on public.profiles from public, anon, authenticated;
+
+-- ── B. What a rating is worked out from ─────────────────────────────────────
+-- `state` in the answer has S's own shape, cut down to the fields the rules
+-- read and to the days that can still matter, so the server runs the very
+-- file the app runs. WHAT COUNTS IS DECIDED THERE, not here: this only picks
+-- dates, ids and counts out, so a change to the rules does not need this file
+-- run again.
+--
+-- Load: the state (about a megabyte, most of it pictures) is unpacked ONCE
+-- (`|| '{}'` hands back an in-memory copy; every `state -> 'key'` on the
+-- column itself would unpack it again) and a few kilobytes leave the database.
+-- It replaces six requests.
+create or replace function public.rating_facts(p_user uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  s         jsonb;
+  prof      jsonb;
+  created   timestamptz;
+  since     date;            -- the first day anything is looked at
+  since_day text;
+  since_ms  numeric;
+  goal      numeric;
+  is_num    constant text := '^\s*-?[0-9]+(\.[0-9]+)?\s*$';
+  is_day    constant text := '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
+begin
+  -- The person themself, or the server. Only the server may execute it at all
+  -- (grants below); this holds even if a later file grants it more widely.
+  if p_user is null
+     or not (current_setting('role', true) = 'service_role'
+             or coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') = 'service_role'
+             or coalesce(p_user = auth.uid(), false)) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  select jsonb_build_object(
+           'prestige', p.prestige, 'prestige_baseline', p.prestige_baseline, 'prestiged_at', p.prestiged_at,
+           'ratings', p.ratings, 'ratings_ovr', p.ratings_ovr, 'ratings_computed_at', p.ratings_computed_at,
+           'last_active_at', p.last_active_at, 'rating_climb', p.rating_climb)
+    into prof from public.profiles p where p.id = p_user;
+  select u.created_at into created from auth.users u where u.id = p_user;
+
+  -- Far enough back for whatever the climb turns out to be counted from, and
+  -- eight days more (a league week a climb began in the middle of).
+  since := coalesce(
+    case when prof #>> '{rating_climb,from}' ~ is_day then (prof #>> '{rating_climb,from}')::date end,
+    ((prof ->> 'prestiged_at')::timestamptz at time zone 'UTC')::date,
+    case when coalesce((prof ->> 'prestige')::int, 0) > 0 then (now() at time zone 'UTC')::date - 31 end,
+    (created at time zone 'UTC')::date - 2,
+    (now() at time zone 'UTC')::date - 400) - 8;
+  since_day := to_char(since, 'YYYY-MM-DD');
+  since_ms  := extract(epoch from (since::timestamp at time zone 'UTC')) * 1000;
+
+  select coalesce(u.state, '{}'::jsonb) || '{}'::jsonb into s from public.user_data u where u.id = p_user;
+  if s is null or jsonb_typeof(s) <> 'object' then s := '{}'::jsonb; end if;
+
+  select m.daily_goal into goal from public.nutrition_macros m
+   where m.user_id = p_user and m.name = 'Calories' order by m.created_at limit 1;
+
+  return jsonb_build_object(
+    'v', 1,
+    'since', since_day,
+    'created_at', created,
+    'profile', prof,
+    'friend_count', (select count(*) from public.friendships f
+                      where f.status = 'accepted' and p_user in (f.requester_id, f.addressee_id)),
+    -- Days on target: the old rules' count, kept so that going back to them needs nothing new.
+    'macro_days', case when coalesce(goal, 0) > 0 then
+        (select count(*) from public.nutrition_daily_summary d
+          where d.user_id = p_user and d.calories between round(goal * 0.5) and round(goal * 1.3)) else 0 end,
+
+    -- ── From other tables: days, and nothing else about them ──
+    'food', coalesce((select jsonb_agg(to_char(d.log_date, 'YYYY-MM-DD') order by d.log_date)
+                        from public.nutrition_daily_summary d
+                       where d.user_id = p_user and d.entry_count > 0 and d.log_date >= since), '[]'::jsonb),
+    'friends', coalesce((select jsonb_agg(x.day order by x.day) from (
+                          select to_char(coalesce(f.accepted_at, f.created_at) at time zone 'UTC', 'YYYY-MM-DD') as day
+                            from public.friendships f
+                           where f.status = 'accepted' and p_user in (f.requester_id, f.addressee_id)
+                             and coalesce(f.accepted_at, f.created_at) >= (since::timestamp at time zone 'UTC')) x), '[]'::jsonb),
+    -- Settled weeks of the group the person is in now, from the first full week they were in it.
+    'weeks', coalesce((select jsonb_agg(distinct to_char(w.week_start, 'YYYY-MM-DD'))
+                         from public.group_members g
+                         join public.league_weeks w on w.group_id = g.group_id
+                        where g.user_id = p_user and w.week_start >= since - 7
+                          and (w.week_start::timestamp at time zone 'UTC') >= g.joined_at), '[]'::jsonb),
+    -- Days on which this person and the same friend each wrote. The text is never read.
+    'two', coalesce((select jsonb_agg(distinct x.day) from (
+                       select to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD') as day
+                         from public.messages m
+                        where p_user in (m.sender_id, m.recipient_id)
+                          and m.created_at >= (since::timestamp at time zone 'UTC')
+                        group by 1, case when m.sender_id = p_user then m.recipient_id else m.sender_id end
+                       having bool_or(m.sender_id = p_user) and bool_or(m.recipient_id = p_user)) x), '[]'::jsonb),
+
+    -- ── From the state ──
+    'state', jsonb_build_object(
+      'trackers', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'id', t -> 'id',
+            'type', case when t ->> 'type' = 'boolean' then 'boolean' else 'number' end,
+            'category', case when t ->> 'category' in ('brain', 'finance', 'fitness', 'social') then t ->> 'category' end,
+            'dailyGoal', case when t ->> 'dailyGoal' ~ is_num then t -> 'dailyGoal' end,
+            'auto', case when t #>> '{auto,source}' ~ '^[a-z]{2,20}$' then jsonb_build_object(
+                      'source', t #> '{auto,source}',
+                      'threshold', case when t #>> '{auto,threshold}' ~ is_num then t #> '{auto,threshold}' end) end)))
+          from jsonb_array_elements(case when jsonb_typeof(s -> 'trackers') = 'array' then s -> 'trackers' else '[]'::jsonb end) t
+         where jsonb_typeof(t) = 'object' and t ? 'id'), '[]'::jsonb),
+
+      -- { day: { tracker id: amount } }. Anything typed in words comes out as '?'.
+      'logs', coalesce((select jsonb_object_agg(x.day, x.cells) from (
+            select e.key as day, (select jsonb_object_agg(c.key, case
+                      when jsonb_typeof(c.value) in ('boolean', 'number') then c.value
+                      when jsonb_typeof(c.value) = 'string' and c.value #>> '{}' ~ is_num then c.value
+                      else '"?"'::jsonb end)
+                from jsonb_each(e.value) c
+               where c.value not in ('null'::jsonb, 'false'::jsonb, '""'::jsonb)) as cells
+              from jsonb_each(case when jsonb_typeof(s -> 'logs') = 'object' then s -> 'logs' else '{}'::jsonb end) e
+             where e.key ~ is_day and e.key collate "C" >= since_day and jsonb_typeof(e.value) = 'object') x
+           where x.cells is not null), '{}'::jsonb),
+      -- Which of those cells a reading filled in, and which kind of reading.
+      'logsAuto', coalesce((select jsonb_object_agg(x.day, x.cells) from (
+            select e.key as day, (select jsonb_object_agg(c.key, c.value) from jsonb_each(e.value) c
+               where jsonb_typeof(c.value) = 'string' and c.value #>> '{}' ~ '^[a-z]{2,20}$' and c.value #>> '{}' <> 'manual') as cells
+              from jsonb_each(case when jsonb_typeof(s -> 'logsAuto') = 'object' then s -> 'logsAuto' else '{}'::jsonb end) e
+             where e.key ~ is_day and e.key collate "C" >= since_day and jsonb_typeof(e.value) = 'object') x
+           where x.cells is not null), '{}'::jsonb),
+
+      -- That a reading was taken, never what it said.
+      'vitalsLog', coalesce((select jsonb_object_agg(x.day, x.cells) from (
+            select e.key as day, (select jsonb_object_agg(c.key, 1) from jsonb_each(e.value) c
+               where c.value <> 'null'::jsonb
+                 and c.key in ('weight', 'sleep', 'rhr', 'hrv', 'recovery', 'strain', 'burnKcal', 'stepsWhoop', 'stepsOura')) as cells
+              from jsonb_each(case when jsonb_typeof(s -> 'vitalsLog') = 'object' then s -> 'vitalsLog' else '{}'::jsonb end) e
+             where e.key ~ is_day and e.key collate "C" >= since_day and jsonb_typeof(e.value) = 'object') x
+           where x.cells is not null), '{}'::jsonb),
+
+      'burnLog', coalesce((select jsonb_object_agg(x.day, x.cells) from (
+            select e.key as day, (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                      'id', case when jsonb_typeof(a -> 'id') = 'string' then left(a ->> 'id', 40) end,
+                      'kcal', case when a ->> 'kcal' ~ is_num then a -> 'kcal' end,
+                      'steps', case when jsonb_typeof(a -> 'steps') = 'number' then a -> 'steps' end,
+                      -- Older imports keep the count only in the label: "9,500 steps". Any other label is somebody's words.
+                      'label', case when a ->> 'label' ~* '^[0-9,]+\s*steps$' then a -> 'label' end)))
+                from jsonb_array_elements(e.value) a where jsonb_typeof(a) = 'object') as cells
+              from jsonb_each(case when jsonb_typeof(s -> 'burnLog') = 'object' then s -> 'burnLog' else '{}'::jsonb end) e
+             where e.key ~ is_day and e.key collate "C" >= since_day and jsonb_typeof(e.value) = 'array') x
+           where x.cells is not null), '{}'::jsonb),
+
+      'achievements', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'completed', case when a -> 'completed' = 'true'::jsonb then true end,
+            'createdAt', case when a ->> 'createdAt' ~ '^[0-9T:.Z+ -]+$' then a -> 'createdAt' end,
+            'completedAt', case when a ->> 'completedAt' ~ '^[0-9T:.Z+ -]+$' then a -> 'completedAt' end)))
+          from jsonb_array_elements(case when jsonb_typeof(s -> 'achievements') = 'array' then s -> 'achievements' else '[]'::jsonb end) a
+         where jsonb_typeof(a) = 'object'
+           and (jsonb_typeof(a -> 'completedAt') = 'string' or jsonb_typeof(a -> 'createdAt') = 'string'
+             or case when jsonb_typeof(a -> 'completedAt') = 'number' then (a ->> 'completedAt')::numeric end >= since_ms
+             or case when jsonb_typeof(a -> 'createdAt') = 'number' then (a ->> 'createdAt')::numeric end >= since_ms)), '[]'::jsonb),
+
+      'habits', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'kind', case when h ->> 'kind' = 'cut' then 'cut' end,
+            'startTime', case when h ->> 'startTime' ~ is_num then h -> 'startTime' end,
+            'addedAt', case when h ->> 'addedAt' ~ is_num then h -> 'addedAt' end,
+            'finishedAt', case when h ->> 'finishedAt' ~ is_num then h -> 'finishedAt' end,
+            'budgetSince', case when h ->> 'budgetSince' ~ is_day then h -> 'budgetSince' end,
+            'budget', case when h ->> 'kind' = 'cut' then jsonb_build_object(
+                        'max', case when h #>> '{budget,max}' ~ is_num then h #> '{budget,max}' end,
+                        'per', case when h #>> '{budget,per}' = 'month' then 'month' else 'week' end) end,
+            'runs', (select jsonb_agg(jsonb_build_object('start', r -> 'start', 'end', r -> 'end'))
+                       from jsonb_array_elements(case when jsonb_typeof(h -> 'runs') = 'array' then h -> 'runs' else '[]'::jsonb end) r
+                      where jsonb_typeof(r -> 'start') = 'number' and jsonb_typeof(r -> 'end') = 'number'),
+            'strikeTimes', (select jsonb_agg(r)
+                       from jsonb_array_elements(case when jsonb_typeof(h -> 'strikeTimes') = 'array' then h -> 'strikeTimes' else '[]'::jsonb end) r
+                      where r #>> '{}' ~ is_num),
+            -- Forty days further back: a monthly budget is judged on its whole month.
+            'useDays', (select jsonb_agg(r)
+                       from jsonb_array_elements(case when jsonb_typeof(h -> 'useDays') = 'array' then h -> 'useDays' else '[]'::jsonb end) r
+                      where r #>> '{}' ~ is_day and (r #>> '{}') collate "C" >= to_char(since - 40, 'YYYY-MM-DD')),
+            'none', (select jsonb_object_agg(r.key, r.value)
+                       from jsonb_each(case when jsonb_typeof(h -> 'none') = 'object' then h -> 'none' else '{}'::jsonb end) r
+                      where r.key ~ is_day and r.value #>> '{}' ~ is_day))))
+          from jsonb_array_elements(case when jsonb_typeof(s -> 'habits') = 'array' then s -> 'habits' else '[]'::jsonb end) h
+         where jsonb_typeof(h) = 'object'), '[]'::jsonb),
+
+      -- When something was put in the calendar. Not what, nor for which day.
+      'calendarEvents', jsonb_build_object('added', coalesce((select jsonb_agg(jsonb_build_object('createdAt', v -> 'createdAt'))
+          from jsonb_each(case when jsonb_typeof(s -> 'calendarEvents') = 'object' then s -> 'calendarEvents' else '{}'::jsonb end) e
+         cross join lateral jsonb_array_elements(case when jsonb_typeof(e.value) = 'array' then e.value else '[]'::jsonb end) v
+         where case when jsonb_typeof(v -> 'createdAt') = 'number' then (v ->> 'createdAt')::numeric end >= since_ms), '[]'::jsonb)),
+      'calendarSpans', coalesce((select jsonb_agg(jsonb_build_object('createdAt', v -> 'createdAt'))
+          from jsonb_array_elements(case when jsonb_typeof(s -> 'calendarSpans') = 'array' then s -> 'calendarSpans' else '[]'::jsonb end) v
+         where case when jsonb_typeof(v -> 'createdAt') = 'number' then (v ->> 'createdAt')::numeric end >= since_ms), '[]'::jsonb),
+      -- A trip's id is 'h' and the moment it was added. Its photo sits in the same record and is never touched.
+      'holidays', coalesce((select jsonb_agg(jsonb_build_object('id', v -> 'id'))
+          from jsonb_array_elements(case when jsonb_typeof(s -> 'holidays') = 'array' then s -> 'holidays' else '[]'::jsonb end) v
+         where case when v ->> 'id' ~ '^h[0-9]{12,14}$' then substr(v ->> 'id', 2)::numeric end >= since_ms), '[]'::jsonb),
+      'lifts', jsonb_build_object('sessions', coalesce((select jsonb_agg(jsonb_build_object('date', v -> 'date'))
+          from jsonb_array_elements(case when jsonb_typeof(s #> '{lifts,sessions}') = 'array' then s #> '{lifts,sessions}' else '[]'::jsonb end) v
+         where v ->> 'date' ~ is_day and (v ->> 'date') collate "C" >= since_day), '[]'::jsonb))
+    ));
+end;
+$$;
+
+comment on function public.rating_facts(uuid) is
+  'Dates, ids and counts a rating is worked out from (netlify/lib/recompute.js). Service role only.';
+
+-- Supabase grants every new function to the API roles; take that back.
+revoke all on function public.rating_facts(uuid) from public, anon, authenticated;
+grant execute on function public.rating_facts(uuid) to service_role;
+
+-- ── Refuse the lot if a client could reach either ───────────────────────────
+do $$
+declare
+  r text;
+begin
+  foreach r in array array['anon', 'authenticated'] loop
+    if has_column_privilege(r, 'public.profiles', 'rating_climb', 'update')
+       or has_column_privilege(r, 'public.profiles', 'rating_climb', 'insert')
+       or has_column_privilege(r, 'public.profiles', 'rating_climb', 'select') then
+      raise exception '% can reach profiles.rating_climb through a table-level grant: run privacy_lockdown_2026_10b.sql first.', r;
+    end if;
+    if has_function_privilege(r, 'public.rating_facts(uuid)', 'execute') then
+      raise exception '% can execute rating_facts.', r;
+    end if;
+  end loop;
+end
+$$;
+
+-- PostgREST picks a new function up on its own; this makes it now.
+notify pgrst, 'reload schema';
+
+commit;
