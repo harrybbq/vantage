@@ -76,7 +76,7 @@ function stepsThreshold(tracker) {
 }
 
 /** cellFromBand in src/lib/coach/wearableProvenance.js. */
-function cellFromBand(state, day, tracker) {
+function cellFromBand(state, day, tracker, phoneCount = () => phoneSteps(state, day)) {
   if (!tracker) return false;
   const auto = state.logsAuto && state.logsAuto[day] ? state.logsAuto[day][tracker.id] : undefined;
   if (!auto || auto === MANUAL) return false;
@@ -85,7 +85,7 @@ function cellFromBand(state, day, tracker) {
   if (value === undefined || value === null || value === false) return false;
   if (BAND_ONLY_SOURCES.has(auto)) return true;
   if (auto === 'steps') {
-    const phone = phoneSteps(state, day);
+    const phone = phoneCount();
     if (phone == null) return true;
     if (tracker.type === 'boolean') return !(phone >= stepsThreshold(tracker));
     return !(phone >= Number(value));
@@ -135,19 +135,21 @@ function shareableState(state) {
     for (const day of Object.keys(aIn)) {
       const marks = aIn[day];
       if (!marks || typeof marks !== 'object') continue;
+      // Which cells go first, then one copy of the day without them (strip.js says why).
+      let phone;
+      const phoneCount = () => (phone === undefined ? (phone = phoneSteps(state, day)) : phone);
+      const gone = new Set();
       for (const id of Object.keys(marks)) {
         const src = marks[id];
-        if (!src || src === MANUAL) continue;
-        if (!cellFromBand(state, day, trackers.get(id) || { id })) continue;
-        logs = logs || { ...lIn };
-        logsAuto = logsAuto || { ...aIn };
-        const cell = { ...(logs[day] || {}) };
-        delete cell[id];
-        if (Object.keys(cell).length) logs[day] = cell; else delete logs[day];
-        const mark = { ...(logsAuto[day] || {}) };
-        delete mark[id];
-        if (Object.keys(mark).length) logsAuto[day] = mark; else delete logsAuto[day];
+        if (src && src !== MANUAL && cellFromBand(state, day, trackers.get(id) || { id }, phoneCount)) gone.add(id);
       }
+      if (!gone.size) continue;
+      const without = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !gone.has(id)));
+      logs = logs || { ...lIn };
+      logsAuto = logsAuto || { ...aIn };
+      const cell = without(lIn[day]), mark = without(marks);
+      if (Object.keys(cell).length) logs[day] = cell; else delete logs[day];
+      if (Object.keys(mark).length) logsAuto[day] = mark; else delete logsAuto[day];
     }
   }
 

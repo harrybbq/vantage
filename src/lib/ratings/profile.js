@@ -12,7 +12,7 @@
 import { trackerDone } from '../trackers/done.js';
 import { moneyNow } from '../money/gate.js';
 import { RATING_IDS, RATING_NAMES } from './names.js';
-import { GOAL_AGE_DAYS, climbOf } from './rules.js';
+import { GOAL_AGE_DAYS, climbOf, plain } from './rules.js';
 import { todayLines } from './todayLine.js';
 
 const SELF_CHECK_KEY = { brain: 'brainScore', finance: 'financeScore', fitness: 'fitnessScore', social: 'socialScore' };
@@ -35,20 +35,21 @@ export function nextStep(S, category, { today = '', friendCount = null, money = 
     const t = todayLines({ S, today, friends: friendCount === 0 ? [] : null })[category];
     if (t) return { kind: t.done ? 'keep' : t.action?.kind || 'keep', text: `${t.line}.${t.done ? ` ${t.more ? `${t.more.line}.` : 'Come back tomorrow.'}` : ''}` };
   }
-  const trackers = (S?.trackers || []).filter(t => t && t.category === category);
+  const trackers = (Array.isArray(S?.trackers) ? S.trackers : []).filter(t => t && t.category === category);
   if (!trackers.length) {
     return { kind: 'add-tracker', text: `Add a ${lower}tracker. Every day you tick it counts, for good.` };
   }
   const day = (S?.logs || {})[today] || {};
-  const open = trackers.find(t => !trackerDone(t, day[t.id]));
-  if (today && open && !trackers.some(t => trackerDone(t, day[t.id]))) {
-    return { kind: 'tick', text: open.name ? `Tick ‘${open.name}’ today.` : `Tick a ${lower}tracker today.` };
+  const done = t => trackerDone({ type: t.type, dailyGoal: plain(t.dailyGoal) }, plain(day[plain(t.id)]));
+  const open = trackers.find(t => !done(t));
+  if (today && open && !trackers.some(done)) {
+    return { kind: 'tick', text: plain(open.name) ? `Tick ‘${open.name}’ today.` : `Tick a ${lower}tracker today.` };
   }
   if (!S?.[SELF_CHECK_KEY[category]]?.result) {
     return { kind: 'self-check', text: `Take the ${label} self-check.` };
   }
   // Savings goals are the owner's only (lib/money/gate.js): nobody else is sent to them.
-  if (category === 'finance' && money && !(S?.savings || []).some(g => (g?.target || 0) >= 10)) {
+  if (category === 'finance' && money && !(Array.isArray(S?.savings) ? S.savings : []).some(g => (g?.target || 0) >= 10)) {
     return { kind: 'savings', text: 'Set a savings goal and pay into it.' };
   }
   if (category === 'social' && friendCount != null && friendCount < 3) {
@@ -69,7 +70,7 @@ export function nextStep(S, category, { today = '', friendCount = null, money = 
  */
 export function categoryProfile(S, opts = {}) {
   const r = S?.ratings || {};
-  const rated = RATING_IDS.map(id => ({ id, label: RATING_NAMES[id], rating: Number(r[id]) || 1 }));
+  const rated = RATING_IDS.map(id => ({ id, label: RATING_NAMES[id], rating: Number(plain(r[id])) || 1 }));
   const top = rated.reduce((a, b) => (b.rating > a.rating ? b : a));
   if (top.rating <= 1) return { best: null, workOn: null };
   const low = rated.filter(c => c.id !== top.id).reduce((a, b) => (b.rating < a.rating ? b : a));

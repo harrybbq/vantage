@@ -11,7 +11,9 @@
  * whole state scores, whatever day the climb began. It also checks that:
  *   · no name, note, title, message or photo gets out;
  *   · a signed-in person can neither run the function nor touch the column;
- *   · the file runs twice, and refuses a database where a client could write it.
+ *   · the file runs twice, and refuses a database where a client could write it;
+ *   · supabase/wipe_guard_2026_12.sql, which is run first, makes the trigger
+ *     keep a copy of a state that is wiped down to nothing but caches.
  *
  * Needs the Postgres 16 server binaries (PGBIN=… to override). As root it drops
  * to the `postgres` user. Everything is in a temp folder deleted on exit. Not
@@ -19,11 +21,11 @@
  * the SQL file or what rules.js reads changes.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, chownSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, chownSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { earned, climbPoints, addDays, dayOf } from '../../src/lib/ratings/rules.js';
+import { LIMITS, earned, climbPoints, addDays, dayOf, mondayOf } from '../../src/lib/ratings/rules.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, '..', '..');
 const BIN = process.env.PGBIN || '/usr/lib/postgresql/16/bin', PORT = process.env.PGPORT_TEST || '54331';
@@ -42,7 +44,8 @@ const psql = (db, args) => asPg(`${BIN}/psql`, ['-X', '-q', '-At', '-v', 'ON_ERR
 let seed = 7;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const chance = p => rnd() < p, int = n => Math.floor(rnd() * n), pick = a => a[int(a.length)];
-const NOW = Date.parse('2027-02-10T14:30:00Z'), TODAY = dayOf(NOW);
+// The database asks its own clock what "now" is, so this has to be the real one.
+const NOW = Date.now(), TODAY = dayOf(NOW), MONDAY = mondayOf(TODAY);
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 /** Planted in every field a person types in. None of it may come back. */
 const WORDS = 'SECRETWORDS';
@@ -78,7 +81,7 @@ function person(n) {
     if (!cut) for (let k = 0; k < int(6); k++) { const e = st + int(9 * DAY); if (e >= NOW) break; if (e > st) runs.push({ start: st, end: e }); st = e; }
     S.habits.push({
       id: 'hb' + i, name: WORDS, note: WORDS, startTime: st, ...(chance(0.6) ? { addedAt: ms(from) } : {}), ...(runs.length ? { runs } : {}), strikeTimes: runs.slice(-1).map(r => r.end), relapseCount: runs.length, milestones: [{ label: WORDS, duration: DAY }],
-      ...(cut ? { kind: 'cut', budget: { max: pick([0, 1, 2, '2']), per: pick(['week', 'month']) }, budgetSince: day(from), useDays: Array.from({ length: int(12) }, () => day(int(from + 1))).sort(), ...(chance(0.5) ? { none: { [addDays(TODAY, -40)]: addDays(TODAY, -12) } } : {}) } : {}),
+      ...(cut ? { kind: 'cut', budget: { max: pick([0, 1, 2, '2']), per: pick(['week', 'month']) }, budgetSince: day(from), useDays: Array.from({ length: int(12) }, () => day(int(from + 1))).sort(), ...(chance(0.7) ? { none: Object.fromEntries(Array.from({ length: 1 + int(6) }, () => { const w = addDays(MONDAY, 7 * (int(14) - 4)); return [w, addDays(w, 7 * (1 + int(2)))]; })) } : {}) } : {}),
       ...(chance(0.15) ? { finishedAt: ms(int(from + 1)) } : {}),
     });
   }
@@ -93,11 +96,22 @@ const people = Array.from({ length: N }, (_, i) => person(i + 1));
   people[0].S = { trackers: [{ id: 't1', name: WORDS, type: 'boolean', category: 'fitness', auto: { source: 'steps', threshold: 9000 } }], logs: all({ t1: true }), logsAuto: all({ t1: 'steps' }), burnLog: all([{ id: 'ah-steps', label: '9,500 steps', kcal: 0 }]) };
 }
 
+/* Written by hand to be as much work as a state can be. What comes back is cut
+   to the rules' own limits, in good time, whatever was saved. */
+const many = (k, f) => Array.from({ length: k }, (_, i) => f(i));
+const hostile = { id: uuid(800001), S: {
+  trackers: many(5000, i => ({ id: 't' + i, type: 'number' })),
+  logs: Object.fromEntries(many(3000, i => [addDays(TODAY, 1000 - i), i < 1010 ? Object.fromEntries(many(300, k => ['t' + k, 1])) : { t0: 1 }])),
+  burnLog: { [TODAY]: many(5000, i => ({ id: 'b' + i, kcal: 1 })) },
+  habits: many(3000, i => ({ id: 'h' + i, kind: 'cut', budgetSince: '1990-01-01', startTime: 1, addedAt: 1, budget: { max: 1, per: 'week' }, useDays: i ? [] : many(9000, k => addDays(TODAY, -(k % 700))), runs: i ? [] : many(9000, k => ({ start: NOW - 9e8 - k, end: NOW - k })), strikeTimes: i ? [] : many(9000, k => NOW - k) })),
+  achievements: many(20000, i => ({ completed: true, createdAt: 1, completedAt: NOW - i })), calendarEvents: { [TODAY]: many(30000, i => ({ createdAt: NOW - i })) },
+} };
+
 /* ── Their rows in the other tables, and what each should come back as ── */
 const q = v => (v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`), iso = t => new Date(t).toISOString();
 const sql = [], want = new Map();
 const G = 6;
-for (let g = 1; g <= G; g++) { sql.push(`insert into public.groups values (${q(uuid(900000 + g))}, ${q(WORDS)});`); for (let w = 0; w < 30; w++) if (chance(0.85)) sql.push(`insert into public.league_weeks (group_id, week_start) values (${q(uuid(900000 + g))}, ${q(addDays('2027-02-08', -7 * (w + 1)))});`); }
+for (let g = 1; g <= G; g++) { sql.push(`insert into public.groups values (${q(uuid(900000 + g))}, ${q(WORDS)});`); for (let w = 0; w < 30; w++) if (chance(0.85)) sql.push(`insert into public.league_weeks (group_id, week_start) values (${q(uuid(900000 + g))}, ${q(addDays(MONDAY, -7 * (w + 1)))});`); }
 for (const p of people) {
   sql.push(`insert into auth.users values (${q(p.id)}, ${q(iso(p.created))});`);
   sql.push(`insert into public.user_data values (${q(p.id)}, ${q(JSON.stringify(p.S))}::jsonb);`);
@@ -108,6 +122,7 @@ for (const p of people) {
   for (let i = 0; i < p.life; i++) if (chance(0.4)) sql.push(`insert into public.nutrition_daily_summary values (${q(p.id)}, ${q(addDays(TODAY, -i))}, ${int(4000)}, ${int(4)});`);
   if (chance(0.6)) sql.push(`insert into public.group_members values (${q(uuid(900000 + 1 + int(G)))}, ${q(p.id)}, 'member', ${q(iso(NOW - int(p.life + 1) * DAY))});`);
 }
+sql.push(`insert into auth.users values (${q(hostile.id)}, ${q(iso(NOW - 60 * DAY))});`, `insert into public.user_data values (${q(hostile.id)}, ${q(JSON.stringify(hostile.S))}::jsonb);`);
 people.forEach((p, i) => { for (let k = 1; k <= 3; k++) { const o = people[(i + k * 7) % N]; if (o === p || chance(0.4)) continue;
   sql.push(`insert into public.friendships values (${q(p.id)}, ${q(o.id)}, ${q(chance(0.85) ? 'accepted' : 'pending')}, ${q(iso(NOW - int(200) * DAY))}, ${chance(0.9) ? q(iso(NOW - int(200) * DAY + int(DAY))) : 'null'}) on conflict do nothing;`);
   for (let m = 0; m < int(40); m++) { const back = chance(0.5); sql.push(`insert into public.messages (sender_id, recipient_id, body, created_at) values (${q(back ? o.id : p.id)}, ${q(back ? p.id : o.id)}, ${q(WORDS)}, ${q(iso(NOW - int(25) * DAY + int(DAY)))});`); }
@@ -118,9 +133,43 @@ const ok = (c, m) => { assert.ok(c, m); checks++; };
 try {
   must(asPg(`${BIN}/initdb`, ['-D', join(work, 'data'), '-U', 'postgres', '-A', 'trust']));
   must(asPg(`${BIN}/pg_ctl`, ['-D', join(work, 'data'), '-o', `-p ${PORT} -k ${work} -c listen_addresses=''`, '-l', join(work, 'pg.log'), '-w', 'start'], { stdio: 'ignore' }));
-  for (const [from, to] of [[join(HERE, 'stub.sql'), 'stub.sql'], [join(REPO, 'supabase/rating_climb_2026_12.sql'), 'climb.sql']]) { copyFileSync(from, join(work, to)); if (ROOT) chownSync(join(work, to), uid, gid); }
+  for (const [from, to] of [[join(HERE, 'stub.sql'), 'stub.sql'], [join(REPO, 'supabase/rating_climb_2026_12.sql'), 'climb.sql'],
+    [join(REPO, 'supabase/wipe_guard_2026_12.sql'), 'guard.sql'], [join(REPO, 'supabase/user_data_history_schema.sql'), 'history.sql']]) { copyFileSync(from, join(work, to)); if (ROOT) chownSync(join(work, to), uid, gid); }
   must(psql('postgres', ['-c', 'create database t']));
   must(psql('t', ['-f', join(work, 'stub.sql')]));
+
+  // The wipe safety net, on the trigger as it is live: the history file, then the audit's version of the question it asks.
+  {
+    must(psql('postgres', ['-c', 'create database net template t']));
+    const run = (...args) => psql('net', args), guard = () => run('-f', join(work, 'guard.sql'));
+    ok(/does not exist/.test(guard().stderr), 'with no safety net there it says so, and stops');
+    must(run('-f', join(work, 'history.sql')));
+    must(guard());   // over the first version as well
+    const audit = readFileSync(join(REPO, 'supabase/audit_schema_2026_10.sql'), 'utf8'), at = audit.indexOf('create or replace function public.vb_state_meaningful');
+    must(run('-f', file('audit.sql', audit.slice(at, audit.indexOf('$$;', at) + 3))));
+    const caches = { prestigeBaseline: { brain: 4 }, ratingInputs: { friends: 2 }, ratingClimb: { v: 1, from: '2026-12-29' }, ratings: { ovr: 31 } };
+    let who = 900000;
+    // Somebody with a year of weights is wiped to a fresh start that still carries the caches, an hour after the day's copy was taken.
+    const wipe = (to, from = { ...caches, vitalsLog: { '2026-09-01': { weight: 80 } } }) => {
+      const id = uuid(++who);
+      must(run('-c', `insert into auth.users values (${q(id)}, now()); insert into public.user_data values (${q(id)}, ${q(JSON.stringify(from))}::jsonb);
+        insert into public.user_data_history (user_id, state, reason, snapshot_at) values (${q(id)}, '{}', 'daily', now() - interval '1 hour');
+        update public.user_data set state = ${q(JSON.stringify(to))}::jsonb where id = ${q(id)};`));
+      return must(run('-c', `select reason, state ? 'vitalsLog' from public.user_data_history where user_id = ${q(id)} and snapshot_at > now() - interval '30 minutes'`)).trim();
+    };
+    const fresh = { ...caches, trackers: [{ id: 't1' }], logs: {}, habits: [], coins: 0 };
+    ok(wipe(fresh) === '', 'before: that wipe keeps no copy, which is the fault');
+    const before = must(run('-c', "select proacl from pg_proc where proname = 'vb_state_meaningful'"));
+    must(guard()); must(guard());
+    ok(must(run('-c', "select proacl from pg_proc where proname = 'vb_state_meaningful'")) === before, 'runs twice, and changes nobody’s rights');
+    ok(wipe(fresh) === 'pre-wipe|t', 'after: the copy is kept, with the weights in it');
+    ok(wipe({ trackers: [], logs: {} }) === 'pre-wipe|t', 'as it always was for one with no caches');
+    ok(wipe({ ...caches, vitalsLog: { '2026-09-01': { weight: 80 }, '2026-09-02': { weight: 81 } } }) === '', 'an ordinary save within the day still keeps none');
+    ok(wipe({ ...fresh, habits: [{ id: 'h1' }] }) === '', 'and a state with something of theirs in it is not a wipe');
+    // By hand: left alone.
+    must(run('-c', "create or replace function public.vb_state_meaningful(s jsonb) returns boolean language sql stable as $f$ select true $f$"));
+    ok(/changed by hand/.test(guard().stderr) && must(run('-c', "select public.vb_state_meaningful('{}')")).trim() === 't', 'a version nobody here knows is not replaced');
+  }
 
   // A database where a client still holds the whole table is refused, and nothing is left behind.
   must(psql('postgres', ['-c', 'create database loose template t']));
@@ -150,6 +199,18 @@ try {
   ok(/not allowed/.test(as('authenticated', { sub: a, role: 'authenticated' }, `select public.rating_facts('${b}')`).stderr), 'and never anyone else');
   must(psql('t', ['-c', 'revoke execute on function public.rating_facts(uuid) from authenticated']));
 
+  // A hostile state: bounded in what comes back, and in how long it takes.
+  {
+    const t0 = Date.now();
+    const f = JSON.parse(must(psql('t', ['-c', "select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false)", '-c', `select public.rating_facts('${hostile.id}')`])).trim().split('\n').pop());
+    const took = Date.now() - t0, st = f.state, most = o => Math.max(...Object.values(o).map(v => Object.keys(v).length));
+    ok(took < 5000, `the hostile state took ${took} ms`);
+    assert.deepEqual([st.trackers.length, most(st.logs), most(st.burnLog), st.habits.length, st.habits[0].runs.length, st.habits[0].strikeTimes.length, st.achievements.length, st.calendarEvents.added.length],
+      [LIMITS.trackers, LIMITS.cells, LIMITS.burns, LIMITS.habits, 60, LIMITS.strikes, LIMITS.goals, LIMITS.events], 'the same limits as the rules'); checks++;
+    ok(st.habits[0].useDays.length <= LIMITS.useDays && !Object.keys(st.logs).some(d => d > addDays(TODAY, 2)), 'and no day from the future');
+    console.log(`  a hostile state of ${Math.round(JSON.stringify(hostile.S).length / 1e6)} MB: ${took} ms`);
+  }
+
   // Does the slimmed state score what the whole state scores?
   const out = must(psql('t', ['-c', "select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false)", '-c', 'select id::text || E\'\\t\' || public.rating_facts(id)::text from public.profiles'])).trim().split('\n').slice(1);
   ok(out.length === N, `${out.length} answers`);
@@ -160,9 +221,11 @@ try {
     bytes += json.length; whole += JSON.stringify(p.S).length;
     const server = { food: f.food, friends: f.friends, weeks: f.weeks, two: f.two };
     const first = addDays(f.since, 8);
-    for (const from of [first, addDays(first, 3), addDays(first, 30)]) for (const now of [NOW, NOW + 9 * DAY]) {
-      const slim = earned(f.state, server, { from, now, seen: NOW }), full = earned(p.S, server, { from, now, seen: NOW });
-      assert.deepEqual(slim, full, `${id} from ${from}`); checks++;
+    for (const from of [first, addDays(first, 3), addDays(first, 30)]) {
+      for (const now of [NOW, NOW + 9 * DAY]) { assert.deepEqual(earned(f.state, server, { from, now }), earned(p.S, server, { from, now }), `${id} from ${from}`); checks++; }
+      // Ten weeks on, habits alone: only a budget week that closed after 28 December 2026 can be waiting for an answer.
+      const later = { from, now: NOW + 70 * DAY };
+      assert.deepEqual(earned(f.state, server, later).fitness.kept, earned(p.S, server, later).fitness.kept, `${id} from ${from}: kept days`); checks++;
     }
     const c = { from: first, start: { brain: 1 }, extra: 0 };
     assert.deepEqual(climbPoints(f.state, c, { server, now: NOW }), climbPoints(p.S, c, { server, now: NOW })); checks++;

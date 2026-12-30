@@ -108,7 +108,7 @@ server has not said the new rules are on, and the old ones answer.**
 ```
 a tick ─► useRatings (1.5 s) ─► climbNumbers(S, S.ratingClimb) ─► S.ratings
        └► (30 s) POST recompute-ratings
-              ├─ rpc rating_facts(user): dates, ids and counts, one read
+              ├─ rpc rating_facts(user): dates, ids, amounts and counts, one read
               ├─ climbNumbers(the same rules file)
               ├─ PATCH profiles, if the climb there is still the one it read
               └─ { ratings, prestige, climb, … } ─► adoptRating(S)
@@ -116,6 +116,15 @@ a tick ─► useRatings (1.5 s) ─► climbNumbers(S, S.ratingClimb) ─► S.
 
 Food is not in S: `bus.js` puts the day into the cached climb at once. A sent
 message, or one received, asks the server again.
+
+**Bounds.** A state is written by its owner, and the server works out other
+people's boards and the nightly snapshot in the same few seconds. So `LIMITS`
+in `rules.js` says how much of anything is looked at (many times what anybody
+has), the SQL hands over no more, and the old rules get a cut-down state too
+(`boundedState`). `rules.test.mjs` holds the time and throws malformed states
+at it. The nightly job writes everyone who is ready first, then gives each
+account still to be worked out a few seconds; one that fails or is slow misses
+its own snapshot and nobody else's.
 
 **Load:** one RPC (about 5 kB back) and one PATCH a recompute; it was six
 requests. An account moving over reads its rating keys once more, and so does
@@ -140,9 +149,17 @@ rating without it, or a prestige later than the climb, means an old build
 answered in between: the account moves over again, still never downwards. A
 rating set by hand (`admin-set-rating`, `hand: true`) is never kept as earned.
 
-**Order:** run `supabase/rating_climb_2026_12.sql`, then deploy, the same day.
-The other way round is safe: the old rules stay on both sides until the file
-is run. **Going back:** deploy the build before. `prestige_baseline` is still
+**Order, and it is not optional:**
+
+1. `supabase/wipe_guard_2026_12.sql` (the safety copies; needs no deploy).
+2. `supabase/rating_climb_2026_12.sql`.
+3. Deploy, the same day. **Never before 2.** Without it nothing breaks and
+   nothing is lost, since the old rules go on answering on both sides, but the
+   new forms already save trackers and goals with no category and say every
+   tick counts, and the old rules pay those nothing. If it happens, run 2 at
+   once.
+
+**Going back:** deploy the build before. `prestige_baseline` is still
 written at every prestige for exactly this.
 
 ---

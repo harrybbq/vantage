@@ -60,7 +60,7 @@
 import { trackerDone } from '../trackers/done.js';
 import { shareableView } from '../wearables/strip.js';
 import { isCut, periods, budgetOf } from '../habits/cutdown.js';
-import { runsOf, slipTimes, MAX_RUNS } from '../habits/progress.js';
+import { MAX_RUNS } from '../habits/progress.js';
 import { RATING_IDS } from './names.js';
 
 export const RULES_V = 1;
@@ -79,6 +79,20 @@ export const SEEN_DAYS = 7;
 /** On the day the rules changed, the most that real use since the last prestige can start a number with. */
 export const START_CAP = 15;
 
+/**
+ * The most of anything that is looked at. A state is written by its owner,
+ * and the server works out other people's boards and the nightly snapshot in
+ * the same few seconds, so what one person saved may not decide how long
+ * that takes. Each is many times what anybody has; past it the rest is not
+ * read. The SQL hands over no more than this either
+ * (supabase/rating_climb_2026_12.sql), and rules.test.mjs holds the time.
+ */
+export const LIMITS = Object.freeze({
+  trackers: 200, cells: 200, burns: 100,               // in a day, for the last two
+  habits: 100, useDays: 800, answers: 200, strikes: 100,   // each habit's; its runs are MAX_RUNS
+  goals: 10_000, events: 20_000, spans: 5000, trips: 5000, sessions: 5000,
+});
+
 export const OVR_FULL = 170;
 export const NUMBER_FULL = OVR_FULL / 1.6;   // each number's own bar: 106.25
 export const WEIGHTS = Object.freeze([1, 0.5, 0.35]);
@@ -94,7 +108,7 @@ export function toNumber(points, full) {
 
 /** The fewest points that read as `n`: toNumber, backwards. */
 export function pointsFor(n, full) {
-  const v = Math.max(1, Math.min(99, Math.floor(Number(n) || 1)));
+  const v = Math.max(1, Math.min(99, Math.floor(Number(plain(n)) || 1)));
   return v <= 1 ? 0 : full * Math.pow((v - 1) / 98, 1 / CURVE) + 1e-6;
 }
 
@@ -125,6 +139,8 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
    here. Turning one into the other is most of the work of a rating, and it is
    the same few hundred days every time, so both ways are remembered. */
 const LABELS = new Map(), COUNTS = new Map();
+/** 1 January 3000. A date past it is nobody's, and past the year 9999 it no longer reads as a day at all. */
+const LAST_DAY = 376_200;
 function label(n) {
   let s = LABELS.get(n);
   if (!s) { s = new Date(n * DAY).toISOString().slice(0, 10); if (LABELS.size < 20_000) LABELS.set(n, s); }
@@ -137,7 +153,7 @@ function count(day) {
   if (n === undefined) {
     if (!DAY_RE.test(day)) return NaN;
     n = Date.parse(`${day}T00:00:00Z`) / DAY;
-    if (Number.isFinite(n) && label(n) !== day) n = NaN;
+    if (!(n >= 0 && n < LAST_DAY) || label(n) !== day) n = NaN;
     if (COUNTS.size < 20_000) COUNTS.set(day, n);
   }
   return n;
@@ -153,20 +169,70 @@ function localNoon(day) {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d, 12).getTime();
 }
-/** A stored time (ms, or an ISO string from an old import) in ms, or null. */
+/** A stored time (ms, or an ISO string from an old import) in ms, or null for anything that is not a time somebody could have lived through. */
 function msOf(v) {
-  if (v == null || v === '' || typeof v === 'boolean') return null;
+  if (typeof v !== 'number' && typeof v !== 'string') return null;
   const n = typeof v === 'number' ? v : Date.parse(v);
-  return Number.isFinite(n) && n > 0 && n < 8.64e15 ? n : null;
+  return Number.isFinite(n) && n > 0 && n < LAST_DAY * DAY ? n : null;
 }
 const list = v => (Array.isArray(v) ? v : []);
+/** A field that should hold one value: that value, or undefined for a list or an object. Turning one of those into a number or a word can throw. */
+export const plain = v => (v !== null && typeof v === 'object') || typeof v === 'function' ? undefined : v;
 const mapOf = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 /* ── The evidence ───────────────────────────────────────────────────── */
 
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** The objects in a list, the first `n` of them. */
+const some = (v, n) => { const out = []; for (const x of list(v)) if (isObj(x)) { out.push(x); if (out.length >= n) break; } return out; };
+/** The newest `n` times in a list, oldest first. */
+const newest = (v, n) => v.sort((a, b) => a - b).slice(-n);
+const atMost = (o, n) => { const keys = Object.keys(o); return keys.length <= n ? o : Object.fromEntries(keys.slice(0, n).map(k => [k, o[k]])); };
+
+/**
+ * The parts of a state that days are read from, cut to the days asked about
+ * and to LIMITS, before anything walks them (the band filter below included).
+ */
+function windowOf(rawS, first, last) {
+  const S = isObj(rawS) ? rawS : {};
+  const days = (o, cut) => {
+    const out = {};
+    for (const day of Object.keys(mapOf(o))) if (day >= first && day <= last && isDay(day)) { const v = cut(o[day]); if (v) out[day] = v; }
+    return out;
+  };
+  // '?' for a cell that is not a value: something was put there, and no target is met by it.
+  const cells = v => (isObj(v) ? Object.fromEntries(Object.entries(atMost(v, LIMITS.cells)).map(([id, x]) => [id, plain(x) === undefined && x !== undefined ? '?' : x])) : null);
+  return {
+    trackers: some(S.trackers, LIMITS.trackers).map(t => ({
+      id: plain(t.id), type: plain(t.type), category: plain(t.category), dailyGoal: plain(t.dailyGoal),
+      auto: isObj(t.auto) ? { source: plain(t.auto.source), threshold: plain(t.auto.threshold) } : undefined,
+    })),
+    logs: days(S.logs, cells), logsAuto: days(S.logsAuto, cells),
+    vitalsLog: days(S.vitalsLog, v => (isObj(v) ? v : null)),
+    burnLog: days(S.burnLog, v => some(v, LIMITS.burns).map(e => ({ id: plain(e.id), label: plain(e.label), steps: plain(e.steps), kcal: plain(e.kcal) }))),
+  };
+}
+
+/** One habit's dates, checked and cut down. Null when it has no beginning. */
+function habitOf(h) {
+  const runs = [];
+  for (const r of list(h.runs)) { const start = msOf(r?.start), end = msOf(r?.end); if (start != null && end != null && end > start) runs.push({ start, end }); }
+  runs.sort((a, b) => a.end - b.end);
+  runs.splice(0, Math.max(0, runs.length - MAX_RUNS));
+  const slips = newest([...runs.map(r => r.end), ...newest(list(h.strikeTimes).map(msOf).filter(v => v != null), LIMITS.strikes)], MAX_RUNS + LIMITS.strikes);
+  const began = msOf(h.startTime), added = msOf(h.addedAt);
+  let first = added ?? (runs.length ? Math.min(runs[0].start, ...runs.map(r => r.start), began ?? Infinity) : began);
+  // Only the newest runs are kept (progress.js). Past that many slips, what came before is unknown.
+  if (first != null && runs.length >= MAX_RUNS) first = Math.max(first, Math.min(...runs.map(r => r.start)));
+  // A day in here twice counts twice, as it does on the habit's own card (cutdown.js periods).
+  const used = list(h.useDays).filter(isDay).sort().slice(-LIMITS.useDays);
+  return { begin: first, ends: runs.map(r => r.end), slips, used };
+}
+
+const goalsOf = S => some(S?.achievements, LIMITS.goals);
 /** When a trip was added: its id is 'h' + the moment (trips.js). */
 function tripMs(id) {
-  const m = /^h(\d{12,14})$/.exec(String(id || ''));
+  const m = /^h(\d{12,14})$/.exec(String(plain(id) || ''));
   return m ? Number(m[1]) : null;
 }
 // A tick whose tracker has since been deleted still happened. It counts as
@@ -181,7 +247,7 @@ const orphanDone = v => v !== false && v !== 0 && v != null && v !== '' && v !==
  */
 export function daysOf(rawS, server, { first, last }) {
   // WHOOP and Oura readings never move a number other people see (item 124).
-  const S = shareableView(rawS && typeof rawS === 'object' ? rawS : {});
+  const S = shareableView(windowOf(rawS, first, last)), rest = isObj(rawS) ? rawS : {};
   const days = new Map();
   const mark = (day, id = null, pay = 0) => {
     if (!isDay(day) || day < first || day > last) return;
@@ -191,12 +257,9 @@ export function daysOf(rawS, server, { first, last }) {
   };
   const markMs = (v, id, pay) => { const ms = msOf(v); if (ms != null) mark(dayOf(ms), id, pay); };
 
-  const trackers = new Map(list(S.trackers).filter(t => t && t.id != null).map(t => [String(t.id), t]));
-  // Years of days, of which this climb needs a hundred: skipped by the key alone.
-  const within = o => Object.keys(o).filter(day => day >= first && day <= last);
-  const logs = mapOf(S.logs), vitals = mapOf(S.vitalsLog), burned = mapOf(S.burnLog);
-  for (const day of within(logs)) {
-    const cells = mapOf(logs[day]);
+  const trackers = new Map(S.trackers.filter(t => t.id != null).map(t => [String(t.id), t]));
+  for (const day of Object.keys(S.logs)) {
+    const cells = S.logs[day];
     for (const id of Object.keys(cells)) {
       const t = trackers.get(id), v = cells[id];
       if (!(t ? trackerDone(t, v) : orphanDone(v))) continue;
@@ -205,20 +268,22 @@ export function daysOf(rawS, server, { first, last }) {
       if (own) mark(day, own, PAY.share);
     }
   }
-  for (const day of Object.values(mapOf(S.calendarEvents))) for (const e of list(day)) if (e) markMs(typeof e.createdAt === 'number' ? e.createdAt : null, 'brain', PAY.day);
-  for (const e of list(S.calendarSpans)) if (e) markMs(typeof e.createdAt === 'number' ? e.createdAt : null, 'brain', PAY.day);
-  for (const h of list(S.holidays)) if (h) markMs(tripMs(h.id), 'brain', PAY.day);
+  const added = v => markMs(typeof v?.createdAt === 'number' ? v.createdAt : null, 'brain', PAY.day);
+  let left = LIMITS.events;
+  for (const day of Object.values(mapOf(rest.calendarEvents))) { for (const e of list(day).slice(0, left)) added(e); left -= list(day).length; if (left <= 0) break; }
+  for (const e of list(rest.calendarSpans).slice(0, LIMITS.spans)) added(e);
+  for (const h of list(rest.holidays).slice(0, LIMITS.trips)) markMs(tripMs(h?.id), 'brain', PAY.day);
 
-  for (const day of within(vitals)) { const v = vitals[day]; if (v && (v.weight != null || v.sleep != null || v.rhr != null)) mark(day, 'fitness', PAY.day); }
-  for (const day of within(burned)) if (list(burned[day]).some(a => Number(a?.kcal) > 0)) mark(day, 'fitness', PAY.day);
-  for (const s of list(mapOf(S.lifts).sessions)) if (s) mark(s.date, 'fitness', PAY.day);
+  for (const day of Object.keys(S.vitalsLog)) { const v = S.vitalsLog[day]; if (v.weight != null || v.sleep != null || v.rhr != null) mark(day, 'fitness', PAY.day); }
+  for (const day of Object.keys(S.burnLog)) if (S.burnLog[day].some(a => Number(a.kcal) > 0)) mark(day, 'fitness', PAY.day);
+  for (const s of list(mapOf(rest.lifts).sessions).slice(-LIMITS.sessions)) mark(s?.date, 'fitness', PAY.day);
   for (const day of list(server?.food)) mark(day, 'fitness', PAY.day);
 
   for (const day of list(server?.two)) mark(day, 'social', PAY.day);
 
   // Nothing to pay here, only that the person was about that day.
-  for (const a of list(S.achievements)) if (a) { markMs(a.createdAt); if (a.completed) markMs(a.completedAt); }
-  for (const h of list(S.habits)) if (h) { for (const d of list(h.useDays)) mark(d); for (const r of runsOf(h)) markMs(r.end); }
+  for (const a of goalsOf(rest)) { markMs(a.createdAt); if (a.completed) markMs(a.completedAt); }
+  for (const h of some(rest.habits, LIMITS.habits)) { const { used, ends } = habitOf(h); for (const d of used) mark(d); for (const t of ends) markMs(t); }
   return days;
 }
 
@@ -229,8 +294,8 @@ export function daysOf(rawS, server, { first, last }) {
  */
 export function goalDays(S, { first, last }) {
   const days = [], monday = mondayOf(first);
-  for (const a of list(S?.achievements)) {
-    if (!a || !a.completed) continue;
+  for (const a of goalsOf(S)) {
+    if (!a.completed) continue;
     const done = msOf(a.completedAt), made = msOf(a.createdAt);
     // No finish date: nothing says it belongs to this climb. No creation
     // date (goals from before it was kept): taken at its word, as before.
@@ -253,9 +318,9 @@ export function goalDays(S, { first, last }) {
  */
 export function goalCredit(S, today) {
   const monday = mondayOf(today), sunday = addDays(monday, 6);
-  const inWeek = a => { const ms = a && a.completed ? msOf(a.completedAt) : null; return ms != null && dayOf(ms) >= monday && dayOf(ms) <= sunday; };
+  const inWeek = a => { const ms = a.completed ? msOf(a.completedAt) : null; return ms != null && dayOf(ms) >= monday && dayOf(ms) <= sunday; };
   const early = a => { const made = msOf(a.createdAt); return made != null && msOf(a.completedAt) - made < GOAL_AGE_DAYS * DAY; };
-  return { counted: goalDays(S, { first: monday, last: sunday }).length, max: GOALS_A_WEEK, tooSoon: list(S?.achievements).filter(inWeek).filter(early).length };
+  return { counted: goalDays(S, { first: monday, last: sunday }).length, max: GOALS_A_WEEK, tooSoon: goalsOf(S).filter(inWeek).filter(early).length };
 }
 
 /**
@@ -268,33 +333,31 @@ export function goalCredit(S, today) {
  */
 export function keptDays(S, { first, last, now }) {
   const kept = new Set();
-  const add = (from, to, bad) => {
-    for (let d = from > first ? from : first; d <= to && d <= last; d = addDays(d, 1)) if (!bad(d)) kept.add(d);
+  const add = (from, to, bad = null) => {
+    for (let d = from > first ? from : first; d <= to && d <= last; d = addDays(d, 1)) if (!bad?.has(d)) kept.add(d);
   };
-  for (const h of list(S?.habits)) {
-    if (!h) continue;
-    const runs = runsOf(h), added = msOf(h.addedAt);
-    const starts = [...runs.map(r => r.start), msOf(h.startTime)].filter(v => v != null);
-    let begin = added ?? (starts.length ? Math.min(...starts) : null);
+  // A budget is judged on its own whole week or month, so no further back than
+  // the month `first` falls in. How old the habit says it is costs nothing.
+  const floor = addDays(first, -40), today = localNoon(dayOf(now));
+  for (const h of some(S?.habits, LIMITS.habits)) {
+    const { begin, slips, used } = habitOf(h);
     if (begin == null) continue;
-    // Only the newest runs are kept (progress.js). Past that many slips, what came before is unknown.
-    if (runs.length >= MAX_RUNS) begin = Math.max(begin, Math.min(...runs.map(r => r.start)));
     const born = addDays(dayOf(begin), 1);
-    const used = list(h.useDays).filter(isDay);
-    const slips = new Set([...slipTimes({ ...h, kind: 'quit' }).filter(t => msOf(t) != null).map(dayOf), ...used]);
     const cut = isCut(h), since = isDay(h.budgetSince) ? h.budgetSince : null;
-    if (!cut || since) add(born, cut ? addDays(since, -1) : last, d => slips.has(d));
+    if (!cut || since) add(born, cut ? addDays(since, -1) : last, new Set([...slips.map(dayOf), ...used]));
     if (!cut || !since) continue;
-    const { max } = budgetOf(h);
-    const told = msOf(h.finishedAt);
-    const at = localNoon(dayOf(now));
-    for (const p of periods({ ...h, finishedAt: told ? localNoon(dayOf(told)) : null }, at)) {
+    const told = msOf(h.finishedAt), { max, per } = budgetOf({ budget: { max: plain(h.budget?.max), per: h.budget?.per } });
+    const answers = Object.entries(mapOf(h.none)).filter(([a, b]) => isDay(a) && isDay(b) && b >= floor).sort((x, y) => (x[0] < y[0] ? -1 : 1)).slice(-LIMITS.answers);
+    const trimmed = {
+      kind: 'cut', budget: { max, per }, budgetSince: since > floor ? since : floor, useDays: used.filter(d => d >= floor),
+      none: Object.fromEntries(answers), finishedAt: told ? localNoon(dayOf(told)) : null,
+    };
+    for (const p of periods(trimmed, today)) {
       if (p.end <= first || p.silent || (p.current && !p.used)) continue;
       const from = [p.start, since, born].sort().pop();
       // Going over budget ends the week's kept days; the ones before it stand.
-      const inWeek = [...p.days].sort();
-      const over = inWeek[max];
-      add(from, over ? addDays(over, -1) : addDays(p.end, -1), () => false);
+      const over = [...p.days].sort()[max];
+      add(from, addDays(over || p.end, -1));
     }
   }
   return kept;
@@ -303,7 +366,7 @@ export function keptDays(S, { first, last, now }) {
 /* ── A climb ────────────────────────────────────────────────────────── */
 
 const cleanDays = (v, cap = 1200) => list(v).filter(isDay).slice(-cap);
-const num = (v, max = 1000) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(max, Number(v)) : 0);
+const num = (v, max = 1000) => { const n = Number(plain(v)); return Number.isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
 
 /** A stored or received climb, made safe; null when it is not one. */
 export function cleanClimb(x) {
@@ -383,6 +446,7 @@ export const climbOf = S => cleanClimb(S && S.ratingClimb);
  * → [{ key, label, points, hint? }]
  */
 export function climbBreakdown(rawS, id, climb, opts = {}) {
+  if (!RATING_IDS.includes(id)) return [];
   const e = earned(rawS, opts.server || climb, { ...opts, from: climb.from });
   const pt = v => v / 6;
   const rows = {
@@ -400,7 +464,6 @@ export function climbBreakdown(rawS, id, climb, opts = {}) {
       { key: 'weeks', label: 'League weeks', points: pt(e.social.weeks), hint: 'Two days each' },
     ],
   }[id];
-  if (!rows) return [];
   const start = climb.start?.[id] || 0;
   return start > 0 ? [...rows(), { key: 'start', label: 'What you had when the rules changed', points: start }] : rows();
 }
@@ -433,9 +496,9 @@ export function startClimb(rawS, server, { old = null, since = null, base = null
     const e = earned(rawS, server, { from: since, to: from, now, seen });
     for (const id of RATING_IDS) start[id] = Math.min(START_CAP, sum(e[id]));
   }
-  for (const id of RATING_IDS) start[id] = Math.max(start[id], pointsFor(old?.[id], NUMBER_FULL));
+  for (const id of RATING_IDS) start[id] = num(Math.max(start[id], pointsFor(old?.[id], NUMBER_FULL)));
   // Someone past 99 in one number was earning OVR beyond that number's own
   // bar. Their numbers alone would read a lower OVR; this makes up the rest.
-  const extra = Math.max(0, Math.max(floor, pointsFor(old?.ovr, OVR_FULL)) - ovrPoints(start));
+  const extra = num(Math.max(floor, pointsFor(old?.ovr, OVR_FULL)) - ovrPoints(start));
   return { v: RULES_V, at: at || new Date(now).toISOString(), from, start, extra };
 }

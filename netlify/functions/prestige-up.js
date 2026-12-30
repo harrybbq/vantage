@@ -39,7 +39,7 @@ const { pauseGate } = require('../lib/killSwitch');
 const sbKeys = require('../lib/sbKeys');
 const {
   derivePoints, deriveRatings, loadRatingInputs, writeRatings, ratingInputsOf,
-  standing, saveStanding, readRatingState, climbRow, climbForApp, RULES_MARK,
+  standing, saveStanding, readRatingState, byOldRules, climbRow, climbForApp, RULES_MARK,
 } = require('../lib/recompute');
 
 const CORS = {
@@ -95,7 +95,8 @@ async function newPrestige({ userId, env, sbHeaders, st }) {
   // For going back, not for now (see the top). If it cannot be read there is
   // no prestige: a climb with no way back is worse than trying again.
   const { friends, macroDays, createdAt } = st.inputs;
-  const baseline = derivePoints(await readRatingState(userId, env), friends, macroDays, createdAt);
+  const whole = await readRatingState(userId, env);
+  const baseline = byOldRules(() => derivePoints(whole, friends, macroDays, createdAt), st.baseline);
 
   // Today belongs to the climb just finished; tomorrow is the first day of this one.
   const at = new Date(st.now).toISOString();

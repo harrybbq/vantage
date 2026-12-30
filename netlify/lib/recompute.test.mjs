@@ -297,6 +297,81 @@ for (const hand of [{ hand: true }, { computedAt: 'x' }]) {
   ok(!db.log.includes('POST rpc/rating_facts'), 'the night after, nothing is worked out again');
 }
 
+// ── A state saved wrong still moves over, and keeps its number ──
+// The old rules trust a state's shape and threw on these: a 500 for that
+// account at every try, for good.
+{
+  const said = console.warn; console.warn = () => {};
+  const gym = { id: 'gym', type: 'boolean', category: 'fitness' };
+  for (const [what, S] of Object.entries({
+    'trackers that are not a list': { trackers: { 0: gym }, logs: { [day(1)]: { gym: true } } },
+    'goals that are not a list': { trackers: [gym], achievements: { a: 1 }, logs: { [day(1)]: { gym: true } } },
+    'a list where a value should be': { trackers: [gym, { id: ['x'], dailyGoal: { a: 1 } }, null, 'x'], achievements: [{ completed: true, completedAt: { toString: 1 } }], logs: { [day(1)]: { gym: true } } },
+    'a run in the year 287,000': { trackers: { 0: gym }, habits: [{ id: 'h', runs: [{ start: 9e15, end: 9.1e15 }] }] },
+  })) {
+    reset();
+    const x = person('odd', S, { profile: { ratings: { brain: 5, finance: 1, fitness: 40, social: 3, ovr: 30 }, ratings_ovr: 30, ratings_computed_at: new Date(NOW - HOUR).toISOString() } });
+    const r = await ask(x);
+    ok(r.ratings.fitness >= 40 && r.ratings.ovr >= 30, `${what}: the number people were seeing stands (${JSON.stringify(r.ratings)})`);
+    eq(x.profile.ratings.rules, MARK, `${what}: moved over`);
+  }
+  console.warn = said;
+  // But a state that could not be fetched is not a state with nothing in it.
+  reset();
+  const x = oldRated(person('later', { trackers: [gym] })), before = JSON.stringify(x.profile), real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (/user_data/.test(url) ? res({ message: 'busy' }, 503) : real(url, init));
+  await assert.rejects(ask(x)); n++;
+  globalThis.fetch = real;
+  eq(JSON.stringify(x.profile), before, 'nothing is written on a failed read');
+}
+
+// ── One account cannot hold up the night, or a board ──
+{
+  reset();
+  const snap = require('../functions/snapshot-ratings.js').handler;
+  const night = async () => { db.snaps.length = 0; const r = await snap({ httpMethod: 'POST', headers: {}, body: '{"next_run":"x"}' }); return JSON.parse(r.body); };
+  const people = spread().map(x => oldRated(x, NOW - HOUR));
+  // Twelve thousand budget habits from 1990, and a day with thousands of cells and entries: 29.9 s before.
+  const many = (k, f) => Array.from({ length: k }, (_, i) => f(i));
+  const heavy = oldRated(person('hostile', {
+    trackers: many(5000, i => ({ id: 't' + i, type: 'number', category: 'fitness' })),
+    logs: { [day(1)]: Object.fromEntries(many(5000, i => ['t' + i, 5])) }, logsAuto: { [day(1)]: Object.fromEntries(many(5000, i => ['t' + i, 'steps'])) },
+    burnLog: { [day(1)]: many(5000, i => ({ id: 'a' + i, label: '1 steps', kcal: 0 })) },
+    habits: many(12000, i => ({ id: 'h' + i, kind: 'cut', startTime: 1, addedAt: 1, budgetSince: '1990-01-01', budget: { max: 1, per: 'week' }, useDays: [] })),
+  }), NOW - HOUR);
+  const t0 = performance.now();
+  const out = await night();
+  const took = performance.now() - t0;
+  ok(took < 5000, `a hostile account cost the night ${Math.round(took)} ms`);
+  eq(out.written, people.length + 1);
+  eq(heavy.profile.ratings.rules, MARK, 'and is worked out itself, on what may be read of it');
+
+  // One that throws, one the database refuses, one that never answers: everybody else has a row.
+  reset();
+  const others = spread().map(x => oldRated(x, NOW - HOUR));
+  const bad = oldRated(person('broken', {}), NOW - HOUR), gone = oldRated(person('deleted', {}), NOW - HOUR), done = oldRated(person('ready', {}));
+  Object.assign(done.profile, { ratings: { ...done.profile.ratings, rules: MARK } });
+  const real = globalThis.fetch; const order = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (url.includes('rating_facts') && init.body.includes('broken')) return res({ message: 'boom' }, 500);
+    if (url.includes('rating_snapshots') && init.method === 'POST') { order.push(init.body.includes('ready') ? 'ready' : 'late'); if (init.body.includes('deleted')) return res({ code: '23503' }, 409); }
+    return real(url, init);
+  };
+  const r = await night();
+  globalThis.fetch = real;
+  eq([r.ok, r.written, r.skipped], [true, others.length + 1, 2]);
+  eq(db.snaps.map(x => x.user_id).sort(), [...others.map(x => x.id), 'ready'].sort(), 'the two are missing and nobody else');
+  eq(order[0], 'ready', 'who was ready is written before anyone is worked out');
+  ok(!bad.profile.rating_climb && gone.profile.rating_climb);
+
+  // The time limits themselves.
+  const rows = many(6, i => ({ id: 'p' + i, ratings: {}, ratings_ovr: 5, ratings_computed_at: null }));
+  const t1 = performance.now();
+  await Rc.refreshOldFormula(rows, env, { eachMs: 60, budgetMs: 1000, recompute: async id => { if (id === 'p2') return new Promise(() => {}); if (id === 'p3') throw new Error('no'); return { ratings: { ovr: 9 }, computedAt: new Date(NOW).toISOString(), climb: {} }; } });
+  ok(performance.now() - t1 < 1000, 'one that never answers is left behind');
+  eq(rows.map(p => p.ratings_ovr), [9, 9, 5, 5, 9, 9], 'with the number it had, as is one that fails');
+}
+
 // ── No league pays for the change ──
 {
   reset();

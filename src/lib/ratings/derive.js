@@ -555,7 +555,7 @@ export function cleanBaseline(b) {
   const out = {};
   let any = false;
   for (const c of CATEGORIES) {
-    const v = Number(b[c]);
+    const v = typeof b[c] === 'object' ? NaN : Number(b[c]);
     out[c] = Number.isFinite(v) && v > 0 ? v : 0;
     if (out[c] > 0) any = true;
   }
@@ -585,7 +585,7 @@ export function ratingCtx(S, fallback = {}) {
 /** A server `inputs` object cleaned for S.ratingInputs, or null. */
 export function cleanRatingInputs(x) {
   if (!x || typeof x !== 'object') return null;
-  const n = v => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
+  const n = v => (typeof v !== 'object' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
   const created = typeof x.createdAt === 'string' && !Number.isNaN(Date.parse(x.createdAt)) ? x.createdAt : null;
   return { friends: n(x.friends), macroDays: n(x.macroDays), createdAt: created };
 }

@@ -75,8 +75,10 @@ export function phoneSteps(S, day) {
  * @param {object} S        app state
  * @param {string} day      the logs key the cell lives under
  * @param {object} tracker
+ * @param {function} phoneCount  the day's phoneSteps, for a caller that asks
+ *                               about many cells of one day and reads it once
  */
-export function cellFromBand(S, day, tracker) {
+export function cellFromBand(S, day, tracker, phoneCount = () => phoneSteps(S, day)) {
   if (!tracker) return false;
   const auto = S && S.logsAuto && S.logsAuto[day] ? S.logsAuto[day][tracker.id] : undefined;
   if (!auto || auto === MANUAL) return false;
@@ -85,7 +87,7 @@ export function cellFromBand(S, day, tracker) {
   if (value === undefined || value === null || value === false) return false;
   if (BAND_ONLY_SOURCES.has(auto)) return true;
   if (auto === 'steps') {
-    const phone = phoneSteps(S, day);
+    const phone = phoneCount();
     // No phone count that day: a band filled it — or the reading has
     // gone and the source cannot be shown, which is treated the same.
     if (phone == null) return true;

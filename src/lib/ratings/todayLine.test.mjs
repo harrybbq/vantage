@@ -61,12 +61,12 @@ eq(pick(say(base).fitness), ['Log some food', false, { kind: 'food' }]);
 }
 
 // ── Social ──
-eq(pick(say(base).social), ['Write to a friend', false, { kind: 'people' }]);
+eq(pick(say(base).social), ['Write to a friend. It counts when you both write today', false, { kind: 'people' }], 'the condition is part of the promise');
 eq(pick(say(base, { friends: [{ id: 'a', name: 'Al', unread: 1 }, { id: 'p', name: 'Priya Shah', unread: 4 }] }).social), ['Write back to Priya', false, { kind: 'conversation', friendId: 'p' }]);
 eq(pick(say(base, { friends: null, unread: 2 }).social), ['Write back to a friend', false, { kind: 'people' }], 'only a total to go on');
 eq(pick(say(base, { friends: [] }).social), ['Invite a friend', false, { kind: 'invite' }]);
 eq(pick(say({ ...base, ratingInputs: { friends: 0 } }, { friends: null }).social)[0], 'Invite a friend', 'still loading, but we know there are none');
-eq(pick(say(base, { friends: null }).social)[0], 'Write to a friend', 'still loading: nobody is told they have no friends');
+eq(pick(say(base, { friends: null }).social)[0], 'Write to a friend. It counts when you both write today', 'still loading: nobody is told they have no friends');
 eq(pick(say({ ...base, trackers: [tr('c', 'Call home', 'social')] }, { friends: [] }).social), ['Tick Call home today', false, { kind: 'tick', trackerId: 'c' }]);
 {
   const both = { ...base, ratingClimb: { ...climb, two: [T] } };

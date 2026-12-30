@@ -24,6 +24,7 @@
 const { VISION_XP } = require('./visionXp');
 const { serviceKeyHeaders } = require('./sbKeys');
 const { rulesInstalled } = require('./ratingStep');
+const { pool } = require('./pool');
 const { shareableState } = require('./wearableShare');
 
 // ── Constants (mirror derive.js) ─────────────────────────────────────────
@@ -457,6 +458,40 @@ async function fetchCreatedAt(userId, { supabaseUrl, serviceKey }) {
   }
 }
 
+/* The old rules walk every day of a state for every tracker in it, and a state
+   is written by its owner, so what they are handed is cut to many times what
+   anybody has. Without this one account could keep the nightly job busy until
+   Netlify stopped it, for everybody. The new rules hold themselves to the
+   same (LIMITS in rules.js). */
+const OLD_LIMITS = { days: 4000, trackers: 200, cells: 200, burns: 100, list: 10_000 };
+const objects = (v, n) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object').slice(0, n) : v);
+function boundedState(state) {
+  const out = { ...state };
+  const firstKeys = (o, n) => { const k = Object.keys(o); return k.length <= n ? o : Object.fromEntries(k.slice(0, n).map(x => [x, o[x]])); };
+  for (const key of ['logs', 'logsAuto', 'vitalsLog', 'burnLog']) {
+    const all = state[key];
+    if (!all || typeof all !== 'object') continue;
+    const days = Object.keys(all).filter(d => DAY_KEY_RE.test(d)).sort().slice(-OLD_LIMITS.days);
+    out[key] = Object.fromEntries(days.map(d => [d, Array.isArray(all[d]) ? all[d].slice(0, OLD_LIMITS.burns)
+      : all[d] && typeof all[d] === 'object' ? firstKeys(all[d], OLD_LIMITS.cells) : all[d]]));
+  }
+  out.trackers = objects(state.trackers, OLD_LIMITS.trackers);
+  out.achievements = objects(state.achievements, OLD_LIMITS.list);
+  out.savings = objects(state.savings, OLD_LIMITS.list);
+  for (const k of ['trackers', 'achievements', 'savings']) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
+/**
+ * What the old rules make of a state, or `otherwise` when they cannot read it.
+ * They trust its shape, and one saved wrong threw here at every try: that
+ * account could never have moved over. Only the arithmetic goes in `fn`: a
+ * state that could not be FETCHED is another matter, and still throws.
+ */
+function byOldRules(fn, otherwise) {
+  try { return fn(); } catch (e) { console.warn('old rating rules could not read a state:', e.message); return otherwise; }
+}
+
 /** The state keys the old rules read, and nothing else of the state. Throws when it cannot be read. */
 async function readRatingState(userId, { supabaseUrl, serviceKey }) {
   const stateRes = await fetch(
@@ -467,7 +502,7 @@ async function readRatingState(userId, { supabaseUrl, serviceKey }) {
   const row = (await stateRes.json())?.[0] || {};
   const state = {};
   for (const k of RATING_STATE_KEYS) if (row[k] != null) state[k] = row[k];
-  return state;
+  return boundedState(state);
 }
 
 /**
@@ -573,8 +608,9 @@ const enc = encodeURIComponent;
 const timeOf = v => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : null; };
 
 /**
- * Everything the new rules are worked out from, in ONE request: dates, ids
- * and counts (supabase/rating_climb_2026_12.sql). Null when the database has
+ * Everything the new rules are worked out from, in ONE request: dates, ids,
+ * tracker amounts, an activity's calories and steps, and counts
+ * (supabase/rating_climb_2026_12.sql). Null when the database has
  * no such function yet, and only then: that keeps the old rules on, for the
  * app and the boards alike. Any other failure throws, so a bad minute at the
  * database can never be read as "back to the old rules".
@@ -664,7 +700,9 @@ async function standing(userId, env, { createdAt = null, own = false, now = Date
       climb = R.newClimb({ from: R.fromCreation(created), at });
     } else {
       // One more read, once in an account's life: the keys the old rules looked at.
-      const today = deriveRatings(await readRatingState(userId, env), facts.friend_count || 0, profile?.prestige_baseline || {}, facts.macro_days || 0, created);
+      const whole = await readRatingState(userId, env);
+      const today = byOldRules(() => deriveRatings(whole, facts.friend_count || 0, profile?.prestige_baseline || {}, facts.macro_days || 0, created),
+        { brain: 1, finance: 1, fitness: 1, social: 1, ovr: 1 });
       const shown = storedNumbers(profile);
       const old = { ...today };
       if (shown) for (const k of ['brain', 'fitness', 'social', 'ovr']) old[k] = Math.max(today[k], shown[k]);
@@ -749,24 +787,37 @@ async function recomputeUser(userId, env, opts = {}) {
  * Recompute, in place, the profiles in `profiles` whose stored rating is not
  * by the current rules: older than the last change (ratingsEpoch.js
  * oldFormula), or never moved over to the new ones. At most `cap` of them,
- * in parallel. Each is one small read (rating_facts) and one write; an
- * account moving over reads its state's rating keys once as well. Rows that
- * fail keep their stored values. Mutates and returns the profile objects:
- * ratings, ratings_ovr, ratings_computed_at, step.
+ * a few at a time. Each is one small read (rating_facts) and one write; an
+ * account moving over reads its state's rating keys once as well. Mutates
+ * and returns the profile objects: ratings, ratings_ovr,
+ * ratings_computed_at, step.
+ *
+ * Nobody waits on one account. One that fails, or takes longer than
+ * `eachMs`, keeps its stored values and the rest go on; after `budgetMs`
+ * no more are started. Whoever is left is found again by the next caller.
  */
-async function refreshOldFormula(profiles, env, cap = 25) {
+async function refreshOldFormula(profiles, env, { cap = 25, eachMs = 4000, budgetMs = 4000, recompute = recomputeUser } = {}) {
   const stale = (await needRefresh(profiles, env)).slice(0, cap);
   if (!stale.length) return profiles;
-  const done = await Promise.allSettled(stale.map(p => recomputeUser(p.id, env)));
-  done.forEach((d, i) => {
-    if (d.status !== 'fulfilled') return;
-    const p = stale[i];
+  const { results, notReached } = await pool(stale, 8, p => within(eachMs, recompute(p.id, env)), { deadline: Date.now() + budgetMs });
+  const failed = results.filter(d => !d.ok);
+  if (failed.length || notReached) console.warn(`rating refresh: ${failed.length} failed or too slow, ${notReached} left for next time`);
+  results.forEach(d => {
+    if (!d.ok) return;
+    const p = d.item;
     p.ratings = d.value.climb ? { ...d.value.ratings, rules: RULES_MARK } : d.value.ratings;
     p.ratings_ovr = d.value.ratings.ovr;
     p.ratings_computed_at = d.value.computedAt;
     if (d.value.step) p.step = d.value.step;
   });
   return profiles;
+}
+
+/** A promise, or an error if it takes longer than `ms`. */
+function within(ms, promise) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`took longer than ${ms} ms`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 /** The ones refreshOldFormula would redo. `ratings` must have been selected. */
@@ -782,5 +833,5 @@ async function needRefresh(profiles, env) {
 module.exports = {
   deriveRatings, derivePoints, recomputeUser, fetchMacroDays, refreshOldFormula, needRefresh,
   loadRatingInputs, writeRatings, fetchCreatedAt, ratingInputsOf, RATING_STATE_KEYS,
-  standing, saveStanding, readRatingState, climbRow, climbForApp, setByHand, RULES_MARK,
+  standing, saveStanding, readRatingState, boundedState, byOldRules, climbRow, climbForApp, setByHand, RULES_MARK,
 };

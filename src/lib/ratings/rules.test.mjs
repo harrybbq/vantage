@@ -6,9 +6,12 @@
 import assert from 'node:assert/strict';
 import {
   PAY, RULES_V, NUMBER_FULL, OVR_FULL, START_CAP, addDays, cleanClimb, climbBreakdown, climbNumbers, climbOf, climbPoints,
-  dayOf, earned, fromCreation, goalDays, isDay, keptDays, mondayOf, newClimb, numbersFrom, ovrPoints, pointsFor, startClimb, toNumber,
+  dayOf, daysOf, earned, fromCreation, goalCredit, goalDays, isDay, keptDays, mondayOf, newClimb, numbersFrom, ovrPoints, pointsFor, startClimb, toNumber,
 } from './rules.js';
 import { RATING_IDS } from './names.js';
+import { todayLines } from './todayLine.js';
+import { adoptRating, withFoodDay } from './adopt.js';
+import { categoryProfile, goalCreditHelp, nextStep } from './profile.js';
 import { meaningfulEvidence, looksLikeFactoryDefault } from '../state/meaningful.js';
 import { DEFAULT_STATE } from '../../data/initialState.js';
 
@@ -186,5 +189,81 @@ ok(looksLikeFactoryDefault({ ...DEFAULT_STATE, ratingClimb: cleanClimb({ v: 1, f
 
 // ── The same on both sides of the world: the clock's zone changes nothing ──
 eq(earned({ habits: [cut(10, [d(8)])] }, {}, { from: d(30), now: NOW }).fitness.kept, 6 * PAY.kept);
+
+// ── A state is written by its owner: it may be wrong, or meant to be ──
+// In the app these run while a screen is being drawn, and on the server for
+// everybody at once. Nothing in a state may make them throw.
+eq(pts({ habits: [{ runs: [{ start: 9e15, end: 9.1e15 }] }] }), [0, 0, 0], 'a run in the year 287,000 (this one threw)');
+eq(pts({ habits: [quit(10, [4], { runs: [{ start: at(10), end: at(4) }, { start: 9e15, end: 9.1e15 }, { start: 5 }, null, 'x'] })] }), [0, 4, 0], 'and the good runs beside it still count');
+{
+  let seed = Number(process.env.SEED) || 11;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, pick = a => a[Math.floor(rnd() * a.length)];
+  const scalar = () => pick([null, undefined, NaN, Infinity, -Infinity, 0, -1, 1, 1e308, 9e15, 8.64e15, 8.7e15, -9e15, 253402300800000, NOW, at(3), at(20), '', 'x', '9e99', '2026-12-17', '2026-02-31', '9999-12-31', '0000-00-00', '+275760-09-13', '__proto__', 'constructor', true, false, 'fitness', 'cut', 'boolean', 'steps', 'week']);
+  const key = () => pick([TODAY, d(1), d(9), d(400), '2026-13-01', '9999-12-31', '0001-01-01', 'a', '__proto__', 'constructor', 'toString', 'id', '0', '']);
+  const NAMES = ['id', 'type', 'category', 'dailyGoal', 'auto', 'source', 'threshold', 'name', 'completed', 'createdAt', 'completedAt', 'link', 'trackerId', 'mode', 'since', 'count', 'startTime', 'addedAt', 'finishedAt', 'runs', 'start', 'end', 'strikeTimes', 'useDays', 'none', 'budget', 'max', 'per', 'budgetSince', 'kind', 'weight', 'sleep', 'rhr', 'recovery', 'kcal', 'steps', 'label', 'date', 'sessions', 'friends', 'v', 'at', 'from', 'extra', 'food', 'weeks', 'two', 'brain', 'fitness', 'social', 'unread'];
+  const junk = depth => { const r = rnd(); if (depth <= 0 || r < 0.35) return scalar(); if (r < 0.6) return Array.from({ length: Math.floor(rnd() * 4) }, () => junk(depth - 1)); const o = {}; for (let i = 0; i < 1 + rnd() * 5; i++) Object.defineProperty(o, rnd() < 0.7 ? pick(NAMES) : key(), { value: junk(depth - 1), enumerable: true, configurable: true, writable: true }); return o; };
+  const KEYS = ['trackers', 'logs', 'logsAuto', 'vitalsLog', 'burnLog', 'achievements', 'connections', 'habits', 'calendarEvents', 'calendarSpans', 'holidays', 'lifts', 'ratings', 'ratingInputs', 'ratingClimb', 'visions'];
+  // Half pure noise; half the right shape with noise in its fields, which gets further in.
+  const nearly = () => ({
+    trackers: [{ id: pick(['a', 'b', 1, null]), type: scalar(), category: scalar(), dailyGoal: scalar(), auto: junk(2), name: scalar() }], logs: { [key()]: { a: scalar(), b: junk(1) }, [TODAY]: junk(2) }, logsAuto: { [TODAY]: { a: 'steps', b: scalar() } },
+    vitalsLog: { [TODAY]: junk(2) }, burnLog: { [TODAY]: junk(3) }, achievements: [{ id: 'g', name: scalar(), completed: scalar(), createdAt: scalar(), completedAt: scalar(), link: junk(2) }, junk(2)], connections: junk(3),
+    habits: [{ id: 'h', kind: pick(['cut', 'quit', scalar()]), startTime: scalar(), addedAt: scalar(), finishedAt: scalar(), budgetSince: pick([d(20), scalar()]), budget: junk(2), runs: [{ start: scalar(), end: scalar() }, junk(1)], useDays: [scalar(), d(2)], strikeTimes: [scalar()], none: { [key()]: scalar(), [d(20)]: d(2) } }, junk(3)],
+    calendarEvents: { x: [{ createdAt: scalar() }, junk(1)] }, calendarSpans: [junk(2)], holidays: [{ id: pick(['h' + at(3), 'h99999999999999', scalar()]) }, junk(1)], lifts: { sessions: [{ date: scalar() }, junk(1)] }, ratings: junk(2), ratingInputs: junk(1),
+    ratingClimb: { v: 1, at: scalar(), from: pick([d(30), d(0), scalar()]), start: junk(2), extra: scalar(), food: junk(2), friends: [scalar()], weeks: [scalar(), '2026-12-07'], two: junk(1) },
+  });
+  let tries = 0;
+  const whole = (r, what) => { for (const id of [...RATING_IDS, 'ovr']) assert.ok(Number.isInteger(r[id]) && r[id] >= 1 && r[id] <= 99, `${what}: ${id} is ${r[id]}`); };
+  for (let i = 0; i < 4000; i++) {
+    const S = i % 2 ? nearly() : rnd() < 0.05 ? junk(3) : Object.fromEntries(KEYS.map(k => [k, junk(4)])), server = junk(3);
+    const c = climbOf(S) || climb, told = { v: 1, climb: S?.ratingClimb, ratings: S?.ratings, inputs: S?.ratingInputs, baseline: junk(1), prestige: scalar(), computedAt: scalar() };
+    try {
+      whole(climbNumbers(S, c, { server, now: NOW }), 'numbers'); whole(climbNumbers(S, c, { now: NOW, seen: pick([0, NOW, null]) }), 'numbers');
+      for (const id of [...RATING_IDS, scalar()]) climbBreakdown(S, id, c, { now: NOW });
+      const k = startClimb(S, server, { old: junk(2), since: pick([d(60), null]), base: pick([null, c]), now: NOW });
+      assert.deepEqual(cleanClimb(k)?.start, k.start, 'a start that survives being stored'); whole(climbNumbers(S, k, { server, now: NOW }), 'after moving over');
+      daysOf(S, server, { first: d(30), last: TODAY }); goalCreditHelp(goalCredit(S, TODAY));
+      for (const today of [TODAY, scalar()]) todayLines({ S, today, friends: junk(2), unread: scalar(), ate: scalar(), group: junk(1) });
+      for (const id of RATING_IDS) nextStep(S || {}, id, { today: TODAY });
+      categoryProfile(S || {}, { today: TODAY }); cleanClimb(S); withFoodDay(S, TODAY, true);
+      if (S && typeof S === 'object' && !Array.isArray(S)) adoptRating(S, told, NOW);
+    } catch (e) { e.message = `state ${i}: ${e.message}\n${JSON.stringify(S)?.slice(0, 900)}`; throw e; }
+    tries++;
+  }
+  eq(tries, 4000);
+}
+// Nor may it decide how long they take. One account with twelve thousand
+// budget habits from 1990 took thirty seconds, which is all the time the
+// nightly job has for everybody. The bound is loose because machines are;
+// each of these is a few hundredths of a second, and was seconds or a minute.
+{
+  const many = (k, f) => Array.from({ length: k }, (_, i) => f(i)), from = d(400), c = newClimb({ from });
+  const cells = v => Object.fromEntries(many(300, i => ['t' + i, v])), year = f => Object.fromEntries(many(400, i => [d(i), f(i)]));
+  const heavy = {
+    'habits, all budgets from 1990': { habits: many(12000, i => ({ id: 'h' + i, kind: 'cut', startTime: 1, addedAt: 1, budgetSince: '1990-01-01', budget: { max: 1, per: 'week' }, useDays: [] })) },
+    'one habit with fifty thousand days and answers': { habits: [{ kind: 'cut', startTime: 1, addedAt: 1, budgetSince: '2000-01-01', budget: { max: 1, per: 'week' }, useDays: many(50000, i => d(i % 700)), none: Object.fromEntries(many(5000, i => [d(i + 1), d(i)])) }] },
+    'two hundred thousand slips': { habits: [{ startTime: at(9), addedAt: at(90), runs: many(200000, i => ({ start: at(90) + i, end: at(90) + i + 1 })) }] },
+    'a crowded day, all year, filled in by a band': { trackers: many(300, i => ({ id: 't' + i, type: 'number', category: 'fitness' })), logs: year(() => cells(5)), logsAuto: year(() => cells('steps')), burnLog: year(() => many(300, i => ({ id: 'a' + i, label: '1 steps', kcal: 0 }))) },
+    'calendar, goals and trips': { calendarEvents: { x: many(300000, i => ({ createdAt: NOW - i })) }, achievements: many(100000, i => ({ completed: true, createdAt: 1, completedAt: NOW - i })), holidays: many(100000, i => ({ id: 'h' + (NOW - i) })) },
+    'years nobody lived': { logs: Object.fromEntries(many(200000, i => [addDays('1970-01-01', i), { a: true }])) },
+  };
+  for (const [what, S] of Object.entries(heavy)) {
+    const t0 = performance.now();
+    climbNumbers(S, c, { server: {}, now: NOW });
+    const took = performance.now() - t0;
+    ok(took < 2500, `${what}: ${Math.round(took)} ms`);
+  }
+}
+// Cutting a habit down to size must not change what it says: the same days as its own card, a day logged twice included.
+{
+  const h = u => ({ habits: [{ kind: 'cut', startTime: at(200), addedAt: at(200), budgetSince: d(35), budget: { max: 1, per: 'week' }, useDays: u }] });
+  const kept = u => keptDays(h(u), { first: d(30), last: d(1), now: NOW }).size, monday = mondayOf(d(14));
+  ok(kept([monday, monday]) < kept([monday]), 'twice in a day is two against a budget of one');
+  eq([...daysOf({ habits: [quit(20, [], { strikeTimes: [at(3)], runs: [{ start: at(20), end: at(5) }] })] }, {}, { first: d(30), last: TODAY }).keys()], [d(5)], 'a slip that ended a run is a day about; a strike never was');
+}
+// The limits are out of reach of anyone using the app: a full year, thirty trackers a day, twenty habits.
+{
+  const S = { trackers: Array.from({ length: 30 }, (_, i) => tr('t' + i, i === 29 ? 'brain' : 'fitness')), logs: Object.fromEntries(Array.from({ length: 365 }, (_, i) => [d(i + 1), { t29: true }])), habits: Array.from({ length: 20 }, () => quit(366)) };
+  eq(pts(S, {}, { climb: newClimb({ from: d(366) }) }), [365, 182.5, 0]);
+}
 
 console.log(`rating rules: ${n} checks passed (${process.env.TZ || 'local time'})`);
