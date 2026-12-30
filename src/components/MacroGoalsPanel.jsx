@@ -3,6 +3,7 @@ import Icon from './Icon';
 import SettingsGroup from './settings/SettingsGroup';
 import { supabase } from '../lib/supabase';
 import { ask } from '../lib/ask';
+import { refreshDaySummary } from '../lib/diet/daySummary';
 
 const UNIT_OPTIONS = ['g', 'mg', 'µg', 'kcal', 'ml', 'IU'];
 
@@ -88,15 +89,18 @@ export default function MacroGoalsPanel({ userId }) {
     if (userId) load();
   }, [userId]);
 
+  // The Hub's cards show the targets too (lib/diet/daySummary).
+  const changed = () => { load(); refreshDaySummary(userId); };
+
   async function handleSave(id, data) {
     await supabase.from('nutrition_macros').update(data).eq('id', id);
-    load();
+    changed();
   }
 
   async function handleDelete(macro) {
     if (!(await ask({ title: `Delete ${macro.name}?`, body: 'It comes off every day from now on.', yes: 'Delete', danger: true, classic: `Delete "${macro.name}"? This removes it from all future logs.` }))) return;
     await supabase.from('nutrition_macros').delete().eq('id', macro.id);
-    load();
+    changed();
   }
 
   async function handleMove(macro, dir) {
@@ -108,7 +112,7 @@ export default function MacroGoalsPanel({ userId }) {
       supabase.from('nutrition_macros').update({ display_order: swap.display_order }).eq('id', macro.id),
       supabase.from('nutrition_macros').update({ display_order: macro.display_order }).eq('id', swap.id),
     ]);
-    load();
+    changed();
   }
 
   async function handleAdd() {
@@ -125,7 +129,7 @@ export default function MacroGoalsPanel({ userId }) {
     });
     setAddForm({ ...EMPTY_FORM });
     setShowAdd(false);
-    load();
+    changed();
   }
 
   const inputStyle = {
