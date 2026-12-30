@@ -30,8 +30,10 @@ export function leagueMeta(hub, isMobile) {
   return ranked(rows) && !isMobile ? `${place}. ${ORDER}` : place;   // a phone has no room for both: there the order goes over the table
 }
 
-export default function LeagueWidget({ navigate, size, isMobile, friendsHub: hub }) {
-  const rows = boardRows(hub?.board);
+/** `quiet`: your first seven days, when your own number is not said yet (lib/ratings/quietWeek.js). Everyone else's is. */
+export default function LeagueWidget({ navigate, size, isMobile, friendsHub: hub, quiet = false }) {
+  const board = boardRows(hub?.board);
+  const rows = quiet ? board.map(r => (r.isSelf ? { ...r, ovr: null, cats: null, weekly: null } : r)) : board;
   if (hub?.boardLoading && !rows.length) return <p className="cx-hub-empty">Loading the table…</p>;
   if (rows.length < 2) {
     return (
@@ -48,7 +50,7 @@ export default function LeagueWidget({ navigate, size, isMobile, friendsHub: hub
         rows={rows}
         showCats={!isMobile}
         limit={isMobile ? 5 : size === 'large' ? 12 : 7}
-        note={gapNote(rows)}
+        note={quiet ? null : gapNote(rows)}
         label="Friends league"
         onRow={r => {
           if (!r.isSelf && r.userId && hub?.isFriend?.(r.userId)) hub.openFriend(r.userId);

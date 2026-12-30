@@ -16,6 +16,7 @@ import { activeHabits } from '../habits/finished.js';
 import { habitElapsed, cutHeadline } from '../habits/progress.js';
 import { isCut } from '../habits/cutdown.js';
 import { towards } from '../habits/road.js';
+import { ratingIsQuiet } from '../ratings/quietWeek.js';
 
 const DAY = 86400000;
 const pad = n => String(n).padStart(2, '0');
@@ -67,7 +68,7 @@ export function lookPreview(S, today, now) {
     event && { n: event.time, l: String(event.title || '') },
     habits.length > 0 && { n: String(habits.length), l: habits.length === 1 ? 'habit' : 'habits' },
     goals.length > 0 && { n: String(done), l: done === 1 ? 'goal done' : 'goals done' },
-    ovr > 1 && { n: String(ovr), l: 'rating' },
+    ovr > 1 && !ratingIsQuiet({ S, today }) && { n: String(ovr), l: 'rating' },
     { n: Math.round(Number(S && S.coins) || 0).toLocaleString('en-GB'), l: 'coins' },
   ].filter(Boolean).slice(0, 4);
 

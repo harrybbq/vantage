@@ -35,7 +35,8 @@ import {
 import { ownCounts } from './design/console/sweep/paywallCopy';
 // The climb (src/design/climb/README.md): its own screens, where drawn. null = the console's.
 import { ClimbHub, ClimbSettings, ClimbPaywall, ClimbShell, ClimbOnboarding, ClimbOverlay } from './design/climb';
-import { useTryLook } from './lib/design/tryLook';
+import { useTryLook, forgetTriedLook } from './lib/design/tryLook';
+import { forgetLooksMet } from './design/climb/looks/met';
 // Console chrome (SHELL): sidebar, top bar, phone app bar, tab bar, More.
 // Lazy, so classic never downloads it.
 const ConsoleShell = lazy(() => import('./design/console/shell/ConsoleShell'));
@@ -244,7 +245,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       'Your latest changes haven\'t reached the cloud yet. Sign out anyway and discard them?'
     )) return;
     await onSignOut();
-    if (!loadError) await clearLocalUserData(userId);
+    if (!loadError) { await clearLocalUserData(userId); forgetTriedLook(); forgetLooksMet(); }
   }
   const { atLimit } = useTierLimits();
   const { hasPro } = useSubscriptionContext();
@@ -525,11 +526,11 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const [honourIds, setHonourIds] = useState([]);
   const prePromptWaiting = useRef(false);
   const showVisionToast = (msg, isEarn, duration) => {
-    if (isConsole) return;
+    if (isConsole || design === 'wait') return;   // 'wait': the climb's styles are on their way, and it shows the moment
     showCoinToast(msg, isEarn, duration, { label: 'See all', onClick: () => setVisionsOpen(true) });
   };
   const visionState = useVisions(viewS, update, showVisionToast, id => {
-    if (isConsole) {
+    if (isConsole || design === 'wait') {
       haptic('HEAVY');
       setHonourIds(prev => (prev.includes(id) ? prev : [...prev, id]));
       if (!hasAskedPushPrePrompt()) prePromptWaiting.current = true;
