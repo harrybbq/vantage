@@ -27,6 +27,7 @@ import { accentAccess } from '../../../lib/ratings/prestigeRewards';
 import { CardStylePicker } from '../hub/PrestigeRewards';
 import { OWNER_SURFACES_IN_BUILD } from '../../../lib/native/ownerSurfaces';
 import Icon from '../../../components/Icon';
+import BackgroundLine from '../../BackgroundLine';
 import { Segmented } from '../ui';
 import HonoursCase from './HonoursCase';
 
@@ -97,6 +98,7 @@ function Appearance({ S, update, userId, hasPro }) {
             );
           })}
         </div>
+        <BackgroundLine />
       </section>
 
       <section className="cx-panel cx-sweep-group">

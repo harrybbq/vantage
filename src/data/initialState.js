@@ -31,12 +31,14 @@ export const DEFAULT_STATE = {
   // Desktop hub content widgets added via the Add-Widget picker.
   // [{ id, type: 'habits' | 'holidays' }] — rendered in the canvas.
   hubWidgets: [],
-  // Per-section background images (data URLs), keyed by section id.
-  // Synced in state so they follow the account across devices (migrated
-  // from the old device-local localStorage('vb4_bg')).
+  // Background images (data URLs), keyed by section id ('track'), or by
+  // one page of a section that has several ('track:diet'; null there means
+  // "none on this page"). lib/backgrounds/pages.js has the rules. Synced in
+  // state so they follow the account across devices (migrated from the old
+  // device-local localStorage('vb4_bg')).
   backgrounds: {},
   // Dim and blur for whatever is behind a section, keyed the same way
-  // the images are: { [section]: { dim: 0-80 (%), blur: 0-40 (px) } }.
+  // the images are: { [key]: { dim: 0-80 (%), blur: 0-40 (px) } }.
   // Absent means untouched, which is what every existing account looks
   // like — the layer only renders when a value is non-zero.
   bgFx: {},

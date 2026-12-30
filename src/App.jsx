@@ -95,7 +95,11 @@ import MobileAppBar from './components/mobile/MobileAppBar';
 import { registerPushToken, handleIncomingPush } from './lib/push/handlers';
 import NotificationPermissionPrompt, { hasAskedPushPrePrompt } from './components/NotificationPermissionPrompt';
 import BootSequence from './components/BootSequence';
-import { compressImageDataUrl } from './lib/image/compress';
+import { compressImageDataUrl, compressBackground } from './lib/image/compress';
+import {
+  pageKey, pictureOn, fxOn, classicKey, classicFxKey, sharedWith, pagesWithPictures, roomFor, fits, nameList,
+  withPicture, withoutPicture, withShared, withFx,
+} from './lib/backgrounds/pages';
 import WidgetBoundary from './components/WidgetBoundary';
 import SaveStatusPill from './components/SaveStatusPill';
 import { clearLocalUserData } from './lib/state/clearLocal';
@@ -344,9 +348,13 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const [coinToast, setCoinToast] = useState({ message: '', type: '', visible: false });
   const [localDataExists, setLocalDataExists] = useState(() => hasLocalStorageData());
   const [noBanner, setNoBanner] = useState(() => localStorage.getItem('vb4_no_banner') === '1');
-  // Backgrounds now live in synced state (S.backgrounds) so they follow
-  // the account across devices. See the migration effect below.
-  const backgrounds = S.backgrounds || {};
+  // Backgrounds live in synced state (S.backgrounds) so they follow the
+  // account across devices (see the migration effect below), a picture a
+  // page: lib/backgrounds/pages.js has the keys and the rules. Classic's
+  // pages keep their own tab, so they say which one is open (`onView`).
+  const [classicView, setClassicView] = useState({});
+  const setTrackView = useCallback(v => setClassicView(prev => (prev.track === v ? prev : { ...prev, track: v })), []);
+  const setGoalsView = useCallback(v => setClassicView(prev => (prev.achievements === v ? prev : { ...prev, achievements: v })), []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [legalPage, setLegalPage] = useState(null);
@@ -748,41 +756,57 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     bgInputRef.current?.click();
   }
 
+  // The page in front of you, and what is behind it. The console's own
+  // tabs say which view of a route is open; classic's say it themselves.
+  // The trips route is Track › Calendar there, so it wears the calendar's
+  // picture unless one was saved for it.
+  const bgRoute = isConsole && activeSection === 'holiday' && !S.backgrounds?.holiday ? 'track' : activeSection;
+  const bgPage = pageKey(bgRoute, bgRoute === activeSection ? (isConsole ? subTab : classicView)[bgRoute] : null);
+  const behind = pictureOn(S.backgrounds, bgPage);
+  const bgOpts = { isOwner };
+  // What the background sheet says about it, in words: whose picture it
+  // is, and whether there is room for another.
+  const bgInfo = useMemo(() => (!isConsole ? null : {
+    from: behind.from,
+    others: nameList(sharedWith(S.backgrounds, bgPage, { isOwner })),
+    full: !roomFor(S, bgPage, { isOwner }),
+    elsewhere: nameList(pagesWithPictures(S.backgrounds, bgPage, { isOwner }), 3),
+    onShared: behind.back ? () => update(prev => withShared(prev, bgPage)) : null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [isConsole, S.backgrounds, bgPage, isOwner, behind.from, behind.back]);
+
   // Open the crop modal after the user picks an image; the modal's
   // confirm callback is what actually writes to S.backgrounds. cropTarget
-  // captures the section (rather than reading activeSection later) so the
-  // saved crop lands where the user picked it even if they navigate
-  // while the modal is open.
-  const [cropTarget, setCropTarget] = useState(null); // { section, src } | null
+  // captures the page (rather than reading it later) so the saved crop
+  // lands where the user picked it even if they navigate while the modal
+  // is open. Classic still sets the picture for its whole section.
+  const [cropTarget, setCropTarget] = useState(null); // { key, src } | null
   function handleBgFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const section = activeSection;
+    const key = isConsole ? bgPage : classicKey(S.backgrounds, bgPage);
     const reader = new FileReader();
-    reader.onload = ev => setCropTarget({ section, src: ev.target.result });
+    reader.onload = ev => setCropTarget({ key, src: ev.target.result });
     reader.readAsDataURL(file);
     e.target.value = '';
   }
   async function handleBgCropConfirm(croppedDataUrl) {
     if (!cropTarget) return;
-    const { section } = cropTarget;
-    // The crop has already been rendered at output size; still pass
-    // through the compressor as a safety net (clamps long edge + JPEG).
-    const compressed = await compressImageDataUrl(croppedDataUrl);
-    update(prev => ({
-      ...prev,
-      backgrounds: { ...(prev.backgrounds || {}), [section]: compressed },
-    }));
+    const { key } = cropTarget;
+    const photo = await compressBackground(croppedDataUrl);
     setCropTarget(null);
+    if (!photo) { showCoinToast('That picture couldn’t be read. Try another one.', false); return; }
+    // Asked before the picker opens too (the sheet); a big one can still not fit.
+    if (!fits(S, key, photo, bgOpts)) {
+      showCoinToast('Your pictures have reached their limit. Take one off another page first.', false);
+      return;
+    }
+    update(prev => withPicture(prev, key, photo, bgOpts));
   }
 
   function handleRemoveBg() {
-    const section = activeSection;
-    update(prev => {
-      const bgs = { ...(prev.backgrounds || {}) };
-      delete bgs[section];
-      return { ...prev, backgrounds: bgs };
-    });
+    const key = isConsole ? bgPage : classicKey(S.backgrounds, bgPage);
+    update(prev => withoutPicture(prev, key, bgOpts));
   }
 
   // Escape key to cancel connect
@@ -813,7 +837,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // The console has its own attribute (data-cx-photo, console/shell.css):
   // classic's plates target classic markup, which console pages partly
   // reuse, so sharing one attribute would plate the wrong things.
-  const hasPhoto = !!backgrounds[activeSection];
+  const hasPhoto = !!behind.photo;
   const photoBehind = !isConsole && hasPhoto;
   const consolePhoto = isConsole && hasPhoto;
   useEffect(() => {
@@ -952,16 +976,13 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   }
 
   const showBanner = !noBanner && (justMigrated || localDataExists);
-  const currentBg = backgrounds[activeSection];
-  /* Dim and blur for the backdrop, per section for the same reason the
+  const currentBg = behind.photo;
+  /* Dim and blur for the backdrop, per page for the same reason the
      image is: a value that jumped when you changed page would read as a
-     bug. New key, defaults to nothing, so an account that has never
-     touched it looks exactly as it always has. */
-  const bgFx = { dim: 0, blur: 0, ...((S.bgFx || {})[activeSection] || {}) };
-  const setBgFx = next => update(prev => ({
-    ...prev,
-    bgFx: { ...(prev.bgFx || {}), [activeSection]: { dim: 0, blur: 0, ...next } },
-  }));
+     bug. Defaults to nothing, so an account that has never touched it
+     looks exactly as it always has. */
+  const bgFx = fxOn(S.bgFx, bgPage);
+  const setBgFx = next => update(prev => withFx(prev, isConsole ? bgPage : classicFxKey(prev, bgPage), next));
 
   // SectionProps — the one prop bag every console section slot receives
   // (src/design/console/README.md). Add to it; never rename a key.
@@ -1043,6 +1064,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             {...sectionProps}
             background={currentBg || null}
             bgFx={bgFx}
+            bgInfo={bgInfo}
             onChangeBg={handleChangeBgClick}
             onRemoveBg={handleRemoveBg}
             onBgFx={setBgFx}
@@ -1166,7 +1188,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             <WidgetBoundary variant="section" name="achievements">
             <DesignSlot use={ConsoleAchievements} props={sectionProps}>
             <Suspense fallback={null}>
-              <AchievementsSection S={S} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenVisions={() => setVisionsOpen(true)} />
+              <AchievementsSection S={S} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenVisions={() => setVisionsOpen(true)} onView={setGoalsView} />
             </Suspense>
             </DesignSlot>
             </WidgetBoundary>
@@ -1177,7 +1199,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             <WidgetBoundary variant="section" name="track">
             <DesignSlot use={ConsoleTrack} props={sectionProps}>
             <Suspense fallback={null}>
-              <TrackSection S={calendarS} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} userId={userId} requestedTab={trackTab} />
+              <TrackSection S={calendarS} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} userId={userId} requestedTab={trackTab} onView={setTrackView} />
             </Suspense>
             </DesignSlot>
             </WidgetBoundary>

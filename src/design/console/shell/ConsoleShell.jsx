@@ -332,7 +332,7 @@ function AddAreaSheet({ areas, onAdd, onClose }) {
 export default function ConsoleShell({
   S, update, userId, isMobile, isOwner, navigate, activeSection, activeSub = null,
   onOpenModal, onOpenPalette, onSignOut,
-  background = null, bgFx = null, onChangeBg, onRemoveBg, onBgFx,
+  background = null, bgFx = null, bgInfo = null, onChangeBg, onRemoveBg, onBgFx,
 }) {
   const [bgOpen, setBgOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -392,7 +392,7 @@ export default function ConsoleShell({
   const bg = onChangeBg ? { on: !!background, open: () => setBgOpen(true) } : null;
   const bgSheet = bgOpen && bg && (
     <BackgroundSheet
-      title={place ? place.tab.label : title} photo={background} fx={bgFx}
+      title={place ? place.tab.label : title} photo={background} fx={bgFx} info={bgInfo}
       onChoose={() => { setBgOpen(false); onChangeBg(); }}
       onRemove={() => { onRemoveBg?.(); }}
       onFx={next => onBgFx?.(next)}
