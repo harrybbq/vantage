@@ -324,6 +324,10 @@ html[data-design="console"] .cx-wf-body { flex: 1 1 auto; min-width: 0; min-heig
 /* ── Sheet: bottom sheet < 1024 px, right drawer ≥ 1024 px ──
    Portalled to <body>, which is still under html[data-design]. */
 html[data-design="console"] .cx-sheet-root { position: fixed; inset: 0; z-index: 2000; display: flex; }
+/* One floor (index.css): while a sheet is open, the classic forms and the
+   conversation stand on the sheets' floor, so whichever opened last is on top:
+   Report over a friend's card, a question over the form that asked it. */
+html[data-design="console"] body:has(> .cx-sheet-root) :is(.modal-overlay:not(.consent-overlay), .msg-overlay, .dm-screen) { z-index: 2000; }
 html[data-design="console"] .cx-sheet-root.is-bottom {
   align-items: flex-end;
   justify-content: center;

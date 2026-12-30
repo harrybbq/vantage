@@ -78,7 +78,7 @@ export default function ReportFriendModal({ open, friend, onSubmit, onBlock, onC
           style={{ display: 'flex' }}
         >
           <motion.div
-            className="modal handle-claim-modal report-modal"
+            className="modal has-foot handle-claim-modal report-modal"
             initial={{ opacity: 0, scale: 0.95, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -95,6 +95,7 @@ export default function ReportFriendModal({ open, friend, onSubmit, onBlock, onC
 
             {submitted ? (
               <>
+                <div className="modal-scroll">
                 <div className="report-ack" role="status">
                   <div className="report-ack-title">Report received</div>
                   <p>
@@ -111,6 +112,7 @@ export default function ReportFriendModal({ open, friend, onSubmit, onBlock, onC
                     You can also block them, so they can&apos;t message you or send you requests.
                   </p>
                 )}
+                </div>
                 <div className="handle-claim-actions">
                   {onBlock && (
                     <button type="button" className="btn btn-ghost" onClick={onBlock}>
@@ -123,7 +125,8 @@ export default function ReportFriendModal({ open, friend, onSubmit, onBlock, onC
                 </div>
               </>
             ) : (
-              <form onSubmit={handleSubmit} className="handle-claim-form">
+              <>
+              <form onSubmit={handleSubmit} id="report-form" className="handle-claim-form modal-scroll">
                 <p className="handle-claim-sub" style={{ margin: 0 }}>
                   What's the issue? We review every report and won't tell
                   the other user you reported them.
@@ -156,14 +159,14 @@ export default function ReportFriendModal({ open, friend, onSubmit, onBlock, onC
                   maxLength={500}
                 />
 
-                {error && <div className="handle-claim-error">{error}</div>}
-
                 {onBlock && (
                   <button type="button" className="report-block-link" onClick={onBlock} disabled={submitting}>
                     Block without reporting
                   </button>
                 )}
+              </form>
 
+                {error && <div className="handle-claim-error" role="alert">{error}</div>}
                 <div className="handle-claim-actions">
                   <button
                     type="button"
@@ -175,13 +178,14 @@ export default function ReportFriendModal({ open, friend, onSubmit, onBlock, onC
                   </button>
                   <button
                     type="submit"
+                    form="report-form"
                     className="btn btn-primary"
                     disabled={submitting}
                   >
                     {submitting ? 'Submitting…' : 'Submit report'}
                   </button>
                 </div>
-              </form>
+              </>
             )}
           </motion.div>
         </motion.div>

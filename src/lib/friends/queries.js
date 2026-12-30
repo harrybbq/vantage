@@ -195,8 +195,7 @@ export async function getFriendPublicStats(friendId) {
  *  list view doesn't need a second round-trip per friend. */
 export async function listAcceptedFriends(userId) {
   // Two queries because Supabase joins through FKs require explicit
-  // alias hints; this is simpler and the cardinality is small (≤5
-  // for free, modest for Pro).
+  // alias hints; this is simpler and the cardinality is small.
   const { data: edges, error } = await supabase
     .from('friendships')
     .select('requester_id, addressee_id, accepted_at')

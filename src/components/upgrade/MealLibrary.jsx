@@ -24,6 +24,7 @@ import { RECIPE_LOG } from '../../data/recipeLog';
 import { readVideoRecipe } from '../../lib/diet/videoRecipe';
 import { parseLine } from '../../lib/diet/ingredients';
 import { deleteRecipeImage, signedUrls, uploadRecipeImage } from '../../lib/diet/recipeImages';
+import { UpgOverlay } from './UpgSheet';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -253,6 +254,7 @@ function RecipeSheet({ recipe, userId, targets, videos, update, autoRead, imageU
   const num = (k, v) => onChange({ [k]: Math.max(0, parseFloat(v) || 0), ...(['kcal', 'protein', 'carbs', 'fat'].includes(k) ? { macrosEstimated: false } : {}) });
 
   return (
+    <UpgOverlay>
     <div className="modal-overlay open" onClick={onClose} role="presentation">
       <div className="modal upg-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="upg-day-head">
@@ -348,6 +350,7 @@ function RecipeSheet({ recipe, userId, targets, videos, update, autoRead, imageU
         </div>
       </div>
     </div>
+    </UpgOverlay>
   );
 }
 

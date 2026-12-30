@@ -32,10 +32,10 @@ const THEMES = [['dark-os', 'Dark', 'Your look at its deepest'], ['cream-pro', '
 /** How a look they have came to be theirs; a designed look says its pair. */
 const HAD = { prestige: 'Earned', grandfathered: 'Yours to keep', kept: 'Yours to keep' };
 
-export default function AppearancePage({ S, update, userId, isMobile }) {
+export default function AppearancePage({ S, update, userId, isMobile, createdAt = null }) {
   const theme = resolveEffectiveTheme(S.theme || 'cream-pro');
   const looks = useLooks(S, update), { own, worn, trying, hasPro, accessOf, wear } = looks;
-  const facts = usePreview(S);
+  const facts = usePreview(S, createdAt);
   const [large, setLarge] = useState(null);
   const pickTheme = id => { applyTheme(id); update(prev => ({ ...prev, theme: id })); };
   const wornHex = worn === OWN ? looks.ownHex : hexOf(worn), wornSecond = worn === OWN ? looks.ownSecond : null;

@@ -19,6 +19,7 @@
  * "+N" without tier-band colour (valueBand false).
  */
 import DivisionTable from '../hub/DivisionTable';
+import { useOverallWord } from '../../../hooks/useOverallWord';
 
 const ZONE = { promoted: 'up', relegated: 'down' };
 
@@ -41,6 +42,7 @@ export function standingRows(standings, { myGroupId = null, seats = null } = {})
 }
 
 export default function DivisionBoard({ data, division, onPickDivision }) {
+  const overall = useOverallWord();
   const divisions = data?.divisions || [];
   const standings = data?.standings || [];
   const myDivision = data?.group?.division ?? null;
@@ -81,7 +83,7 @@ export default function DivisionBoard({ data, division, onPickDivision }) {
             <h2 className="cx-t17">{nameOf(shown)}</h2>
             <p className="cx-t12 cx-muted">
               <span className="cx-num">{standings.length}</span> group{standings.length === 1 ? '' : 's'}, ranked by how much
-              their members' OVR grew since Monday
+              their members' {overall} grew since Monday
               {myDivision != null && shown !== myDivision ? '. Not your division, so this is read-only' : ''}
             </p>
           </div>

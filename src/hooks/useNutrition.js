@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { getTodayStr } from '../utils/helpers';
 import { tellFoodDay } from '../lib/ratings/bus';
+import { refreshDaySummary } from '../lib/diet/daySummary';
 
 export function useNutrition(userId, selectedDate) {
   const date = selectedDate || getTodayStr();
@@ -84,6 +85,7 @@ export function useNutrition(userId, selectedDate) {
     if (!entries || entries.length === 0) {
       await supabase.from('nutrition_daily_summary').delete().eq('user_id', userId).eq('log_date', d);
       setSummary(null);
+      refreshDaySummary(userId);   // the Hub keeps its own copy of the day for a minute
       tellFoodDay(d, 0);
       return null;
     }
@@ -103,6 +105,7 @@ export function useNutrition(userId, selectedDate) {
     }, { onConflict: 'user_id,log_date' }).select().single();
 
     setSummary(upserted);
+    refreshDaySummary(userId);
     tellFoodDay(d, entries.length);
     return upserted;
   }, [userId]);

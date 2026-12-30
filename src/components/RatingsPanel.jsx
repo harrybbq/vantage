@@ -20,7 +20,7 @@
  * check" CTA is only there while those still answer (S.ratingClimb is
  * null). Results already taken stay in S.
  */
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import Icon from './Icon';
 import { categoryBreakdown, ratingCtx } from '../lib/ratings/derive';
 import { climbBreakdown, climbOf } from '../lib/ratings/rules';
@@ -44,6 +44,11 @@ import FitnessCheck from './FitnessCheck';
 import SocialCheck  from './SocialCheck';
 import { backdropClose } from '../utils/backdropClose';
 import Overlay from './ui/Overlay';
+import { useOverallWord } from '../hooks/useOverallWord';
+import { ask } from '../lib/ask';
+
+// The sheet that says a prestige was taken: the console's and the climb's.
+const PrestigeMoment = lazy(() => import('../design/PrestigeMoment'));
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
 const CATEGORIES = [
@@ -82,9 +87,6 @@ const SELF_CHECKS = {
   },
 };
 
-/** The overall number's word: "OVR" in classic and the console, "rating" in the climb. */
-const useOverallWord = () => (useDesign().isClimb ? 'rating' : 'OVR');
-
 /**
  * Three-tier scale to match the Ledger mockup's right-side label.
  * Boundaries: 1-39 Starting, 40-79 Mid, 80-99 Elite. Colours chosen
@@ -105,6 +107,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
      nothing until it can say something true. */
   const settling = !!S?.__slim;
   const overall = useOverallWord();
+  const { isConsole } = useDesign();
   const r = S?.ratings || {};
   const ovr = r.ovr || 1;
   // OVR glow band (Bronze…Ruby) — distinct from the prestige LEVEL
@@ -115,6 +118,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
   const [activeCheck, setActiveCheck] = useState(null);
   const [menu, setMenu] = useState(null); // long-press transparency menu { x, y }
   const [prestiging, setPrestiging] = useState(false);
+  const [reached, setReached] = useState(null);   // the prestige just taken: its moment is on screen
   // Data-viz colour is chosen per surface rather than flipped, so the
   // donut has to know which set of steps it is drawing on.
   const dark = useDarkSurface();
@@ -134,10 +138,14 @@ export default function RatingsPanel({ S, update, compact = false }) {
 
   async function handlePrestigeUp() {
     if (prestiging) return;
-    if (!window.confirm(
-      `Prestige up? Your ${overall} resets to climb again from the floor${climbOf(S) ? ', starting tomorrow,' : ''} and you earn the P${prestigeLevel + 1} badge. ` +
-      'Goals, logs, coins and honours all stay. This is permanent.'
-    )) return;
+    const to = prestigeLevel + 1;
+    if (!(await ask({
+      title: `Take Prestige ${to}?`,
+      body: `Your rating starts its climb again${climbOf(S) ? ' tomorrow' : ''}. Your goals, logs, coins and honours all stay. This can’t be undone.`,
+      yes: `Take Prestige ${to}`,
+      classic: `Prestige up? Your ${overall} resets to climb again from the floor${climbOf(S) ? ', starting tomorrow,' : ''} and you earn the P${to} badge. ` +
+        'Goals, logs, coins and honours all stay. This is permanent.',
+    }))) return;
     setPrestiging(true);
     setPrestigeError(null);
     try {
@@ -152,6 +160,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
       if (!res.ok) throw new Error(body.error || 'Prestige failed.');
       // Adopt the server's post-prestige numbers immediately.
       update(prev => adoptRating(prev, body));
+      if (isConsole) setReached(typeof body.prestige === 'number' && body.prestige > 0 ? body.prestige : to);
     } catch (e) {
       setPrestigeError(e.message || 'Prestige failed.');
     } finally {
@@ -210,6 +219,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
 
   return (
     <>
+      {reached != null && <Suspense fallback={null}><PrestigeMoment to={reached} tomorrow={!!climbOf(S)} onClose={() => setReached(null)} /></Suspense>}
       <div
         className={`ratings-ledger${compact ? ' ratings-ledger-compact' : ''}`}
         data-transparent={transparent ? 'true' : undefined}
@@ -222,12 +232,12 @@ export default function RatingsPanel({ S, update, compact = false }) {
       >
         {/* Header bar — mono eyebrow + version label */}
         <div className="ratings-ledger-head">
-          <span className="ratings-ledger-eyebrow">RATINGS · LEDGER</span>
-          <span className="ratings-ledger-tag">F5 · S3</span>
+          <span className="ratings-ledger-eyebrow">{isConsole ? 'Your three numbers' : 'RATINGS · LEDGER'}</span>
+          {!isConsole && <span className="ratings-ledger-tag">F5 · S3</span>}
         </div>
 
-        {/* The donut. Each arc is that number's share of the three added
-            together, so the ring says where a rating comes FROM while
+        {/* The donut. Each arc is that number's share of the rating as it
+            is counted (palette.js ratingShares), so the ring says where a rating comes FROM while
             the number in the hole says how high it is. Arcs are
             controls — tapping one opens the same breakdown the legend
             row does. */}
@@ -264,7 +274,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
             onClick={handlePrestigeUp}
             disabled={prestiging}
           >
-            {prestiging ? 'Prestiging…' : <span style={{display:'inline-flex',alignItems:'center',gap:6}}><Icon name="star" size={14} /> Prestige up — earn P{prestigeLevel + 1}</span>}
+            {prestiging ? 'Prestiging…' : <span style={{display:'inline-flex',alignItems:'center',gap:6}}><Icon name="star" size={14} /> {isConsole ? `Take Prestige ${prestigeLevel + 1}` : `Prestige up — earn P${prestigeLevel + 1}`}</span>}
           </button>
         )}
         {prestigeError && (
@@ -290,7 +300,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
                   onClick={() => setActiveBreakdown(s.id)}
                   aria-label={settling
                     ? `${c.label} — loading`
-                    : `${c.label} ${s.value} of 99, ${Math.round(s.share * 100)} percent of your rating — open breakdown`}
+                    : `${c.label} ${s.value} of 99, ${s.pct} percent of your rating — open breakdown`}
                 >
                   {/* Same number as the arc wears. The palette is a ramp,
                       so neighbouring slices are meant to resemble each
@@ -302,7 +312,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
                   <span className="ratings-legend-chip" aria-hidden="true"
                         style={{ background: donutColours[s.id] }} />
                   <span className="ratings-legend-label">{c.label}</span>
-                  <span className="ratings-legend-share">{settling ? '' : `${Math.round(s.share * 100)}%`}</span>
+                  <span className="ratings-legend-share">{settling ? '' : `${s.pct}%`}</span>
                   <span className="ratings-legend-score">{settling ? '—' : s.value}</span>
                 </button>
               </li>

@@ -2,6 +2,8 @@
  * The strip under a flight: the one thing to do now, and its button. The
  * week and the rating card both end on it.
  *
+ * With no tracker at all (`onAdd`) that one thing is to add one.
+ *
  * The button is the tick itself. As soon as it lands the next thing takes
  * its place, right under the finger, so a second tap within HOLD_MS is
  * taken for the same one: a double tap must not tick two things. Timed by
@@ -24,8 +26,16 @@ function known(next, phone) {
   return next.have ? `${next.have} this week` : '';
 }
 
-export default function NextStep({ next, open = 0, phone = false, stacked = false, note = null, onTick, testId }) {
+export default function NextStep({ next, open = 0, phone = false, stacked = false, note = null, onTick, onAdd = null, testId }) {
   const last = useRef(-HOLD_MS);
+  if (!next && onAdd) {
+    return (
+      <div className="cx-wc-next">
+        <span className="cx-wc-next-t"><small>Next step</small><b>Add a tracker</b>{stacked && <small>Something to tick, a few days a week</small>}</span>
+        <button type="button" className="cx-btn cx-btn--primary" onClick={onAdd} data-testid={testId ? `${testId}-add` : undefined}><Icon name="plus" size={16} strokeWidth={2.4} />Add</button>
+      </div>
+    );
+  }
   if (!next) {
     return (
       <div className="cx-wc-next is-none">

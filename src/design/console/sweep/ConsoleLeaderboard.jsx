@@ -26,6 +26,9 @@ import { MOVES_RULE, movesLine } from '../../../lib/league/moves';
 import Icon from '../../../components/Icon';
 import './people.css';
 import PageHead from './PageHead';
+import { useDesign } from '../../../hooks/useDesign';
+import { ratingIsQuiet } from '../../../lib/ratings/quietWeek';
+import { getTodayStr } from '../../../utils/helpers';
 
 /** Time to the next Monday 00:00 UTC, when the week is settled. */
 function useWeekClock() {
@@ -58,7 +61,10 @@ function DivisionView() {
   return <DivisionBoard data={data} division={division ?? data.group?.division ?? 10} onPickDivision={setDivision} />;
 }
 
-export default function ConsoleLeaderboard({ userId, navigate }) {
+export default function ConsoleLeaderboard({ S, userId, navigate, createdAt = null }) {
+  // The climb keeps your own number to itself in your first week, here as on its Hub.
+  const { isClimb } = useDesign();
+  const quiet = isClimb && ratingIsQuiet({ S, createdAt, today: getTodayStr() });
   const [individual, setIndividual] = useState(false);
   const clock = useWeekClock();
   // Your own division's size decides how many move (the request is shared with the board below).
@@ -83,7 +89,7 @@ export default function ConsoleLeaderboard({ userId, navigate }) {
         <div>
           <h2 className="cx-lg-h">Your group</h2>
           <div className="cx-sweep-scope cx-sweep-groups">
-            <GroupsTab view="group" />
+            <GroupsTab view="group" quiet={quiet} />
           </div>
         </div>
         <details className="cx-lg-how">
@@ -103,6 +109,7 @@ export default function ConsoleLeaderboard({ userId, navigate }) {
           <div className="cx-sweep-scope cx-sweep-lbpanel">
             <LeaderboardPanel
               userId={userId}
+              quiet={quiet}
               onOpenSelfBreakdown={() => navigate?.('hub')}
               onAddFriends={() => navigate?.('friends')}
               onOpenSettings={() => navigate?.('settings')}

@@ -13,7 +13,7 @@ import GroupBoard from './GroupBoard';
 import DivisionBoard from './DivisionBoard';
 import GroupSetup from './GroupSetup';
 
-export default function GroupsTab({ view }) {
+export default function GroupsTab({ view, quiet = false }) {
   const [division, setDivision] = useState(null);
   const g = useGroups(division);
   const { data, loading, error } = g;
@@ -68,6 +68,7 @@ export default function GroupsTab({ view }) {
   return (
     <GroupBoard
       data={data}
+      quiet={quiet}
       busy={busy}
       onLeave={() => act(() => g.leaveGroup())}
       onRename={name => act(() => g.renameGroup(name))}

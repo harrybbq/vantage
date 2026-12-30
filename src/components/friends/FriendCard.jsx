@@ -4,6 +4,7 @@ import FriendsHeatmap from './FriendsHeatmap';
 import { ovrTier } from '../../lib/ratings/tiers';
 import { frameProps } from '../PrestigeFrame';
 import PrestigeBadge from '../PrestigeBadge';
+import { useOverallWord } from '../../hooks/useOverallWord';
 
 /**
  * Expanded "cheerleader" view of a single friend.
@@ -59,6 +60,7 @@ export default function FriendCard({
   onBlock,
   onUnfriend,
 }) {
+  const overall = useOverallWord(true);
   const [menuOpen, setMenuOpen] = useState(false);
   // "Show" on a muted friend's folded activity lasts for this look only.
   const [showMuted, setShowMuted] = useState(false);
@@ -122,7 +124,7 @@ export default function FriendCard({
           <div className="fc-name">{friend.name}</div>
           <div className="fc-meta-row">
             <span className="fc-handle">@{friend.handle}</span>
-            <span className={`fc-level ovr-chip ovr-tier-${prestige.key}`} title={`OVR ${ovr} of 99`}>OVR {ovr}</span>
+            <span className={`fc-level ovr-chip ovr-tier-${prestige.key}`} title={`${overall} ${ovr} of 99`}>{overall} {ovr}</span>
             <PrestigeBadge prestige={friend.prestige} size="sm" />
           </div>
         </div>

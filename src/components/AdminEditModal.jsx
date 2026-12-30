@@ -20,6 +20,7 @@ import { apiUrl } from '../lib/authFetch';
 import { PRESTIGE_MAX } from '../lib/ratings/prestige';
 import { backdropClose } from '../utils/backdropClose';
 import { RATING_IDS, ratingName } from '../lib/ratings/names';
+import Overlay from './ui/Overlay';
 
 const CATEGORIES = RATING_IDS;
 
@@ -114,6 +115,7 @@ export default function AdminEditModal({ open, target, userId, S, update, onClos
   }
 
   return (
+    <Overlay>
     <div className="modal-overlay open" {...backdropClose(() => onClose())}>
       <div className="modal" style={{ maxWidth: 420 }}>
         <div style={{
@@ -170,5 +172,6 @@ export default function AdminEditModal({ open, target, userId, S, update, onClos
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

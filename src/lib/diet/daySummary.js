@@ -8,8 +8,11 @@
  * same thing. Supabase here is on Micro compute; reads are not free.
  *
  * One request per user per day is shared by every caller, and the answer
- * is reused for a minute. A mount after that refetches, which is what
- * picks up a meal logged on the Track page when you come back to the hub.
+ * is reused for a minute. Whatever changes the food or the targets says so
+ * (refreshDaySummary): the hub's own quick log, and since 2026-12-30 the
+ * Food page's logging, correcting, removing and undo (useNutrition's
+ * recalcSummary) and its targets. Until then a meal logged on that page was
+ * missing from the hub for up to a minute.
  *
  * Deliberately NOT useNutrition: that seeds defaults and loads log
  * entries and month data a hub card never shows.
@@ -53,8 +56,10 @@ function load(userId, day) {
 const listeners = new Set();
 
 /**
- * Drop the cached day and have every mounted caller refetch. Called after
- * a log from the hub, so the rings move the moment the food is added.
+ * Drop the cached day and have every mounted caller refetch. Called by
+ * everything that writes food or a target, so the rings move the moment the
+ * food is added. With nothing mounted it costs no request: the next card to
+ * mount asks.
  */
 export function refreshDaySummary(userId) {
   for (const key of [...cache.keys()]) if (key.startsWith(`${userId}|`)) cache.delete(key);

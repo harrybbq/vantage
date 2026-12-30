@@ -1,6 +1,6 @@
 // Run: node src/lib/ratings/todayLine.test.mjs
 import assert from 'node:assert/strict';
-import { todayLines } from './todayLine.js';
+import { todayLines, tickRaises } from './todayLine.js';
 import { climbNumbers, newClimb } from './rules.js';
 
 let n = 0;
@@ -74,6 +74,16 @@ eq(pick(say({ ...base, trackers: [tr('c', 'Call home', 'social')] }, { friends: 
   eq(say(both).social.more, null, 'a group is only mentioned when we know there is none');
   eq(say(both, { group: null }).social.more.action, { kind: 'group' });
   eq(say(both, { group: { id: 'g' } }).social.more, null);
+}
+
+// What the tick beside the lines says it raises never disagrees with them.
+{
+  const raise = (id, S) => tickRaises(S.trackers.find(t => t.id === id), say(S), S, T);
+  eq(raise('gym', base), 'Health');
+  eq(raise('read', base), 'Track');
+  eq(raise('gym', { ...base, vitalsLog: { [T]: { weight: 80 } } }), null, 'Health has already moved as far as a tick takes it');
+  eq(raise('read', { ...base, ratingClimb: { ...climb, from: T } }), null, 'nothing is raised on the day of a prestige');
+  eq(tickRaises(null, say(base), base, T), null);
 }
 
 // The day of a prestige belongs to the climb that ended.
