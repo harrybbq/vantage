@@ -50,7 +50,7 @@ export default function WearableDataDelete({ S, update }) {
       {!open ? (
         <div className="wx-delete-row">
           {summary.any && (
-            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" onClick={() => { setOpen(true); setMsg(''); }}>
+            <button type="button" className="vitals-ah-btn vitals-ah-btn-danger" onClick={() => { setOpen(true); setMsg(''); }}>
               Delete data synced from {who}…
             </button>
           )}
