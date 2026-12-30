@@ -386,7 +386,8 @@ What reduces the risk:
 3. Messages are not end-to-end encrypted, so reported conversations can
    be reviewed.
 4. Defaults for new accounts are off for search, leaderboard and streak.
-5. The free tier is capped at 5 friends.
+5. ~~The free tier is capped at 5 friends.~~ Not since 2026-12-30: this
+   section needs redoing before the change goes live (§ 9.2).
 6. Blocking is binding.
 7. Reports carry the last 10 messages as evidence.
 
