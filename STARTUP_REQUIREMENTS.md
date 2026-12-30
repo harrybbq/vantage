@@ -14,9 +14,11 @@ database and official sources: 21 December 2026.**
 - **The app code for both stores is mostly written and has never run on a
   phone.** There is an `android/` project, no `ios/` project, and no
   Firebase project.
-- **All the October and earlier December SQL is applied.** Two files are
-  waiting. `supabase/rating_climb_2026_12.sql`, for the rating's new rules:
-  run it just before that build goes live, as its header says. And
+- **All the October and earlier December SQL is applied.** Three files are
+  waiting. `supabase/wipe_guard_2026_12.sql` first: it mends the safety copy
+  kept when an account is wiped, and can be run today. Then
+  `supabase/rating_climb_2026_12.sql`, for the rating's new rules: it must be
+  run before that build goes live, the same day. And
   `supabase/friends_uncapped_2026_12.sql`, which takes the friend limit off.
 
 What changed since the last full pass (October) and is reflected here:
