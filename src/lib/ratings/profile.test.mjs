@@ -1,6 +1,7 @@
 // Run: node src/lib/ratings/profile.test.mjs   (npm run check:ratingprofile)
 import assert from 'node:assert/strict';
-import { categoryProfile, nextStep } from './profile.js';
+import { categoryProfile, goalCreditHelp, nextStep } from './profile.js';
+import { goalCredit } from './rules.js';
 
 const T = '2026-10-21';
 const tr = (id, category, name) => ({ id, category, name, type: 'boolean' });
@@ -63,5 +64,16 @@ assert.deepEqual(categoryProfile({}, { today: T }), { best: null, workOn: null }
 // Under the old rules the words still read as words.
 assert.equal(nextStep({}, 'brain', { today: T }).text, 'Add a tracker. Every day you tick it counts, for good.');
 assert.equal(nextStep({}, 'fitness', { today: T }).text, 'Add a health tracker. Every day you tick it counts, for good.');
+
+// What the goals pages say about this week.
+{
+  const day = (d, h = 12) => Date.parse(`${d}T00:00:00Z`) + h * 3_600_000;
+  const g = (made, done) => ({ completed: true, createdAt: day(made), completedAt: day(done) });
+  const c = goalCredit({ achievements: [g('2026-10-01', '2026-10-19'), g('2026-10-01', '2026-10-20'), g('2026-10-01', '2026-10-21'), g('2026-10-18', '2026-10-20'), g('2026-09-01', '2026-10-12'), { completed: false, createdAt: day('2026-10-01') }] }, T);
+  assert.deepEqual(c, { counted: 2, max: 2, tooSoon: 1 }, 'two of this week’s three count; the one made on Sunday is too new; last week’s is last week’s');
+  assert.deepEqual(goalCredit({}, T), { counted: 0, max: 2, tooSoon: 0 });
+  assert.match(goalCreditHelp(c).foot, /^1 you finished this week was made less than 7 days before/);
+  assert.ok(!JSON.stringify(goalCreditHelp(c)).includes('undefined'));
+}
 
 console.log('ratings profile: ok');

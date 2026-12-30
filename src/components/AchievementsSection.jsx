@@ -14,7 +14,7 @@ import { useMoney } from '../lib/money/MoneyContext';
 import { shownVisions } from '../lib/visions/derive';
 import { achievementCreditStatus } from '../lib/ratings/derive';
 import { goalCredit, dayOf } from '../lib/ratings/rules';
-import { ratingName } from '../lib/ratings/names';
+import { goalCreditHelp } from '../lib/ratings/profile';
 
 /**
  * Achievement Board — React-rendered canvas of goal nodes connected by
@@ -1020,17 +1020,7 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
                 {credit.counted}<span className="ach-credit-of">/{credit.max}</span>
               </span>
               <span className="ach-stats-lbl">Counted this week</span>
-              <SectionHelp
-                title="Goals and your rating"
-                rows={[
-                  { term: 'A finished goal', def: `Worth three days of ${ratingName('brain')}.` },
-                  { term: 'Two a week', def: `The first ${credit.max} you finish in a week count. The rest still pay their coins.` },
-                  { term: '7-day rule', def: 'Finish something within 7 days of creating it and it does not count.' },
-                ]}
-                foot={credit.tooSoon > 0
-                  ? `${credit.tooSoon} you finished this week ${credit.tooSoon === 1 ? 'was' : 'were'} made less than 7 days before.`
-                  : 'Make as many as you like — this only affects your rating.'}
-              />
+              <SectionHelp {...goalCreditHelp(credit)} />
             </div>
             <div className="ach-stats-divider" />
             <div className="ach-stats-item">

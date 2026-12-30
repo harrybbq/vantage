@@ -44,6 +44,7 @@ import TopBarActions from '../shell/TopBarActions';
 import { goalsView } from '../../../lib/achievements/goalsList';
 import { wouldCycle } from '../../../lib/achievements/pathPlayer';
 import { ratingName } from '../../../lib/ratings/names';
+import { goalCreditHelp } from '../../../lib/ratings/profile';
 import './goals-phone.css';
 
 const WORD = { completed: 'Done', locked: 'Locked', active: 'Open' };
@@ -322,18 +323,8 @@ export default function GoalsPhone({
 
       {credit && (
         <div className="cx-gl-credit">
-          <span><b className="cx-num">{credit.atFullCredit}/{credit.fullCredit}</b> count in full toward your rating</span>
-          <SectionHelp
-            title="Rating credit"
-            rows={[
-              { term: 'Full credit', def: `The first ${credit.fullCredit} completed count in full.` },
-              { term: 'After that', def: 'Each one is worth less than the last, so bulk-adding gains little.' },
-              { term: `${credit.spacingDays}-day rule`, def: `Finish something within ${credit.spacingDays} days of creating it and it counts nothing.` },
-            ]}
-            foot={credit.pending > 0
-              ? `${credit.pending} of yours are waiting out the ${credit.spacingDays} days.`
-              : 'Make as many as you like — this only affects your rating.'}
-          />
+          <span><b className="cx-num">{credit.counted}/{credit.max}</b> counted toward your rating this week</span>
+          <SectionHelp {...goalCreditHelp(credit)} />
         </div>
       )}
 

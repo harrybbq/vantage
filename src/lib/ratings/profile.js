@@ -12,7 +12,7 @@
 import { trackerDone } from '../trackers/done.js';
 import { moneyNow } from '../money/gate.js';
 import { RATING_IDS, RATING_NAMES } from './names.js';
-import { climbOf } from './rules.js';
+import { GOAL_AGE_DAYS, climbOf } from './rules.js';
 import { todayLines } from './todayLine.js';
 
 const SELF_CHECK_KEY = { brain: 'brainScore', finance: 'financeScore', fitness: 'fitnessScore', social: 'socialScore' };
@@ -76,5 +76,24 @@ export function categoryProfile(S, opts = {}) {
   return {
     best: top,
     workOn: { ...low, step: nextStep(S, low.id, opts) },
+  };
+}
+
+/**
+ * What the goals pages say about the rating, from rules.js goalCredit: one
+ * wording for the board and the phone's list.
+ * → SectionHelp's props
+ */
+export function goalCreditHelp(credit) {
+  return {
+    title: 'Goals and your rating',
+    rows: [
+      { term: 'A finished goal', def: `Worth three days of ${RATING_NAMES.brain}.` },
+      { term: 'Two a week', def: `The first ${credit.max} you finish in a week count. The rest still pay their coins.` },
+      { term: `${GOAL_AGE_DAYS}-day rule`, def: `Finish something within ${GOAL_AGE_DAYS} days of creating it and it does not count.` },
+    ],
+    foot: credit.tooSoon > 0
+      ? `${credit.tooSoon} you finished this week ${credit.tooSoon === 1 ? 'was' : 'were'} made less than ${GOAL_AGE_DAYS} days before.`
+      : 'Make as many as you like. This only affects your rating.',
   };
 }
