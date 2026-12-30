@@ -1,6 +1,6 @@
 // node src/lib/onboarding/bus.test.mjs — the "Do it" event the hub card sends App.
 import assert from 'node:assert/strict';
-import { ONBOARDING_DO_EVENT, requestOnboardingDo } from './bus.js';
+import { ONBOARDING_DO_EVENT, requestOnboardingDo, ADD_TRACKER } from './bus.js';
 import { PICK_IDS } from './onboarding.js';
 
 let n = 0;
@@ -29,6 +29,13 @@ t('the event name App listens for', () => {
 t('each pick id goes out as { detail: { id } }, once', () => {
   for (const id of PICK_IDS) assert.equal(requestOnboardingDo(id), true, id);
   assert.deepEqual(seen, PICK_IDS.map(id => ({ id })));
+});
+
+t('the New tracker form has a name of its own, which is not a pick', () => {
+  seen.length = 0;
+  assert.equal(PICK_IDS.includes(ADD_TRACKER), false);
+  assert.equal(requestOnboardingDo(ADD_TRACKER), true);
+  assert.deepEqual(seen, [{ id: 'add-tracker' }]);
 });
 
 t('nothing goes out without an id', () => {

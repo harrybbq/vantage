@@ -53,7 +53,7 @@ html[data-design="console"][data-look] {
     & img { display: block; width: calc(100% - 6px); height: calc(100% - 3px); margin-top: 3px; object-fit: cover; border-radius: 9px 9px 0 0; }
     & b { font: 600 19px/1 var(--word); }
   }
-  .cf-me.is-hop { animation: cf-hop .55s cubic-bezier(.3, 1.4, .5, 1) .08s both; }
+  .cf-me.is-hop { animation: cf-hop .55s cubic-bezier(.3, 1.4, .5, 1) .08s backwards; }
   /* an honour: a step with a square on it, in the logo's two colours */
   .cf-honour {
     display: inline-grid; justify-items: center; width: var(--s); flex: none;
@@ -159,7 +159,7 @@ html[data-design="console"][data-look] {
   }
 
   /* ── the rehearsal's last page ── */
-  .cf-hub { max-width: 1320px; margin: 0 auto; padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 24px); & h1 { margin-bottom: 14px; font-size: 22px; line-height: 28px; } }
+  .cf-hub { max-width: 1320px; margin: 0 auto; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 24px); & h1 { margin-bottom: 14px; font-size: 22px; line-height: 28px; } }
 
   /* a short or narrow phone: the picks give way before the button does */
   @media (max-width: 899px) and (max-height: 790px), (max-width: 374px) {
@@ -237,8 +237,8 @@ html[data-design="console"][data-look] {
   }
   /* on the last step you stand inside it: there is nothing above */
   .cf-week .is-top.is-me {
-    & .cf-me.is-hop { animation: none; }
     padding-top: 82px;
+    & .cf-me.is-hop { animation: none; }
     & .cf-you { bottom: auto; top: 20px; left: 14px; transform: none; border-radius: 15px; & img { width: calc(100% - 6px); height: calc(100% - 6px); margin: 0; border-radius: 12px; } & > i { box-shadow: 0 0 0 2.5px var(--cxd-step); } }
   }
   .cf-next {
@@ -331,7 +331,7 @@ html[data-design="console"][data-look] {
 
   /* the narrowest phone: you fit your step, and so does "Today" with the ground beside it */
   @media (max-width: 374px) {
-    .cf-week.is-phone .cf-you { width: 34px; height: 36px; & b { font-size: 17px; } }
+    .cf-week.is-phone .cf-you { width: 34px; height: 36px; & b { font-size: 17px; } &::after { inset: -8px -5px 0; } }
     .cf-week.is-phone .cf-ground ~ .cf-st:not(.is-top) { padding-left: 4px; letter-spacing: -.03em; }
   }
   @media (prefers-reduced-motion: reduce) { .cf-me.is-hop { animation: none; } }
