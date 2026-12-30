@@ -449,13 +449,17 @@ html[data-design="console"] { --cx-photo-plate: color-mix(in srgb, var(--cx-bg) 
 html[data-design="console"][data-cx-photo] :is(
   .cx-sweep-head-titles, .cx-sweep-clock, .cx-hub-addbar, .cx-track-legend,
   .hb-roster-head, .ach-toolbar-title-wrap, .ach-toolbar, .ach-tabs-row, .ppl-steps,
-  .shop-titleblock, .shop-filters, .shop-controls, .shop-category-label
+  .shop-titleblock, .shop-filters, .shop-controls, .shop-category-label,
+  .cx-gl-sum, .cx-gl-head, .cx-gl-fold, .cx-gl-credit, .cx-gl-quiet, .cx-rw-lab, .cx-rw-note, .cx-rw-quiet, .cx-fd-dayswitch, .cx-fd-empty,
+  .cx-vt-h, .cx-vt-note, .cx-vt-empty, .cx-lg-h, .cx-sweep-quiet, .cx-track-foot, .cx-track-empty
 ) {
   background: var(--cx-photo-plate);
   box-shadow: 0 0 0 8px var(--cx-photo-plate);
   border-radius: 8px;
 }
-html[data-design="console"][data-cx-photo] :is(.cx-sweep-head-titles, .shop-category-label) { width: fit-content; max-width: 100%; }
+html[data-design="console"][data-cx-photo] :is(.cx-sweep-head-titles, .shop-category-label, .cx-gl-head, .cx-rw-lab, .cx-vt-h, .cx-lg-h) { width: fit-content; max-width: 100%; }
+/* What already sits on a panel needs no plate of its own. */
+html[data-design="console"][data-cx-photo] :is(.cx-panel, .cx-vt-card, .cx-fd-card, .cx-sheet, .cx-rw-list, .cx-track-day) :is(.cx-vt-h, .cx-vt-note, .cx-sweep-quiet, .cx-track-foot, .cx-track-empty, .cx-track-legend, .cx-rw-note, .cx-rw-quiet) { background: none; box-shadow: none; }
 
 /* Except the sidebar while it is open over the page: glass there would
    show the page's own content through the labels. */
