@@ -33,7 +33,7 @@ export function Ul({ items }) {
   );
 }
 
-const LAST_UPDATED = '23 December 2026';
+const LAST_UPDATED = '30 December 2026';
 
 function Updated() {
   return (
@@ -216,7 +216,7 @@ function PrivacyPolicyContent({ go }) {
       <Section title="8. Third Parties (Processors and Services We Contact)">
         <P><strong>Providers that run the App</strong> (they process your personal data on our behalf):</P>
         <Ul items={[
-          'Supabase — database and authentication, hosted in the EU. Stores your account, app content, money entries, messages, nutrition and health data, history snapshots and crash reports.',
+          'Supabase — database and authentication, hosted in Zurich, Switzerland. Stores your account, app content, money entries, messages, nutrition and health data, history snapshots and crash reports.',
           'Netlify — web hosting and the serverless functions that power sync, leaderboards, groups and integrations. Receives your IP address when you use the App.',
           'Anthropic — AI features and screening of group and profile pictures, as described in section 7.',
           'RevenueCat — manages Vantage Pro subscriptions: keeps the purchase and renewal history of your subscription, linked to your Vantage account ID, and tells us whether Pro is active. Apple and Google — billing for purchases made through their stores; payment details are handled by the platform you buy through and never reach us.',
@@ -254,7 +254,7 @@ function PrivacyPolicyContent({ go }) {
       </Section>
 
       <Section title="10. International Transfers">
-        <P>Your core data is stored in the EU (Supabase). Several providers in section 8 are based in, or process data in, the United States or elsewhere outside the UK/EEA — including Anthropic, RevenueCat, Netlify, Google and GitHub. Where personal data leaves the UK/EEA, transfers are protected by UK adequacy regulations, the UK International Data Transfer Addendum and/or EU Standard Contractual Clauses entered into with each processor.</P>
+        <P>Your core data is stored in Zurich, Switzerland (Supabase). Several providers in section 8 are based in, or process data in, the United States or elsewhere outside the UK/EEA — including Anthropic, RevenueCat, Netlify, Google and GitHub. Where personal data leaves the UK/EEA, transfers are protected by UK adequacy regulations, the UK International Data Transfer Addendum and/or EU Standard Contractual Clauses entered into with each processor.</P>
       </Section>
 
       <Section title="11. Data Retention & Deletion">
