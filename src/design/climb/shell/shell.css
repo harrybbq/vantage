@@ -1,0 +1,25 @@
+/* The climb's shell: the console's bars (ConsoleShell.jsx, unchanged), plus the gold step on your own face.
+   The word beside the logo only shows while the sidebar is open: it is text beside the tile, so its colour does it. */
+html[data-design="console"][data-look] {
+  .cx-shell-side .cx-shell-brand { color: transparent !important; transition: color 120ms; }
+  .cx-shell-side:is(:hover, :has(:focus-visible)) .cx-shell-brand { color: var(--cxd-text) !important; }
+
+  /* the step stands at the page's own margin, never past it */
+  .cx-climb-shell { display: contents; }
+  .has-step .cx-shell-avatar { margin-right: var(--out); }
+  .has-step .cx-shell-avatar-face { -webkit-mask-image: var(--me-mask); mask-image: var(--me-mask); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  .has-step { --gold: #F2C864; --gold-lo: #E0B453; --gold-foot: #D9AC4A; --gold-edge: #A97718; --gold-lid: #FFF3D6; }
+  &[data-theme="cream-pro"] .has-step { --gold: #DFA62C; --gold-lo: #CB9323; --gold-foot: #C08A1F; --gold-edge: #8A5B0A; }
+  .has-step .cx-shell-avatar::before {
+    content: var(--me); position: absolute; z-index: 1; right: calc(var(--out) * -1); bottom: calc(var(--out) * -1); box-sizing: border-box; width: var(--w); height: var(--s);
+    display: grid; place-items: center; border-radius: calc(var(--s) * .17); background: var(--gold); color: #241800; font: 700 12px/1 var(--cx-sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  }
+  /* the finishes (person/finish.js); the second step is drawn on the button's own hit area */
+  .has-step.has-foot .cx-shell-avatar::before { border-bottom-left-radius: 0; }
+  .has-step.has-foot .cx-shell-avatar::after {
+    border-radius: 0; background: linear-gradient(var(--gold-foot), var(--gold-foot)) no-repeat right calc(7px - var(--out) + var(--w)) bottom calc(6px - var(--out)) / calc(var(--fw) - 1px) var(--fh);
+  }
+  .has-step.has-edge .cx-shell-avatar::before { box-shadow: inset 0 0 0 1px var(--gold-edge); }
+  .has-step.is-cut .cx-shell-avatar::before { background: linear-gradient(135deg, var(--gold) 50%, var(--gold-lo) 50%); }
+  .has-step.has-lid .cx-shell-avatar::before { box-shadow: inset 0 0 0 1px var(--gold-edge), inset 0 3px 0 var(--gold-lid); }
+}

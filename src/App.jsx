@@ -966,7 +966,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // SectionProps — the one prop bag every console section slot receives
   // (src/design/console/README.md). Add to it; never rename a key.
   const sectionProps = {
-    S: calendarS, update, hydrated, userId, userEmail, isMobile, isOwner, hasPro, visionState,
+    S: calendarS, update, hydrated, userId, userEmail, isMobile, isOwner, hasPro, visionState, createdAt: userCreatedAt,
     navigate, activeSection,
     onOpenModal: handleOpenModal,
     onOpenPaywall: (id = 'generic') => handleOpenModal(`paywall:${id}`),

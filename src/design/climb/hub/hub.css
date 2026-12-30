@@ -1,0 +1,83 @@
+/* ════════════════════════════════════════════════════════════════════
+   The climb's Hub: what its own markup needs on top of ../climb.css and
+   ../final.css, which hold the flight, the tiles, the Today rows and the
+   rating card. Laid out at design size; on a wide screen the parts are
+   zoomed whole (.cx-uizoom).
+   ════════════════════════════════════════════════════════════════════ */
+html[data-design="console"][data-look] body {
+  /* ── the week ── */
+  .cx-wc-day { transition: height 320ms cubic-bezier(.2, .8, .2, 1); }
+  .cx-wc-goal svg { flex: none; }
+  .cx-wc-day.is-top.is-today { padding-bottom: 6px; }
+  .cx-wc-fill { transition: height 320ms cubic-bezier(.2, .8, .2, 1); }
+  .cx-wc-day.is-top .cx-wc-me { transition: bottom 320ms cubic-bezier(.2, .8, .2, 1); }
+  .cx-wc-next-t { animation: cx-wc-in 220ms ease-out; }
+  .cx-wc-next .cx-btn { flex: none; white-space: nowrap; transition: transform 90ms; } .cx-wc-next .cx-btn:active { transform: scale(.96); }
+  .cx-wc-next.is-none b { font-weight: 500; }
+  .is-phone .cx-wc-next b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
+  .cx-wc-cell-n.is-word { font-size: 30px; line-height: 48px; white-space: nowrap; }
+  .is-phone .cx-wc-cell .cx-wc-cell-n.is-word { font-size: 17px; letter-spacing: -.01em; }
+  .cx-wc-cell.is-warn .cx-wc-cell-n { color: var(--cx-gold); }
+  .cx-wc-next { flex: 1 0 auto; }
+  /* the rating alone: the tile is as tall as the week, so its flight takes the room */
+  .cx-wc-wrap:not(.is-phone) .is-1 .cx-wc-cell { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 20px 24px 24px; } .cx-wc-wrap:not(.is-phone) .is-1 .cx-wc-cell-n { font-size: 64px; line-height: 64px; } .cx-wc-wrap:not(.is-phone) .is-1 .cx-wc-cell-l { flex: none; } .cx-wc-wrap:not(.is-phone) .is-1 .cx-mf { width: 100%; height: 110px; margin-top: auto; gap: 3px; } .is-1 .cx-mf i { border-radius: 5px 0 0 0; }
+  @keyframes cx-wc-in { from { opacity: 0; transform: translateY(5px); } }
+
+  /* ── Today ── */
+  .cx-td :is(.cx-check, .cx-hub-step) { position: relative; } .cx-td .cx-hub-step::after { content: ''; position: absolute; inset: -8px; }
+  .cx-td.is-done .cx-hub-step.is-met { transition: background 160ms; }
+
+  /* ── a section card with more on it than the climb's own part ── */
+  .cx-hub-more-blocks { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .cx-hub-more-blocks > .prime-fit { margin: 0 calc(-12px * var(--cx-ui, 1)); width: auto; }
+
+  /* ── the friend ── */
+  .cx-fs { display: flex; flex-direction: column; gap: 8px; font-family: var(--cx-sans); color: var(--cx-text); }
+  .cx-fs small { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .cx-fs-lead { border-radius: 18px; overflow: hidden; }
+  .cx-fs-who { display: flex; align-items: center; gap: 12px; padding: 16px 20px 18px 18px; }
+  .cx-fs-id { flex: 1; min-width: 0; display: flex; flex-direction: column; } .cx-fs-id b { font: 600 22px/27px var(--cx-display); text-wrap: balance; overflow-wrap: anywhere; } .cx-fs-id small { color: var(--cx-mid); } .cx-fs-id .cx-fs-p { color: var(--cx-gold); font-weight: 600; }
+  .cx-fs-ovr { display: flex; flex-direction: column; align-items: flex-end; } .cx-fs-ovr b { font: 600 48px/46px var(--cx-display); letter-spacing: -.02em; } .cx-fs-ovr small { color: var(--cx-mid); }
+  .cx-fs-week { position: relative; }
+  .cx-fs-week .cx-wc-n { position: absolute; left: 20px; top: -4px; margin: 0; z-index: 1; gap: 10px; } .cx-fs-week .cx-wc-n b { font-size: 40px; line-height: 44px; } .cx-fs-week .cx-wc-n > span { font-size: 16px; line-height: 20px; } .cx-fs-week .cx-wc-n small { font-size: 14px; line-height: 18px; }
+  .cx-fs-flight { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; }
+  .cx-fs-flight .cx-wc-day { justify-content: flex-end; padding: 5px 8px; font-size: 13px; line-height: 17px; border-radius: 7px 0 0 0; }
+  .cx-fs-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .cx-fs-three > div { background: var(--cx-s1); border-radius: 14px; padding: 10px 14px 9px; display: flex; flex-direction: column; } .cx-fs-three small { color: var(--cx-mid); } .cx-fs-three b { font: 600 32px/36px var(--cx-display); } .cx-fs-three .cx-lv { margin: 6px 0 5px; }
+  .cx-fs-box { margin: 0; background: var(--cx-s1); border-radius: 14px; padding: 11px 16px 13px; } .cx-fs-box h3 { margin: 0 0 6px; display: flex; align-items: baseline; justify-content: space-between; font: 600 16px/22px var(--cx-display); } .cx-fs-box h3 small { color: var(--cx-muted); font-family: var(--cx-sans); }
+  .cx-fs-box ul { list-style: none; margin: 0; padding: 0; } .cx-fs-box li { display: flex; align-items: center; gap: 9px; font: 400 15px/21px var(--cx-sans); padding: 5px 0; } .cx-fs-box li svg { color: var(--cx-good); flex: none; }
+  .cx-fs-none { font: 400 15px/21px var(--cx-sans); color: var(--cx-mid); }
+  .cx-fs-run { display: flex; align-items: center; gap: 12px; padding: 9px 16px; } .cx-fs-run b { font: 600 36px/40px var(--cx-display); letter-spacing: -.02em; } .cx-fs-run span { display: flex; flex-direction: column; font: 600 16px/21px var(--cx-display); } .cx-fs-run small { font-family: var(--cx-sans); color: var(--cx-mid); }
+  .cx-fs-heat { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; } .cx-fs-heat > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .cx-fs-heat em { font: 400 13px/18px var(--cx-sans); color: var(--cx-muted); height: 18px; white-space: nowrap; font-style: normal; }
+  .cx-fs-heat i { height: 13px; border-radius: 3px; background: var(--cx-track); } .cx-fs-heat .l0 { opacity: .55; } .cx-fs-heat .l1 { background: color-mix(in srgb, var(--cx-climb) 45%, var(--cx-track)); } .cx-fs-heat .l2 { background: color-mix(in srgb, var(--cx-climb) 75%, var(--cx-track)); } .cx-fs-heat .l3 { background: var(--cx-climb); }
+  .cx-fs-muted { display: flex; align-items: center; gap: 14px; } .cx-fs-muted p { margin: 0; flex: 1; font: 400 15px/21px var(--cx-sans); color: var(--cx-mid); }
+  .cx-fs-foot { position: relative; display: flex; gap: 8px; } .cx-fs-foot .cx-btn--primary { flex: 1; height: 48px; font-size: 16px; border-radius: 12px; gap: 8px; } .cx-fs-foot .cx-btn--icon { width: 48px; height: 48px; border-radius: 12px; }
+  .cx-fs-foot.is-quiet { justify-content: flex-end; } .cx-fs-foot.is-quiet .cx-btn--icon { height: 44px; }
+  .cx-fs-menu.cx-hub-menu { position: absolute; inset: auto 0 56px auto; z-index: 5; min-width: 220px; padding: 6px; border: 0; border-radius: 14px; background: var(--cx-s2); box-shadow: 0 10px 34px rgba(0, 0, 0, .35); display: flex; flex-direction: column; }
+  .cx-fs-menu button { margin: 0; padding: 11px 14px; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--cx-text); font: 500 15px/21px var(--cx-sans); text-align: left; cursor: pointer; } .cx-fs-menu button:hover { background: var(--cx-s3); } .cx-fs-menu .is-bad { color: var(--cx-danger); }
+  @media (max-width: 379px) { .cx-fs-flight .cx-wc-day { padding: 5px; } }
+
+  /* beside the conversation: one panel, so its boxes are plain */
+  .cx-hub-take > * + * { border-left: 0; }
+  .cx-hub-take-thread .msg-modal.dm { background: none; border: 0; }
+  .cx-hub-take-card { padding: 14px 16px 12px 0; overflow: hidden; } .cx-hub-take-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; }
+  .cx-fs.is-side :is(.cx-fs-box, .cx-fs-three > div) { background: none; } .cx-fs.is-side .cx-fs-heat { max-width: 100%; }
+  .cx-hub-take-list .cx-hub-list > li + li { border-top: 0; } .cx-hub-take-list .cx-hub-fr { width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; border-radius: 12px; } .cx-hub-take-list > .cx-hub-list { margin: 0 -8px; padding: 0 8px; }
+
+  /* ── prestige rewards: a look is its two colours ── */
+  .cx-rw-pair { display: flex; align-items: flex-end; justify-content: center; gap: 1.5px; width: 32px; height: 32px; box-sizing: border-box; padding: 0 0 7px; border-radius: 8px; } .cx-rw-pair i { width: 9px; height: 11px; border-radius: 2px; } .cx-rw-pair i + i { height: 18px; }
+  .cx-hub-rw-row { grid-template-columns: 24px 48px minmax(0, 1fr) auto; } .cx-hub-rw-row.is-next { padding-right: 12px; border-radius: 11px; }
+  .cx-rw-next { font: 600 13px/18px var(--cx-sans); color: var(--cx-text); }
+
+  /* ── choose what a widget shows ── */
+  .cx-pick-list { list-style: none; margin: 0; padding: 0; } .cx-pick-list li + li { border-top: 1px solid var(--cx-rule); }
+  .cx-pick-list button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 8px 2px; border: 0; background: none; color: var(--cx-text); text-align: left; cursor: pointer; font: 500 16px/22px var(--cx-sans); }
+  .cx-pick-list i { flex: none; width: 26px; height: 26px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--cx-line-strong); display: grid; place-items: center; } .cx-pick-list .is-on i { background: var(--cx-good-fill); box-shadow: none; color: var(--cx-on-good); }
+  .cx-pick-list span { display: flex; flex-direction: column; min-width: 0; } .cx-pick-list b { font-weight: 500; } .cx-pick-list small { font: 400 14px/19px var(--cx-sans); color: var(--cx-muted); } .cx-pick-list button:disabled { cursor: default; color: var(--cx-muted); }
+
+  /* ── the rating card at 99: you stand inside the last step ── */
+  .cx-rc-flight .is-in .cx-wc-me { bottom: 12px; }
+}
+/* What you wrote is the climb's colour, wherever a conversation is drawn. */
+html[data-design="console"][data-look][data-theme] { --cx-mine: var(--cx-climb); --cx-on-mine: var(--cx-on-accent); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="console"][data-look] body :is(.cx-wc-day, .cx-wc-fill, .cx-wc-me, .cx-wc-next-t, .cx-wc-next .cx-btn) { transition: none; animation: none; }
+}
