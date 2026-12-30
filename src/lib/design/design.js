@@ -52,6 +52,9 @@ export const DEFAULT_DESIGN = 'classic';
  */
 export const CLIMB_FROM = null;
 
+/** The owner's switch says it was used (design/DesignSwitch.jsx → App). */
+export const DESIGN_PICKED_EVENT = 'vantage:design-picked';
+
 /** The console's shell, routes and components: both newer designs. */
 export const isConsoleFamily = d => d === 'console' || d === 'climb';
 

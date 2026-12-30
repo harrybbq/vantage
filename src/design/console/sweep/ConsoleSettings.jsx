@@ -55,9 +55,10 @@ function firstTab(requested) {
   return 'appearance';
 }
 
-function Appearance({ S, update, userId, hasPro }) {
+function Appearance({ S, update, userId, hasPro, proSince }) {
   const currentTheme = resolveEffectiveTheme(S.theme || 'cream-pro');
   const currentScheme = S.colorScheme || 'green';
+  const kept = SCHEMES.some(s => accentAccess(s, { visions: S.visions, prestige: S.prestige, hasPro, proSince }).why === 'kept');
 
   function pickTheme(id) {
     if (!THEMES.some(t => t.id === id)) return;
@@ -65,7 +66,7 @@ function Appearance({ S, update, userId, hasPro }) {
     update(prev => ({ ...prev, theme: id }));
   }
   function pickScheme(scheme) {
-    if (accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, active: currentScheme === scheme.id }).locked) return;
+    if (accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, proSince, active: currentScheme === scheme.id }).locked) return;
     applyScheme(scheme);
     update(prev => ({ ...prev, colorScheme: scheme.id }));
   }
@@ -108,9 +109,10 @@ function Appearance({ S, update, userId, hasPro }) {
           {SCHEMES.map(scheme => {
             const on = currentScheme === scheme.id;
             // Classic's availability rule (accentAccess): prestige unlocks
-            // the earned accents, an old honour or Pro keeps the original
-            // three, Pro unlocks its six; the active one is never stranded.
-            const access = accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, active: on });
+            // the earned accents, an old honour or Pro from before the change
+            // keeps the original three, Pro unlocks its six; the active one
+            // is never stranded.
+            const access = accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, proSince, active: on });
             const proLocked = access.locked && access.by === 'pro';
             const locked = access.locked;
             const hint = access.hint;
@@ -151,7 +153,7 @@ function Appearance({ S, update, userId, hasPro }) {
         </div>
         <p className="cx-t13 cx-muted">
           {hasPro
-            ? 'Three accents are earned only by prestige: Moss, Lagoon and Ultramarine.'
+            ? `Six accents are earned by prestige, and Pro does not include them.${kept ? ' You had Pro before that changed, so Purple, Sunset and Rose stay yours.' : ''}`
             : 'Three accents are free and six are earned by prestige. Pro adds six more and a colour of your own.'}
         </p>
       </section>
@@ -181,7 +183,7 @@ export default function ConsoleSettings({
 }) {
   // Tools → Honours opens the console trophy case, not the classic list.
   const [honours, setHonours] = useState(false);
-  const { hasPro } = useSubscriptionContext();
+  const { hasPro, proSince } = useSubscriptionContext();
   const [tab, setTab] = useState(() => firstTab(requestedSettingsTab));
   // What the classic section is asked to show: a fresh object per change,
   // because its effect keys on identity ({ tab, focus, n } like App's).
@@ -219,7 +221,7 @@ export default function ConsoleSettings({
       )}
       <Segmented label="Settings" options={TABS} value={tab} onChange={choose} className="cx-sweep-tabs is-scroll" />
       {tab === 'appearance' ? (
-        <Appearance S={S} update={update} userId={userId} hasPro={hasPro} />
+        <Appearance S={S} update={update} userId={userId} hasPro={hasPro} proSince={proSince} />
       ) : (
         <div className="cx-sweep-scope cx-sweep-classic-settings">
           <SettingsSection

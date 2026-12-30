@@ -92,7 +92,7 @@ export default function PrestigeRewardsSheet({ S, update, onClose, onOpenRatings
         )}
         <p className="cx-t13 cx-mid cx-hub-rw-lede">
           Reach OVR 99 and prestige to unlock the next reward. Your rating starts its climb again; everything else stays.
-          Rewards are earned, so Pro does not include the prestige-only accents.
+          Rewards are earned, so Pro does not include any of them.
         </p>
 
         <ul className="cx-hub-rw-list">

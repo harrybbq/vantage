@@ -8,9 +8,8 @@
  * A committed user reaches one roughly every three months, so each one
  * has to be worth something you can SEE. The rewards are looks, never
  * "more": accents, how your avatar and badge appear to other people,
- * and finishes for your hub cards. That keeps them on the free side of
- * the tier line (CLAUDE.md: looks are free, *more* is paid). They are
- * earned status, so Pro does not buy the prestige-only ones.
+ * and finishes for your hub cards. They are earned status, so Pro buys
+ * none of them.
  *
  * ── The pieces ───────────────────────────────────────────────────────
  *   REWARDS          the ladder, one reward per step, in plain English
@@ -31,9 +30,12 @@
  *   - an honour stamped before LEGACY_ACCENT_CUTOFF (or stamped with no
  *     date at all) still unlocks its old accent;
  *   - the accent you have selected is always usable (never stranded);
- *   - Pro keeps these three, as it always had them.
- * The accents added for prestige (Moss, Lagoon, Ultramarine) are NOT
- * given to Pro: they are status.
+ *   - Pro opened these three until EARNED_ONLY_FROM. An account that had
+ *     Pro before then keeps them; anyone who gets Pro after it earns them
+ *     like everyone else (owner, 2026-12-30: "Earned only. Anyone who has
+ *     them keeps them").
+ * The accents added for prestige (Moss, Lagoon, Ultramarine) were never
+ * given to Pro.
  */
 import { PRESTIGE_BANDS, PRESTIGE_MAX, prestigeBadge } from './prestige.js';
 import { onAccent, accentFor, contrast } from '../design/contrast.js';
@@ -41,6 +43,25 @@ import { onAccent, accentFor, contrast } from '../design/contrast.js';
 /** Honour stamps dated before this still unlock their old accent.
  *  Set a little after the release; the owner confirms it at deploy. */
 export const LEGACY_ACCENT_CUTOFF = '2026-11-01T00:00:00.000Z';
+
+/**
+ * Pro stopped opening Purple, Sunset and Rose here. It must be the day
+ * this deploys or later: a day too early takes them from someone who has
+ * them, a few days late costs nothing (nothing is on sale).
+ *
+ * "Had Pro before then" is read from the profile's own tier_updated_at, so
+ * nothing is written. That date moves when a subscription renews, which is
+ * safe only because there were none: at the change everyone with Pro held
+ * a lifetime grant, whose date nothing touches (supabase/lifetime_grants.sql;
+ * the store webhook skips lifetime).
+ */
+export const EARNED_ONLY_FROM = '2027-01-15T00:00:00.000Z';
+
+/** Did an account that has Pro now have it before the change? No date reads as yes: it predates dates. */
+export function hadProBefore(proSince, from = EARNED_ONLY_FROM) {
+  const at = proSince ? Date.parse(proSince) : NaN;
+  return !Number.isFinite(at) || at < Date.parse(from);
+}
 
 /** The band colours, mirrored from index.css `.prestige-{key}` (a test
  *  keeps the two equal). Used for avatar rings and solid badges. */
@@ -83,13 +104,13 @@ export const REWARDS = Object.freeze([
   { at: 7,  kind: 'badge',  id: 'solid',       name: 'Solid badge',
     desc: 'Your prestige badge filled with its colour instead of outlined, for everyone who sees it.' },
   { at: 8,  kind: 'accent', id: 'moss',        name: 'Moss accent',
-    desc: 'An olive green that only prestige unlocks. Pro does not include it.' },
+    desc: 'An olive green that only prestige unlocks.' },
   { at: 9,  kind: 'card',   id: 'gilt',        name: 'Gilt edge card style',
     desc: 'A fine gold border round every hub card.' },
   { at: 10, kind: 'frame',  id: 'segmented',   name: 'Segmented ring',
     desc: 'Your avatar ring broken into twelve segments. At Prestige 10 your colour also changes to yellow.' },
   { at: 11, kind: 'accent', id: 'lagoon',      name: 'Lagoon accent',
-    desc: 'A deep blue-green that only prestige unlocks. Pro does not include it.' },
+    desc: 'A deep blue-green that only prestige unlocks.' },
   { at: 12, kind: 'card',   id: 'engraved',    name: 'Engraved card style',
     desc: 'Hub cards look pressed into the page, with a stronger edge and a soft inner shadow.' },
   { at: 15, kind: 'frame',  id: 'halo',        name: 'Halo',
@@ -152,14 +173,15 @@ export function prestigeProgress(ovr, prestige) {
 // ── Accents ─────────────────────────────────────────────────────────
 
 /** Accent id → how it unlocks. `legacyVision` grandfathers the old
- *  honour; `pro` says Pro also unlocks it (only the original three). */
+ *  honour; `proKept` marks the three Pro used to open, which an account
+ *  that had Pro back then keeps (hadProBefore). */
 export const ACCENT_UNLOCKS = Object.freeze({
-  purple:      Object.freeze({ at: 1,  legacyVision: 'ach-3',    pro: true }),
-  orange:      Object.freeze({ at: 3,  legacyVision: 'streak-7', pro: true }),
-  pink:        Object.freeze({ at: 5,  legacyVision: 'log-7',    pro: true }),
-  moss:        Object.freeze({ at: 8,  legacyVision: null,       pro: false }),
-  lagoon:      Object.freeze({ at: 11, legacyVision: null,       pro: false }),
-  ultramarine: Object.freeze({ at: 20, legacyVision: null,       pro: false }),
+  purple:      Object.freeze({ at: 1,  legacyVision: 'ach-3',    proKept: true }),
+  orange:      Object.freeze({ at: 3,  legacyVision: 'streak-7', proKept: true }),
+  pink:        Object.freeze({ at: 5,  legacyVision: 'log-7',    proKept: true }),
+  moss:        Object.freeze({ at: 8,  legacyVision: null,       proKept: false }),
+  lagoon:      Object.freeze({ at: 11, legacyVision: null,       proKept: false }),
+  ultramarine: Object.freeze({ at: 20, legacyVision: null,       proKept: false }),
 });
 
 /** True when an honour stamp predates the move to prestige. */
@@ -173,18 +195,19 @@ export function isLegacyStamp(stamp, cutoff = LEGACY_ACCENT_CUTOFF) {
 /**
  * Can this accent be picked? `scheme` is a SCHEMES entry ({ id, pro? }).
  * → { locked, by: null | 'pro' | 'prestige', at, why, hint, title }
- *   why: 'free' | 'pro' | 'prestige' | 'grandfathered' | 'active' | 'locked'
- * The active scheme is never locked, so nobody is stranded on a colour
+ *   why: 'free' | 'pro' | 'prestige' | 'grandfathered' | 'kept' | 'active' | 'locked'
+ * `proSince` is when this account got Pro (useSubscription); without it an
+ * account with Pro is taken to have had it all along. The active scheme is never locked, so nobody is stranded on a colour
  * the picker would refuse.
  */
-export function accentAccess(scheme, { visions = {}, prestige = 0, hasPro = false, active = false } = {}) {
+export function accentAccess(scheme, { visions = {}, prestige = 0, hasPro = false, proSince = null, active = false } = {}) {
   const id = scheme && scheme.id;
   const rule = id ? ACCENT_UNLOCKS[id] : null;
   const p = clampP(prestige);
   const open = why => ({ locked: false, by: null, at: rule ? rule.at : null, why, hint: '', title: '' });
   if (rule) {
     if (p >= rule.at) return open('prestige');
-    if (rule.pro && hasPro) return open('pro');
+    if (rule.proKept && hasPro && hadProBefore(proSince)) return open('kept');
     if (rule.legacyVision && isLegacyStamp((visions || {})[rule.legacyVision])) return open('grandfathered');
     if (active) return open('active');
     const name = prestigeName(rule.at);

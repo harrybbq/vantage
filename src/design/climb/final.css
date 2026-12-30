@@ -25,7 +25,7 @@ html[data-design="console"][data-look] body {
   /* its trackers, on the Hub's row */
 }
 /* the step on your own face stands at the page's right margin, never past it */
-html[data-design="console"][data-look] body .cx-shell-avatar .cx-pstep { right: -4px; bottom: -4px; } html[data-design="console"][data-look] body .cx-shell-avatar:has(.cx-pstep) { margin-right: 4px; } html[data-design="console"][data-look] body .cx-pk-mr .cx-pstep { right: -4px; bottom: -4px; }
+html[data-design="console"][data-look] body .cx-shell-avatar .cx-pstep { right: -4px; bottom: -4px; } html[data-design="console"][data-look] body .cx-shell-avatar:has(.cx-pstep) { margin-right: 4px; }
 html[data-design="console"][data-look] body {
   .cx-rc-pt { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 15px; }
   /* ── League: the top of the ten is the second colour, the next one wears the light edge ── */
@@ -35,26 +35,6 @@ html[data-design="console"][data-look] body {
 }
 html[data-design="console"][data-look] body {
   /* ── Vitals on a phone: three readings at a readable size, and the row slides ── */
-}
-html[data-design="console"][data-look] body {
-  /* ── trying a look: a strip, not a card ── */
-  .cx-try.at-phone { left: 0; right: 0; bottom: calc(var(--cx-shell-tab-h) + var(--cx-shell-tab-pad)); padding: 7px 14px 7px 16px; border-radius: 0; box-shadow: none; gap: 8px; }
-  .cx-try.at-desk { left: var(--cx-shell-side-w, 64px); right: 0; bottom: 0; transform: none; width: auto; max-width: none; padding: 9px 28px; border-radius: 0; box-shadow: none; gap: 12px; } .cx-try.at-desk button { height: 44px; padding: 0 18px; font-size: 15px; }
-  .cx-pk-mr { position: relative; display: inline-block; margin: 0 4px 0 0; }
-  /* ── Pro: what they came for, first ── */
-  .cx-pw-lanes { border-radius: 16px; background: var(--cx-s1); padding: 6px 16px 8px; } .cx-pw-lanes ul { list-style: none; margin: 0; padding: 0; }
-  .cx-pw-lanes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: center; min-height: 46px; } .cx-pw-lanes li + li { border-top: 1px solid var(--cx-rule); }
-  .cx-pw-lanes b { font: 500 15px/20px var(--cx-sans); color: var(--cx-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cx-pw-lane { position: relative; display: block; height: 5px; margin-top: 26px; border-radius: 3px; background: var(--cx-track); } .cx-pw-lane > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--cx-climb); } .cx-pw-lane > span { position: absolute; bottom: 4px; transform: translateX(-60%); line-height: 0; }
-  .cx-pw-lanes li.is-new { margin: 4px -10px 0; padding: 0 10px; border: 0; border-radius: 11px; background: var(--cx-s3); } .cx-pw-lanes li.is-new b { font-weight: 600; }
-  .cx-pw .cx-pw-scans:not(.cx-pk *) { margin-top: 10px; font-size: 14px; line-height: 20px; }
-  .cx-pic-m svg { display: inline-block; vertical-align: -2px; margin-right: 5px; }
-  .cx-lc-acts > small { flex-basis: 100%; }
-}
-html[data-design="console"][data-look] body {
-  .cx-pk-mr > .cx-pk-me { display: block; } .cx-pk-tabs { bottom: 4px; height: 76px; } .cx-pk { clip-path: inset(0 round 16px); }
-  .cx-lc-acts { flex-wrap: wrap; } .cx-lc-acts .cx-btn { white-space: nowrap; }
-  .cx-pw-lanes li b { white-space: normal; text-wrap: pretty; }
 }
 html[data-design="console"][data-look] body {
   /* card styles: each swatch shows its own finish, a locked one its lock */

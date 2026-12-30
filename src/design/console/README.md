@@ -373,8 +373,9 @@ before committing.
   classes, but it means console must not rely on source order against those
   files.
 - **Both themes are free; Pro accents stay Pro** (the CLAUDE.md tier
-  line). Three accents are free, six are earned by prestige (Pro keeps the
-  three that used to be honour-earned, never the prestige-only three), and
+  line). Three accents are free and six are earned by prestige, which Pro
+  does not include (accounts that had Pro before 2027 keep Purple, Sunset
+  and Rose), and
   the gating rule is `accentAccess()` in `lib/ratings/prestigeRewards.js`,
   read by both pickers. Console changes looks only, never gating.
 - The owner-only Upgrade section (Career, Diet, Rotation, Review, Lifts) is

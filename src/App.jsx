@@ -21,7 +21,7 @@ import { OWNER_SURFACES_IN_BUILD } from './lib/native/ownerSurfaces';
 import { parseSecurityLink } from './lib/security/deepLink';
 import { SCHEMES, applyScheme, applyTheme, resolveEffectiveTheme, schemeFromHex, currentAccentHex } from './components/SettingsSection';
 import { useApplyDesign, DesignProvider } from './hooks/useDesign';
-import { isConsoleFamily } from './lib/design/design';
+import { isConsoleFamily, DESIGN_PICKED_EVENT } from './lib/design/design';
 import { isNewCohort } from './lib/account/cohort';
 // Console redesign mount points (src/design/console/README.md). Each area's
 // entry module is owned by that area's agent; null = classic renders.
@@ -259,6 +259,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const design = useApplyDesign(S, {
     isOwner,
     accent: currentAccentHex(S),
+    second: S.colorScheme === 'custom' ? S.customStep || null : null,   // their own top step (climb only)
     trying: SCHEMES.find(s => s.id === trying?.id)?.em || null,
     theme: resolveEffectiveTheme(S.theme || 'cream-pro'),
     createdAt: userCreatedAt,
@@ -340,6 +341,13 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     if (OWNER_SURFACES_IN_BUILD && parseSecurityLink(window.location.search)) return 'upgrade';
     return 'hub';
   });
+  // The owner's switch swaps the whole Settings page. Land on the tab the
+  // switch is on, so the way back is still in front of them.
+  useEffect(() => {
+    const go = () => setSettingsTab({ tab: 'appearance', n: Date.now() });
+    window.addEventListener(DESIGN_PICKED_EVENT, go);
+    return () => window.removeEventListener(DESIGN_PICKED_EVENT, go);
+  }, []);
   const [openModal, setOpenModal] = useState(null);
   const [coinToast, setCoinToast] = useState({ message: '', type: '', visible: false });
   const [localDataExists, setLocalDataExists] = useState(() => hasLocalStorageData());
@@ -373,8 +381,15 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const bgInputRef = useRef(null);
   const coinToastTimer = useRef(null);
 
-  // Apply stored colour scheme once state loads
+  // Apply stored colour scheme once state loads. While a look is being
+  // tried (climb only) the older sheets' accent follows it too.
+  const triedScheme = isClimb ? trying?.id || null : null;
+  const wasTrying = useRef(false);
   useEffect(() => {
+    const tried = triedScheme && SCHEMES.find(s => s.id === triedScheme);
+    if (tried) { wasTrying.current = true; applyScheme(tried); return; }
+    if (wasTrying.current && !S.colorScheme) applyScheme(SCHEMES[0]);
+    wasTrying.current = false;
     if (S.colorScheme === 'custom' && S.customColor) {
       applyScheme(schemeFromHex(S.customColor));
     } else if (S.colorScheme) {
@@ -382,7 +397,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       if (scheme) applyScheme(scheme);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [S.colorScheme, S.customColor]);
+  }, [S.colorScheme, S.customColor, triedScheme]);
 
   // One-time migration: backgrounds used to be stored device-locally in
   // localStorage('vb4_bg'). Move any found into the synced state so they
@@ -1320,6 +1335,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         onManage: () => { handleCloseModal(); navigate('settings'); },
         onShowToast: showCoinToast,
         onOpenLegal: setLegalPage,
+        ...(isClimb ? { S, update } : null),   // the climb's sheet draws their own Hub in the look
       }}>
       <PaywallModal
         openId={openModal}
