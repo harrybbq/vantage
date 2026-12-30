@@ -21,6 +21,7 @@ import { OWNER_SURFACES_IN_BUILD } from './lib/native/ownerSurfaces';
 import { parseSecurityLink } from './lib/security/deepLink';
 import { SCHEMES, applyScheme, applyTheme, resolveEffectiveTheme, schemeFromHex, currentAccentHex } from './components/SettingsSection';
 import { useApplyDesign, DesignProvider } from './hooks/useDesign';
+import { isConsoleFamily } from './lib/design/design';
 import { isNewCohort } from './lib/account/cohort';
 // Console redesign mount points (src/design/console/README.md). Each area's
 // entry module is owned by that area's agent; null = classic renders.
@@ -258,7 +259,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     createdAt: userCreatedAt,
   });
   // ── end design switch ──
-  const isConsole = design === 'console';
+  const isConsole = isConsoleFamily(design);
   const reduceMotion = useReducedMotion();
   const pm = !isConsole ? pageMotion : (reduceMotion ? consoleMotionStill : consoleMotion);
   // Passive WHOOP sync — refreshes vitals/burn whenever the app opens or
@@ -824,7 +825,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // it puts up after a fresh sign-in) knows when there is an app to show.
   useEffect(() => { if (!loading) onReady?.(); }, [loading, onReady]);
 
-  if (loading) {
+  if (loading || design === 'wait') {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text-muted)', fontFamily: 'var(--mono)', fontSize: '13px', letterSpacing: '2px' }}>
         LOADING...

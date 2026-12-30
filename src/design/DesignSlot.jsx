@@ -5,6 +5,8 @@
  * WITHOUT editing App.jsx or the classic component:
  *   - design 'console' AND `use` is a component → renders <use {...props}/>
  *     inside its own Suspense (console screens should be lazy()).
+ *   - `climb`, when given, replaces `use` in the climb design. Without it
+ *     the climb shows the console's screen, dyed by the look.
  *   - otherwise → renders the classic children, untouched.
  * So a slot whose console component is still null shows classic even in
  * console mode, and the redesign can land screen by screen.
@@ -18,8 +20,9 @@
 import { Suspense } from 'react';
 import { useDesign } from '../hooks/useDesign';
 
-export default function DesignSlot({ use: Console = null, props = null, fallback = null, children = null }) {
-  const { isConsole } = useDesign();
+export default function DesignSlot({ use = null, climb = null, props = null, fallback = null, children = null }) {
+  const { isConsole, isClimb } = useDesign();
+  const Console = (isClimb && climb) || use;
   if (isConsole && Console) {
     return (
       <Suspense fallback={fallback}>

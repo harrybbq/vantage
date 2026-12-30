@@ -8,6 +8,14 @@
  *   'console'  the redesign (Direction A "Console, refined" + C's tier
  *              bands and division table). See src/design/console/README.md.
  *
+ *   'climb'    "the climb" (chosen by the owner 2026-12-30 from the mock-ups
+ *              of the day before). Built on the console's shell, routes and
+ *              data: <html> still says data-design="console", plus data-look,
+ *              which is what scopes every climb rule. Its screens live in
+ *              src/design/climb/; any screen without one shows the console's,
+ *              dyed by the look. The console itself is not edited for it, so
+ *              switching back shows exactly what was there before.
+ *
  * The user's choice is the additive state key `S.design`. Absent or
  * garbage → the default. Nothing here writes state; `withDesign` is the
  * one updater the Settings control uses, and it only ever adds/changes
@@ -24,15 +32,28 @@
  * what an absent `S.design` means and opens the console to everyone;
  * anyone who explicitly picked 'classic' keeps it.
  *
+ * THE CLIMB is an owner preview behind the same gate. CLIMB_FROM opens it
+ * to accounts created from that moment (the friends' test); null = nobody
+ * but the owner. For those accounts it is also the default.
+ *
  * Pure: no DOM, no React. design.test.mjs pins every rule.
  */
 import { accentFor, onAccent, parseColor } from './contrast.js';
 import { isNewCohort } from '../account/cohort.js';
 
-export const DESIGNS = Object.freeze(['classic', 'console']);
+export const DESIGNS = Object.freeze(['classic', 'console', 'climb']);
 
 /** Flip to 'console' at the public launch — that line is the whole launch. */
 export const DEFAULT_DESIGN = 'classic';
+
+/**
+ * Accounts created from this ISO time open in the climb. null until the
+ * owner starts the friends' test: that is the whole switch.
+ */
+export const CLIMB_FROM = null;
+
+/** The console's shell, routes and components: both newer designs. */
+export const isConsoleFamily = d => d === 'console' || d === 'climb';
 
 export const isDesign = v => typeof v === 'string' && DESIGNS.includes(v);
 
@@ -43,21 +64,24 @@ export const isDesign = v => typeof v === 'string' && DESIGNS.includes(v);
  * answer to resolveDesign as `defaultDesign`. Nothing is written: the
  * account's creation time decides it.
  */
-export const defaultDesignFor = createdAt => (isNewCohort(createdAt) ? 'console' : DEFAULT_DESIGN);
+export const defaultDesignFor = (createdAt, climbFrom = CLIMB_FROM) => (
+  climbFrom && isNewCohort(createdAt, climbFrom) ? 'climb' : isNewCohort(createdAt) ? 'console' : DEFAULT_DESIGN);
 
 /** Whether `defaultDesign` keeps the console behind the owner preview gate. */
-export const isConsoleGated = (defaultDesign = DEFAULT_DESIGN) => (isDesign(defaultDesign) ? defaultDesign : 'classic') !== 'console';
+export const isConsoleGated = (defaultDesign = DEFAULT_DESIGN) => !isConsoleFamily(isDesign(defaultDesign) ? defaultDesign : 'classic');
 
 /**
  * The design to render for state `S`.
  *   allowConsole   may this viewer see 'console' while it is gated
  *                  (the owner preview: useIsOwner's answer).
  *   defaultDesign  for tests; leave it to the module default otherwise.
- * Always returns 'classic' or 'console'.
+ * Always returns one of DESIGNS. A climb this viewer may not see falls
+ * back to what they would have had without choosing.
  */
 export function resolveDesign(S, { allowConsole = false, defaultDesign = DEFAULT_DESIGN } = {}) {
   const fallback = isDesign(defaultDesign) ? defaultDesign : 'classic';
   const chosen = S && isDesign(S.design) ? S.design : fallback;
+  if (chosen === 'climb' && fallback !== 'climb' && !allowConsole) return fallback;
   if (chosen === 'console' && isConsoleGated(fallback) && !allowConsole) return 'classic';
   return chosen;
 }

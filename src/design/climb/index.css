@@ -1,0 +1,8 @@
+/* ════════════════════════════════════════════════════════════════════
+   The climb — the single CSS entry of the third design, loaded only for
+   someone who has chosen it (climb/styles.js, hooks/useClimbStyles.js).
+   Every selector is scoped to html[data-design="console"][data-look]:
+   the console never carries data-look, so nothing here can reach it.
+   ════════════════════════════════════════════════════════════════════ */
+@import './climb.css';
+@import './final.css';
