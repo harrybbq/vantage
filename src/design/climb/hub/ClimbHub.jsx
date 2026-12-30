@@ -240,7 +240,7 @@ export default function ClimbHub(props) {
         <Sheet title="Your rating" onClose={close} className="cx-hub-cardsheet" testId="cx-hub-card-sheet" width={480}>
           <div className={isMobile ? undefined : 'cx-uizoom'}>
             <RatingCard S={S} visionState={visionState} hub={hub} newRules={NEW_RATING_RULES}
-                        lines={ratingLines({ S, today, friends: hub.rows, unread: waiting, ate })}
+                        lines={ratingLines({ S, today, friends: hub.loading ? null : hub.rows, unread: hub.unreadTotal, ate })}
                         next={week?.next || null} open={week?.open || 0} onTick={tick} navigate={navigate}
                         onOpenVisions={() => { close(); onOpenVisions?.(); }} onOpenRatings={openRatings} onOpenRewards={() => setSheet('rewards')} />
           </div>

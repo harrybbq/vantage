@@ -23,6 +23,9 @@ import NextStep from './NextStep';
 
 const THREE = [{ id: 'brain', label: 'Track' }, { id: 'fitness', label: 'Health' }, { id: 'social', label: 'Social' }];
 
+/** Which number a tick goes to, by the tracker's own category. */
+const RAISES = { fitness: 'Health', social: 'Social' };
+
 function useRating(S, visionState, hub) {
   return useMemo(() => {
     const settling = !!S.__slim, r = S.ratings || {};
@@ -73,7 +76,7 @@ export default function RatingCard({ S, visionState, hub, lines, newRules = fals
             <span className="cx-wc-next-t"><small>You reached 99</small><b>Take {pg.nextName}</b><small>Your rating starts its climb again. Everything else stays</small></span>
             <button type="button" className="cx-btn cx-btn--primary" onClick={onOpenRatings}>Open</button>
           </div>
-        ) : (next || newRules) && <NextStep next={next} open={open} onTick={onTick} stacked note={newRules ? 'Raises Track' : null} testId="cx-rc-tick" />}
+        ) : (next || newRules) && <NextStep next={next} open={open} onTick={onTick} stacked note={newRules && next ? `Raises ${RAISES[next.t.category] || 'Track'}` : null} testId="cx-rc-tick" />}
       </div>
 
       <button type="button" className="cx-rc-three cx-hub-pc-cats" onClick={onOpenRatings} aria-label={`${THREE.map(c => `${c.label} ${L.vals[c.id] ?? 'loading'}, ${lines[c.id].line}`).join('. ')}. Open your ratings`}>

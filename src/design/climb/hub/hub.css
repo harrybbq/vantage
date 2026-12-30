@@ -30,6 +30,15 @@ html[data-design="console"][data-look] body {
   /* ── a section card with more on it than the climb's own part ── */
   .cx-hub-more-blocks { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .cx-hub-more-blocks > .prime-fit { margin: 0 calc(-12px * var(--cx-ui, 1)); width: auto; }
 
+  /* ── the older bodies (section cards, News, Body, Macros …): the look's words and lines in place of the theme's ── */
+  .cx-hub-cell .cx-wf-body {
+    --text: var(--cx-text); --text-mid: var(--cx-mid); --text-muted: var(--cx-muted); --border: var(--cx-rule); --border-lt: var(--cx-rule); --em: var(--cx-climb); --em-text: var(--cx-good); --gold: var(--cx-gold); --gold-text: var(--cx-gold);
+    --surface2: var(--cx-s2); --mono: var(--cx-sans); --display: var(--cx-display); --serif: var(--cx-display);
+  }
+  .cx-hub-cell .cx-wf-body :is(input, textarea, select) { background: none; font-family: var(--cx-sans); }
+  .cx-hub-cell .pv-row-m { color: var(--cx-muted) !important; } .cx-hub-cell .m-burn-whoop { color: var(--cx-good); }
+  .cx-hub-cell .pv-tick { border-color: var(--cx-line-strong) !important; color: #06281A !important; }
+
   /* ── the friend ── */
   .cx-fs { display: flex; flex-direction: column; gap: 8px; font-family: var(--cx-sans); color: var(--cx-text); }
   .cx-fs small { font-size: 14px; line-height: 20px; font-weight: 400; }

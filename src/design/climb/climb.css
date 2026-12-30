@@ -44,9 +44,6 @@ html[data-design="console"][data-look] {
   /* ════ Shell ════ */
   .cx-shell-side { background: var(--cxd-s1); border-right: 0; }
   .cx-shell-side, .cx-shell-tabs { --cx-text: var(--cxd-text); --cx-mid: var(--cxd-mid); --cx-muted: var(--cxd-muted); --cx-s2: var(--cxd-s2); --cx-step: var(--cxd-step); --cx-wait: var(--cxd-step); }
-  .cx-shell-brand { color: var(--cxd-text) !important; }
-  .cx-shell-word { opacity: 0; transition: opacity 120ms; }
-  .cx-shell-side:is(:hover, :has(:focus-visible)) .cx-shell-word { opacity: 1; }
   .cx-shell-ni:hover { background: var(--cxd-s2); }
   .cx-shell-ni.is-on { background: var(--cxd-step); color: #fff; }
   .cx-shell-ni.is-on svg { color: #fff; }

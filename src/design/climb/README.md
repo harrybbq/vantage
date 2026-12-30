@@ -37,3 +37,25 @@ from the mock-ups of the day before. An owner preview until `CLIMB_FROM` in
 
 Looks come from `lib/design/looks.js`; `looks.test.mjs` holds every word to
 4.5 to 1 on every ground, in all fifteen, in both themes.
+
+**The Hub** (`hub/`, `shell/`): the console's Hub with today standing in its
+week at the top.
+- *One arrangement.* `ClimbHub` uses the console's `useHubGrid`, `HubGrid`,
+  `useFriendsHub` and grid rules, so `S.hubGrid`, `S.cardStyle` and
+  `S.onboarding.hidden` mean the same in both designs. Never fork those.
+- *The week* is `lib/hub/weekClimb.js`: what counts, what is met and what it
+  pays come from `lib/trackers` and the awards actually made. The tiles are
+  `lib/hub/glance.js`. Both are pure and tested; `WeekClimb.jsx` only draws.
+- *A tick* goes through `useTick`, which is the console's own state change.
+- *A body* the climb does not draw is the console's (`WidgetBody.jsx` falls
+  through to it). Food and Trips answer several blocks at once and draw any
+  other block chosen for the card under them.
+- *Words.* `words.js` is where Achievements and Holidays become Goals and
+  Trips. Types, ids and stored titles never change.
+- *The shell* is the console's component. `ClimbShell` only hands it your
+  prestige as custom properties, and `shell.css` draws the step.
+
+**The prestige step** (`person/`): `finish.js` is what it looks like further
+up the ladder (4 a second step, 7 an edge, 10 two golds, 15 a light lid),
+worked out from the prestige number alone. Anywhere a face is drawn, use
+`<Face>`; nothing else may draw a step.

@@ -1,9 +1,5 @@
-/* The climb's shell: the console's bars (ConsoleShell.jsx, unchanged), plus the gold step on your own face.
-   The word beside the logo only shows while the sidebar is open: it is text beside the tile, so its colour does it. */
+/* The climb's shell: the console's bars (ConsoleShell.jsx, unchanged), plus the gold step on your own face. */
 html[data-design="console"][data-look] {
-  .cx-shell-side .cx-shell-brand { color: transparent !important; transition: color 120ms; }
-  .cx-shell-side:is(:hover, :has(:focus-visible)) .cx-shell-brand { color: var(--cxd-text) !important; }
-
   /* the step stands at the page's own margin, never past it */
   .cx-climb-shell { display: contents; }
   .has-step .cx-shell-avatar { margin-right: var(--out); }

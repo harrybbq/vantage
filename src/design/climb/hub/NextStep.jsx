@@ -4,7 +4,8 @@
  *
  * The button is the tick itself. As soon as it lands the next thing takes
  * its place, right under the finger, so a second tap within HOLD_MS is
- * taken for the same one: a double tap must not tick two things.
+ * taken for the same one: a double tap must not tick two things. Timed by
+ * when the taps happened, not when a busy phone got round to them.
  */
 import { useRef } from 'react';
 import Icon from '../../../components/Icon';
@@ -24,7 +25,7 @@ function known(next, phone) {
 }
 
 export default function NextStep({ next, open = 0, phone = false, stacked = false, note = null, onTick, testId }) {
-  const last = useRef(0);
+  const last = useRef(-HOLD_MS);
   if (!next) {
     return (
       <div className="cx-wc-next is-none">
@@ -32,10 +33,9 @@ export default function NextStep({ next, open = 0, phone = false, stacked = fals
       </div>
     );
   }
-  const press = () => {
-    const now = performance.now();
-    if (now - last.current < HOLD_MS) return;
-    last.current = now;
+  const press = e => {
+    if (e.timeStamp - last.current < HOLD_MS) return;
+    last.current = e.timeStamp;
     onTick?.(next.t, next.value);
   };
   const m = known(next, phone), under = note || (stacked && m);
