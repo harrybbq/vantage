@@ -152,6 +152,14 @@ ok(P.DEMO_GROUP.name.length >= 2 && P.DEMO_GROUP.name.length <= 32 && checkPubli
   ok(m.some(x => x.sender_id === 'a') && m.some(x => x.sender_id === 'b'), 'both sides speak');
 }
 
+// ── Coins: written as the app writes them (src/lib/shop/buy.js) ──
+{
+  const spends = S.coinHistory.filter(c => c.type === 'spend');
+  ok(spends.length >= 2 && spends.every(c => c.amount < 0), 'a purchase takes coins away');
+  ok(S.coinHistory.filter(c => c.type === 'earn').every(c => c.amount > 0), 'an earning adds them');
+  eq(S.coins, S.coinHistory.reduce((s, c) => s + c.amount, 0), 'the balance is the history added up');
+}
+
 // ── Invite code ──
 {
   const code = P.inviteCode(Buffer.from([0, 1, 2, 3, 4, 5, 6, 255]));

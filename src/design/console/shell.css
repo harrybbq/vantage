@@ -92,6 +92,12 @@ html[data-design="console"] .cx-shell-side:is(:hover, :has(:focus-visible)) {
   html[data-design="console"] .cx-shell-side:hover { width: var(--cx-shell-side-open-w); }
 }
 html[data-design="console"] .cx-shell-side:has(:focus-visible) { width: var(--cx-shell-side-open-w); }
+/* The page stays put under the open rail, but its name does not go under it: the
+   top bar starts where the rail ends, so you can still read where you are. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-design="console"] .cx-shell-side:hover ~ .cx-shell-top { left: var(--cx-shell-side-open-w); transition-delay: 90ms; }
+}
+html[data-design="console"] .cx-shell-side:has(:focus-visible) ~ .cx-shell-top { left: var(--cx-shell-side-open-w); }
 html[data-design="console"] .cx-shell-brand {
   display: flex; align-items: center; gap: 10px;
   padding: 4px 9px 20px; white-space: nowrap;
@@ -150,6 +156,7 @@ html[data-design="console"] .cx-shell-top {
   background: var(--cx-bg);
   border-bottom: 1px solid var(--cx-line);
   font-family: var(--cx-sans);
+  transition: left var(--cx-dur) var(--cx-ease);   /* with the rail */
 }
 html[data-design="console"] .cx-shell-title {
   margin: 0; flex: none;
@@ -238,6 +245,10 @@ html[data-design="console"] .cx-shell-appbar-greet {
 }
 html[data-design="console"] .cx-shell-appbar .cx-shell-chip { height: 36px; }
 html[data-design="console"] .cx-shell-appbar .cx-shell-chip::after { inset: -4px -2px; }
+/* A page's own button up here is the chips' height, with their 44 px to touch. */
+html[data-design="console"] .cx-shell-appbar .cx-btn { position: relative; height: 36px; min-width: 36px; }
+html[data-design="console"] .cx-shell-appbar .cx-btn--icon { width: 36px; }
+html[data-design="console"] .cx-shell-appbar .cx-btn::after { content: ''; position: absolute; inset: -4px; }
 
 /* ── Phone tab bar: Hub and the sections (3 to 5 seats), 12 px labels, ≥ 84 px tall ── */
 html[data-design="console"] .cx-shell-tabs {

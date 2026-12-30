@@ -18,7 +18,7 @@
  */
 import FriendsRail from '../friends/FriendsRail';
 
-export default function MobileFriendsSection({ userId, onUpgrade }) {
+export default function MobileFriendsSection({ userId }) {
   return (
     <section className="section m-friends-wrap">
       <div className="m-friends">
@@ -28,7 +28,7 @@ export default function MobileFriendsSection({ userId, onUpgrade }) {
             <div className="m-section-title">Friends</div>
           </div>
         </div>
-        <FriendsRail userId={userId} onUpgrade={onUpgrade} layout="page" />
+        <FriendsRail userId={userId} layout="page" />
       </div>
     </section>
   );

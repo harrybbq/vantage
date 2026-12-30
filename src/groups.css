@@ -201,15 +201,16 @@
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 .grp-pod-bar{
-  width:100%; border-radius:10px 10px 0 0; padding:8px 4px 0;
+  width:100%; border-radius:10px 10px 0 0; padding:8px 4px;
   display:flex; flex-direction:column; align-items:center; gap:2px;
 }
 /* The third step still has to hold three lines — place, climb, coins.
-   At 60px the coin line was clipped by two pixels, which reads as a
-   rendering fault rather than a short podium. 68 is the floor. */
-.grp-pod-bar.is-p0{ height:96px; background:rgba(200,151,10,.10); border:1px solid rgba(200,151,10,.34); }
-.grp-pod-bar.is-p1{ height:80px; background:rgba(143,146,150,.10); border:1px solid rgba(143,146,150,.34); }
-.grp-pod-bar.is-p2{ height:68px; background:rgba(184,115,46,.10); border:1px solid rgba(184,115,46,.34); }
+   These are the least a step can be, never a fixed height: at 60px and
+   then at 68 the coin line was cut wherever the type was a little taller
+   (the console, a phone's text size). */
+.grp-pod-bar.is-p0{ min-height:114px; background:rgba(200,151,10,.10); border:1px solid rgba(200,151,10,.34); }
+.grp-pod-bar.is-p1{ min-height:98px; background:rgba(143,146,150,.10); border:1px solid rgba(143,146,150,.34); }
+.grp-pod-bar.is-p2{ min-height:82px; background:rgba(184,115,46,.10); border:1px solid rgba(184,115,46,.34); }
 .grp-pod-place{ font-size:19px; font-weight:800; line-height:1; }
 .grp-pod-bar.is-p0 .grp-pod-place{ color:#c8970a; }
 .grp-pod-bar.is-p1 .grp-pod-place{ color:#8f9296; }

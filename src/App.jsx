@@ -1305,10 +1305,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             <WidgetBoundary variant="section" name="friends">
             <DesignSlot use={ConsoleFriends} props={sectionProps}>
             <Suspense fallback={null}>
-            <MobileFriendsSection
-              userId={userId}
-              onUpgrade={() => handleOpenModal('paywall:friends')}
-            />
+            <MobileFriendsSection userId={userId} />
             </Suspense>
             </DesignSlot>
             </WidgetBoundary>

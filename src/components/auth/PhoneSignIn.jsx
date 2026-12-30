@@ -119,7 +119,7 @@ export default function PhoneSignIn({ onOpenLegal, webInviteOnly = false }) {
         <button type="button" onClick={() => onOpenLegal?.('support')}>Support</button>
         <button type="button" onClick={() => onOpenLegal?.('delete-account')}>Delete account</button>
       </span>
-      <span>Data stored in the EU</span>
+      <span>Data stored in Switzerland</span>
     </footer>
   );
 
@@ -140,7 +140,7 @@ export default function PhoneSignIn({ onOpenLegal, webInviteOnly = false }) {
           <header className="psi-top">
             <Logo size={64} c={LOGO.v} c2={LOGO.step} role="img" aria-label="Vantage logo" aria-hidden={undefined} />
             <h1 className="psi-word">Vantage</h1>
-            <p className="psi-line">Your goals, habits, training, food and money in one place.</p>
+            <p className="psi-line">Your goals, habits, food, trips and health in one place.</p>
           </header>
           <main className="psi-bot">
             {webInviteOnly && <p className="psi-sub">The full app is on iPhone and Android. Web access is by invitation.</p>}

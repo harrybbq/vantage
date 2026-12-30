@@ -9,7 +9,7 @@
  *      to a month and a day, all from the store product. The billed price
  *      is the biggest price on the sheet; the rest is small print under it
  *   3. proof: left out until there are real store reviews to quote
- *   4. answer the doubts: five questions answered by what the code does
+ *   4. answer the doubts: questions answered by what the code does
  *      (paywallCopy.questions), and what stays free (FREE_STAYS)
  *   5. one big button, pinned, naming the plan, with that plan's renewal
  *      terms right under it

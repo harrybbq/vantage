@@ -1,6 +1,6 @@
 // node src/lib/shop/rewards.test.mjs
 import assert from 'node:assert/strict';
-import { rewardGroups, rewardChips, coinCostOf, SEARCH_FROM } from './rewards.js';
+import { rewardGroups, rewardChips, coinCostOf, nextReward, SEARCH_FROM } from './rewards.js';
 
 let n = 0;
 const t = (name, fn) => { fn(); n += 1; console.log('ok -', name); };
@@ -34,6 +34,14 @@ t('saving for says how far off, nearest first inside a priority', () => {
   assert.deepEqual(ids(g.saving), ['b', 'a']);
   assert.equal(g.saving[0].toGo, 1000);
   assert.equal(g.saving[0].share, 0.5);
+});
+
+t('the Hub names the wanted reward the coins reach next, never a bought one', () => {
+  assert.deepEqual([nextReward(ITEMS, 350)].map(r => [r.item.id, r.cost, r.share]), [['i1', 400, 350 / 400]]);
+  assert.equal(nextReward(ITEMS, 100).item.id, 'i6', 'the bought ones cost less and are skipped');
+  assert.deepEqual([nextReward(ITEMS, 99999)].map(r => [r.item.id, r.share]), [['i4', 1]], 'all covered: the dearest');
+  assert.equal(nextReward([{ id: 'x', name: 'Free thing' }], 50), null);
+  assert.equal(nextReward(null, 50), null);
 });
 
 t('an item that costs nothing can always be had; costs are whole numbers', () => {

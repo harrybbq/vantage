@@ -1640,11 +1640,6 @@ html[data-theme="dark-os"] .handle-claim-prefix{ color: var(--text-muted); }
 html[data-theme="dark-os"] .handle-claim-input{ color: #ddd8ce; }
 html[data-theme="dark-os"] .handle-claim-error{ color: #ff6b6b; }
 
-html[data-theme="dark-os"] .add-friend-cap-banner{
-  background: rgba(var(--em-rgb),.08);
-  border-color: rgba(var(--em-rgb),.22);
-  color: #9a958c;
-}
 html[data-theme="dark-os"] .add-friend-hint{ color: var(--text-muted); }
 html[data-theme="dark-os"] .add-friend-result{
   background: var(--os-surface2);

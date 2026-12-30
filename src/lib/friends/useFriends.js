@@ -10,7 +10,6 @@ import {
   reportUser,
   searchByHandle,
   derivePresence,
-  FREE_FRIEND_CAP,
   ONLINE_THRESHOLD_MS,
 } from './queries';
 
@@ -26,7 +25,7 @@ import {
  *   `pending` to `friends`). One hook means one source of truth and
  *   coherent loading states.
  */
-export function useFriends(userId, hasPro) {
+export function useFriends(userId) {
   const [ownProfile, setOwnProfile] = useState(null);
   const [friends, setFriends] = useState([]);
   const [pending, setPending] = useState([]);
@@ -124,11 +123,6 @@ export function useFriends(userId, hasPro) {
   }, [friends, presenceTick]);
 
   // ── derived ──────────────────────────────────────────────────
-  // Free users: 5 friends. Pro/Lifetime: unlimited (we still cap
-  // the displayed badge at "∞" via the component).
-  const friendCap = hasPro ? Infinity : FREE_FRIEND_CAP;
-  const atCap = friends.length >= friendCap;
-
   const onlineCount = friendsWithPresence.filter(f => f.online).length;
   const offlineCount = friendsWithPresence.length - onlineCount;
 
@@ -138,8 +132,6 @@ export function useFriends(userId, hasPro) {
     pending,
     loading,
     error,
-    atCap,
-    friendCap,
     onlineCount,
     offlineCount,
     refresh,

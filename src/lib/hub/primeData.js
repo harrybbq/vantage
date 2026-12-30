@@ -42,7 +42,9 @@ import { dayBurn } from '../burn.js';
 import { planDayFor, planGoalFor } from '../plan/planDay.js';
 import { VITAL_METRICS, fmtMetric, metricLabel } from '../vitals/metrics.js';
 import { visitedCountries, countryForTrip, ALL_COUNTRIES } from '../holiday/destinations.js';
-import { upcomingNew, visitedSummary } from '../holiday/visited.js';
+import { isUpcoming, upcomingNew, visitedSummary } from '../holiday/visited.js';
+import { orderedTrips } from '../holiday/timeline.js';
+import { tripBudgets } from '../holiday/savings.js';
 import { trackerDone } from '../trackers/done.js';
 import { moneyNow } from '../money/gate.js';
 // The budget block has a flag called money; the formatter keeps its own name there.
@@ -507,7 +509,8 @@ const holidayBlocks = {
   },
 
   itinerary(S) {
-    const trip = (S.holidays || []).find(h => h.status !== 'completed' && (h.items || []).length);
+    // The soonest trip with a plan, so it is the one the countdown is for.
+    const trip = orderedTrips(S.holidays).find(h => isUpcoming(h) && (h.items || []).length);
     if (!trip) return EMPTY_LIST('ITINERARY', 'Nothing planned yet');
     const rows = (trip.items || []).slice(0, 6).map(it => ({
       n: it.title || it.name || 'Item',
@@ -526,7 +529,7 @@ const holidayBlocks = {
   },
 
   budget(S) {
-    const trips = (S.holidays || []).filter(h => h.status !== 'completed' && Number(h.budget) > 0);
+    const trips = tripBudgets(S.holidays);
     if (!trips.length) {
       return { d: { items: bars([['No budgets set', 0, PALETTE[4], 'add one in Holidays']]) },
                s: { fl: 'BUDGET', fv: 'none set' } };
@@ -534,19 +537,21 @@ const holidayBlocks = {
     // Savings pots are the owner's only: anyone else sees the budgets alone.
     const money = moneyNow();
     const goals = money ? livePots(potsNow(S)) : [];
-    const items = bars(trips.slice(0, 5).map((h, i) => {
-      const budget = Number(h.budget) || 0;
-      const pot = goals.find(g => g.id === h.savingsGoalId);
-      const saved = pot ? Number(pot.current) || 0 : 0;
-      return [h.dest || 'Trip', pct(saved, budget), PALETTE[i % PALETTE.length],
-              money ? `${fmtMoney(saved)} / ${fmtMoney(budget)}` : fmtMoney(budget)];
+    const savedFor = trip => Number(goals.find(g => g.id === trip.savingsGoalId)?.current) || 0;
+    const says = b => (b.pounds ? fmtMoney(b.amount) : b.text);
+    // With pots the bar is how much is saved. Without them it is the budget's own
+    // size beside the biggest: an empty bar read as nothing saved.
+    const biggest = Math.max(...trips.filter(b => b.pounds).map(b => b.amount), 0);
+    const bar = (b, saved) => (money ? pct(saved, b.amount) : b.pounds ? pct(b.amount, biggest) : 100);
+    const items = bars(trips.slice(0, 5).map((b, i) => {
+      const saved = savedFor(b.trip);
+      return [b.trip.dest || 'Trip', bar(b, saved), PALETTE[i % PALETTE.length],
+              money ? `${fmtMoney(saved)} / ${says(b)}` : says(b)];
     }));
-    const totalB = trips.reduce((s, h) => s + (Number(h.budget) || 0), 0);
-    const totalS = trips.reduce((s, h) => {
-      const pot = goals.find(g => g.id === h.savingsGoalId);
-      return s + (pot ? Number(pot.current) || 0 : 0);
-    }, 0);
-    return { d: { items }, s: { fl: 'BUDGET', fv: money ? `${fmtMoney(totalS)} / ${fmtMoney(totalB)}` : fmtMoney(totalB) } };
+    // A total only when every budget is in pounds: euros are not added to them.
+    const totalB = trips.every(b => b.pounds) ? fmtMoney(trips.reduce((s, b) => s + b.amount, 0)) : `${trips.length} trips`;
+    const totalS = trips.reduce((s, b) => s + savedFor(b.trip), 0);
+    return { d: { items }, s: { fl: 'BUDGET', fv: money ? `${fmtMoney(totalS)} / ${totalB}` : totalB } };
   },
 
   trips(S) {

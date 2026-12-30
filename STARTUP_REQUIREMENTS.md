@@ -196,11 +196,13 @@ already written in them.
   consent sheet covers WHOOP and Oura only, but the policy says all health
   data rests on consent. Ask once, before the first weight, sleep or food
   entry.
-- 143 `[ ]` **Claude.** **Correct the hosting line.** The privacy policy says
-  the database is "hosted in the EU". It is in Zurich, Switzerland
-  (`eu-central-2`, read from the project on 21 December). Fix the policy,
-  the DPIA, `docs/ROPA.md` and `CLAUDE.md`, and have the solicitor confirm
-  the transfer wording.
+- 143 `[~]` **Claude, then Solicitor.** **Correct the hosting line.** The
+  database is in Zurich, Switzerland (`eu-central-2`). The app now says so
+  (sign-in, privacy policy, health consent). Still saying "EU": the DPIA,
+  `docs/ROPA.md`, `docs/STORE_PRIVACY_LABELS.md` and
+  `docs/WEARABLE_APPROVALS.md`. Have the solicitor confirm the transfer
+  wording, and whether people who agreed to health data while it said "EU
+  servers" need asking again.
 - 106 `[~]` **You.** Set the Netlify functions region (probably US today),
   record it in `docs/ROPA.md`, and adopt `docs/ADMIN_ACCESS_POLICY.md`.
 - 75 `[ ]` **You.** Data processing agreements with Anthropic, RevenueCat,

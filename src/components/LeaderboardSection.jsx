@@ -68,7 +68,7 @@ export default function LeaderboardSection({
               rows={[
                 { term: 'OVR', def: 'Every point you earn in Brain, Fitness or Social. Your best category counts in full, the others a bit less.' },
                 { term: 'Group score', def: "How much every member's OVR grew since Monday, added up." },
-                { term: 'Divisions', def: 'Top three go up on Monday, bottom three go down.' },
+                { term: 'Divisions', def: 'The top groups go up on Monday, the bottom ones go down. How many depends on the size of the division.' },
                 { term: 'Prestige', def: 'At a full 99 you can prestige: your OVR starts again and P1, P2… goes up by one, with a reward.' },
               ]}
               foot="Hide yourself from the global board in Settings → Privacy."
