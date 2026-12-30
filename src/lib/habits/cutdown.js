@@ -21,6 +21,12 @@
  *   dryPaid     ['YYYY-MM-DD', …] — period starts whose dry bonus is paid
  *   none        { 'YYYY-MM-DD': 'YYYY-MM-DD' } — spans (start → end,
  *               exclusive) the user has said held no use at all
+ *   earlier     [{ to, kind, max?, per? }] — how it was judged up to and
+ *               including the day `to`, oldest first, written when the
+ *               budget or the kind changes. Read by the rating only
+ *               (lib/ratings/rules.js), so a new budget does not re-judge
+ *               the days behind it there. The habit's own card and its
+ *               milestones still judge every week by the budget it has now.
  *
  * "I had none" and "I never logged" (Dec 2026). Only days USED are kept,
  * so a closed period with nothing in it used to read as a perfect one:
@@ -325,6 +331,21 @@ export function addUse(prev, id, iso, now = Date.now()) {
   });
 }
 
+/** The habit, with how its days were judged up to yesterday written down. Before any change to that. */
+function keepPast(h, now) {
+  const to = addDays(isoDay(now), -1), earlier = Array.isArray(h.earlier) ? h.earlier : [];
+  const last = earlier[earlier.length - 1];
+  if (last && last.to >= to) return h;          // changed twice in a day: the first change said what yesterday had
+  return { ...h, earlier: [...earlier, isCut(h) ? { to, kind: 'cut', ...budgetOf(h) } : { to, kind: 'quit' }] };
+}
+
+/** A new budget, from today. */
+export function setBudget(h, budget, now = Date.now()) {
+  const was = budgetOf(h), next = budgetOf({ budget });
+  if (was.max === next.max && was.per === next.per) return h;
+  return { ...keepPast(h, now), budget: next };
+}
+
 /**
  * Quit → Cut down. The allowance becomes the budget ('ever' has no
  * period, so it becomes weekly), strikes already banked this period
@@ -345,7 +366,7 @@ export function toCut(h, { max, per } = {}, now = Date.now()) {
   const since = isIso(h.budgetSince) ? h.budgetSince : isoDay(now);
   const cs = periodStart(isoDay(now), budget.per);
   return {
-    ...h,
+    ...keepPast(h, now),
     kind: 'cut',
     budget,
     budgetSince: since,
@@ -364,7 +385,7 @@ export function toQuit(h, now = Date.now()) {
   if (!h) return h;
   const el = now - (Number(h.startTime) || now);
   return {
-    ...h,
+    ...keepPast(h, now),
     kind: 'quit',
     milestones: (h.milestones || []).map(m => ({ ...m, awarded: m.duration <= el })),
   };

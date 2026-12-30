@@ -332,6 +332,13 @@ for (const [name, dirty, clean, dirtyCtx, cleanCtx] of behaviourCases()) {
 // The two copies of the band rule must strip exactly the same values.
 for (const [name, S] of [
   ['band 120', bandState(120)],
+  // The bar moved, the rule went, the tracker went (src/lib/trackers/past.js).
+  ['band 40, a bar raised since', { ...bandState(40),
+    trackers: BAND_TRACKERS.map(t => (t.id === 'bStepsB' ? { ...t, auto: { source: 'steps', threshold: 12000 }, earlier: [{ to: ymd(Date.now() - 20 * DAY), dailyGoal: null, weeklyTarget: null, auto: { source: 'steps', threshold: 9000 } }, { to: ymd(Date.now() - 3 * DAY), dailyGoal: null, weeklyTarget: null, auto: { source: 'steps', threshold: null } }] } : t)) }],
+  ['band 40, a rule switched off since', { ...bandState(40),
+    trackers: BAND_TRACKERS.map(t => { if (t.id !== 'bStepsB') return t; const { auto, ...rest } = t; return { ...rest, autoOff: true, earlier: [{ to: ymd(Date.now() - DAY), dailyGoal: null, weeklyTarget: null, auto }] }; }) }],
+  ['band 40, a tracker removed', { ...bandState(40), trackers: BAND_TRACKERS.filter(t => t.id !== 'bStepsB'),
+    removedTrackers: { bStepsB: { type: 'boolean', category: 'fitness', dailyGoal: null, auto: { source: 'steps', threshold: 12000 }, at: Date.now() }, junk: null, bRead: { type: 'number', dailyGoal: 9 } } }],
   ['band 10, no trackers list', { ...bandState(10), trackers: undefined }],
   ['band 30, steps tracker with its own bar', {
     ...bandState(30),

@@ -436,8 +436,9 @@ const RATING_STATE_KEYS = [
   'brainScore', 'financeScore', 'fitnessScore', 'socialScore',
   'vitalsLog', 'burnLog',
   // Read by wearableShare to tell an auto-tick from a band apart from
-  // one the user made. Small: { day: { trackerId: source } }.
-  'logsAuto',
+  // one the user made. Small: { day: { trackerId: source } }, and what is
+  // kept of a tracker that was removed (src/lib/trackers/past.js).
+  'logsAuto', 'removedTrackers',
 ];
 const RATING_STATE_SELECT = RATING_STATE_KEYS.map(k => `${k}:state->${k}`).join(',');
 
@@ -479,6 +480,8 @@ function boundedState(state) {
   }
   out.trackers = objects(state.trackers, OLD_LIMITS.trackers);
   if (Array.isArray(out.trackers)) out.trackers = out.trackers.map(t => (Array.isArray(t.earlier) && t.earlier.length > OLD_LIMITS.changes ? { ...t, earlier: t.earlier.slice(-OLD_LIMITS.changes) } : t));
+  const gone = state.removedTrackers;
+  if (gone && typeof gone === 'object') out.removedTrackers = Object.fromEntries(Object.entries(gone).filter(([, r]) => r && typeof r === 'object').slice(-OLD_LIMITS.trackers).map(([id, r]) => [id, Array.isArray(r.earlier) ? { ...r, earlier: r.earlier.slice(-OLD_LIMITS.changes) } : r]));
   out.achievements = objects(state.achievements, OLD_LIMITS.list);
   out.savings = objects(state.savings, OLD_LIMITS.list);
   for (const k of ['trackers', 'achievements', 'savings']) if (out[k] === undefined) delete out[k];

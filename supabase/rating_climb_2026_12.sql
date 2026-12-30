@@ -45,7 +45,8 @@
 --                              Adding it rewrites no row.
 --   B. rating_facts(p_user)    what a rating is worked out from, in one read:
 --                              dates and ids; the AMOUNT logged on a tracker
---                              each day, the TARGETS it has had, and the
+--                              each day, the TARGETS it has had (one removed
+--                              since too, without its name), and the
 --                              CALORIES and STEPS of an activity, because the
 --                              rules ask whether a target was met or anything
 --                              was burned; and counts. For vitals only that
@@ -139,8 +140,11 @@ declare
   since_day text;
   since_ms  numeric;
   until_day text;
+  tr        jsonb;
+  gone      jsonb;
   goal      numeric;
   is_num    constant text := '^\s*-?[0-9]+(\.[0-9]+)?\s*$';
+  is_source constant text := '^[a-z]{2,20}$';
   is_day    constant text := '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
 begin
   -- The person themself, or the server. Only the server may execute it at all
@@ -176,6 +180,39 @@ begin
 
   select m.daily_goal into goal from public.nutrition_macros m
    where m.user_id = p_user and m.name = 'Calories' order by m.created_at limit 1;
+
+  -- What a day's amount is judged by: the trackers there are, and what is kept
+  -- of those removed since (src/lib/trackers/past.js: no name). `earlier` is
+  -- how one stood before it was changed: a day keeps what it was lived under.
+  select coalesce(jsonb_agg(y.o order by y.n) filter (where not y.removed), '[]'::jsonb),
+         coalesce(jsonb_object_agg(y.k, y.o) filter (where y.removed), '{}'::jsonb)
+    into tr, gone
+    from (select x.removed, x.n, x.k, jsonb_strip_nulls(jsonb_build_object(
+            'id', case when not x.removed then x.t -> 'id' end,
+            'at', case when x.removed and x.t ->> 'at' ~ is_num then x.t -> 'at' end,
+            'type', case when x.t ->> 'type' = 'boolean' then 'boolean' else 'number' end,
+            'category', case when x.t ->> 'category' in ('brain', 'finance', 'fitness', 'social') then x.t ->> 'category' end,
+            'dailyGoal', case when x.t ->> 'dailyGoal' ~ is_num then x.t -> 'dailyGoal' end,
+            'auto', case when x.t #>> '{auto,source}' ~ is_source then jsonb_build_object(
+                      'source', x.t #> '{auto,source}',
+                      'threshold', case when x.t #>> '{auto,threshold}' ~ is_num then x.t #> '{auto,threshold}' end) end,
+            'earlier', (select jsonb_agg(jsonb_build_object('to', q.e -> 'to',
+                                 'dailyGoal', case when q.e ->> 'dailyGoal' ~ is_num then q.e -> 'dailyGoal' end,
+                                 'auto', case when q.e #>> '{auto,source}' ~ is_source then jsonb_build_object(
+                                           'source', q.e #> '{auto,source}',
+                                           'threshold', case when q.e #>> '{auto,threshold}' ~ is_num then q.e #> '{auto,threshold}' end) end)
+                               order by (q.e ->> 'to') collate "C", q.n)
+                          from (select c.e, c.n from jsonb_array_elements(case when jsonb_typeof(x.t -> 'earlier') = 'array' then x.t -> 'earlier' else '[]'::jsonb end) with ordinality c(e, n)
+                                 where jsonb_typeof(c.e -> 'to') = 'string' and c.e ->> 'to' ~ is_day and (c.e ->> 'to') collate "C" >= since_day
+                                 order by (c.e ->> 'to') collate "C" desc, c.n desc limit 100) q))) as o
+            from ((select false as removed, a.n, null::text as k, a.t
+                     from jsonb_array_elements(case when jsonb_typeof(s -> 'trackers') = 'array' then s -> 'trackers' else '[]'::jsonb end) with ordinality a(t, n)
+                    where jsonb_typeof(a.t) = 'object' and a.t ? 'id' order by a.n limit 200)
+                  union all
+                  (select true, 0, b.key, b.value
+                     from jsonb_each(case when jsonb_typeof(s -> 'removedTrackers') = 'object' then s -> 'removedTrackers' else '{}'::jsonb end) b
+                    where jsonb_typeof(b.value) = 'object'
+                    order by case when b.value ->> 'at' ~ is_num then (b.value ->> 'at')::numeric end desc nulls last limit 200)) x) y;
 
   return jsonb_build_object(
     'v', 1,
@@ -215,23 +252,8 @@ begin
 
     -- ── From the state ──
     'state', jsonb_build_object(
-      'trackers', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-            'id', t -> 'id',
-            'type', case when t ->> 'type' = 'boolean' then 'boolean' else 'number' end,
-            'category', case when t ->> 'category' in ('brain', 'finance', 'fitness', 'social') then t ->> 'category' end,
-            'dailyGoal', case when t ->> 'dailyGoal' ~ is_num then t -> 'dailyGoal' end,
-            -- The targets it had before, each with the last day it applied: a day keeps the one it was lived under.
-            'earlier', (select jsonb_agg(jsonb_build_object('to', q2.e -> 'to',
-                                 'dailyGoal', case when q2.e ->> 'dailyGoal' ~ is_num then q2.e -> 'dailyGoal' end)
-                               order by (q2.e ->> 'to') collate "C", q2.n)
-                          from (select c.e, c.n from jsonb_array_elements(case when jsonb_typeof(t -> 'earlier') = 'array' then t -> 'earlier' else '[]'::jsonb end) with ordinality c(e, n)
-                                 where jsonb_typeof(c.e -> 'to') = 'string' and c.e ->> 'to' ~ is_day and (c.e ->> 'to') collate "C" >= since_day
-                                 order by (c.e ->> 'to') collate "C" desc, c.n desc limit 100) q2),
-            'auto', case when t #>> '{auto,source}' ~ '^[a-z]{2,20}$' then jsonb_build_object(
-                      'source', t #> '{auto,source}',
-                      'threshold', case when t #>> '{auto,threshold}' ~ is_num then t #> '{auto,threshold}' end) end)))
-          from (select x.t from jsonb_array_elements(case when jsonb_typeof(s -> 'trackers') = 'array' then s -> 'trackers' else '[]'::jsonb end) with ordinality x(t, n)
-                 where jsonb_typeof(x.t) = 'object' and x.t ? 'id' order by x.n limit 200) q), '[]'::jsonb),
+      'trackers', tr,
+      'removedTrackers', gone,
 
       -- { day: { tracker id: amount } }. Anything typed in words comes out as '?'.
       'logs', coalesce((select jsonb_object_agg(x.day, x.cells) from (
@@ -293,6 +315,15 @@ begin
             'budget', case when h ->> 'kind' = 'cut' then jsonb_build_object(
                         'max', case when h #>> '{budget,max}' ~ is_num then h #> '{budget,max}' end,
                         'per', case when h #>> '{budget,per}' = 'month' then 'month' else 'week' end) end,
+            -- How it was judged before its budget or its kind was changed (cutdown.js).
+            'earlier', (select jsonb_agg(jsonb_build_object('to', q.e -> 'to',
+                                 'kind', case when q.e ->> 'kind' = 'cut' then 'cut' end,
+                                 'max', case when q.e ->> 'max' ~ is_num then q.e -> 'max' end,
+                                 'per', case when q.e ->> 'per' = 'month' then 'month' end)
+                               order by (q.e ->> 'to') collate "C", q.n)
+                          from (select c.e, c.n from jsonb_array_elements(case when jsonb_typeof(h -> 'earlier') = 'array' then h -> 'earlier' else '[]'::jsonb end) with ordinality c(e, n)
+                                 where jsonb_typeof(c.e -> 'to') = 'string' and c.e ->> 'to' ~ is_day and (c.e ->> 'to') collate "C" >= since_day
+                                 order by (c.e ->> 'to') collate "C" desc, c.n desc limit 20) q),
             -- The newest sixty, as many as the app keeps (progress.js MAX_RUNS).
             'runs', (select jsonb_agg(q.r) from (select jsonb_build_object('start', r -> 'start', 'end', r -> 'end') as r
                        from jsonb_array_elements(case when jsonb_typeof(h -> 'runs') = 'array' then h -> 'runs' else '[]'::jsonb end) r

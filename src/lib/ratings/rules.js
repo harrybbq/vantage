@@ -58,6 +58,7 @@
  * Pure. No React, no network; the clock comes in as `now`.
  */
 import { trackerDone } from '../trackers/done.js';
+import { removedTrackers } from '../trackers/past.js';
 import { shareableView } from '../wearables/strip.js';
 import { isCut, periods, budgetOf } from '../habits/cutdown.js';
 import { MAX_RUNS } from '../habits/progress.js';
@@ -89,7 +90,8 @@ export const START_CAP = 15;
  */
 export const LIMITS = Object.freeze({
   trackers: 200, cells: 200, burns: 100,               // in a day, for the last two
-  changes: 100,                                        // of one tracker's target, since the climb began
+  changes: 100, removed: 200,                          // to one tracker since the climb began; trackers taken away
+  budgets: 20,                                         // changes to how one habit is judged
   habits: 100, useDays: 800, answers: 200, strikes: 100,   // each habit's; its runs are MAX_RUNS
   goals: 10_000, events: 20_000, spans: 5000, trips: 5000, sessions: 5000,
 });
@@ -180,6 +182,7 @@ const list = v => (Array.isArray(v) ? v : []);
 /** A field that should hold one value: that value, or undefined for a list or an object. Turning one of those into a number or a word can throw. */
 export const plain = v => (v !== null && typeof v === 'object') || typeof v === 'function' ? undefined : v;
 const mapOf = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const latest = (...days) => days.reduce((a, b) => (b > a ? b : a)), earliest = (...days) => days.reduce((a, b) => (b < a ? b : a));
 
 /* ── The evidence ───────────────────────────────────────────────────── */
 
@@ -190,16 +193,20 @@ const some = (v, n) => { const out = []; for (const x of list(v)) if (isObj(x)) 
 const newest = (v, n) => v.sort((a, b) => a - b).slice(-n);
 const atMost = (o, n) => { const keys = Object.keys(o); return keys.length <= n ? o : Object.fromEntries(keys.slice(0, n).map(k => [k, o[k]])); };
 
+const ruleOf = a => (isObj(a) ? { source: plain(a.source), threshold: plain(a.threshold) } : undefined);
+/** The entries of an `earlier` list that can be read, from the day `first` on, oldest first, the newest `n`. */
+const pastOf = (v, first, n) => list(v).filter(e => isObj(e) && isDay(e.to) && e.to >= first).sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0)).slice(-n);
+
 /**
- * The targets a tracker had before this one, oldest first, each with the last
- * day it applied (trackers/edit.js). Without them a new target would judge
+ * What a tracker asked before this, oldest first, each with the last day it
+ * applied (trackers/past.js): its target, and its auto-fill rule. Without them a new target would judge
  * days lived under the old one: raising it took weeks of rating away, and
  * lowering it handed out days that were never kept. Undefined when there are
  * none, or none on or after `first`.
  */
 export function earlierOf(t, first = '') {
-  const out = list(t?.earlier).filter(e => isObj(e) && isDay(e.to) && e.to >= first).map(e => ({ to: e.to, dailyGoal: plain(e.dailyGoal) }));
-  return out.length ? out.sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0)).slice(-LIMITS.changes) : undefined;
+  const out = pastOf(t?.earlier, first, LIMITS.changes).map(e => ({ to: e.to, dailyGoal: plain(e.dailyGoal), ...(isObj(e.auto) ? { auto: ruleOf(e.auto) } : null) }));
+  return out.length ? out : undefined;
 }
 
 /**
@@ -215,10 +222,12 @@ function windowOf(rawS, first, last) {
   };
   // '?' for a cell that is not a value: something was put there, and no target is met by it.
   const cells = v => (isObj(v) ? Object.fromEntries(Object.entries(atMost(v, LIMITS.cells)).map(([id, x]) => [id, plain(x) === undefined && x !== undefined ? '?' : x])) : null);
+  // Those taken away since are judged as they were (trackers/past.js). From here on one is as good as the other.
+  const trackers = [...some(S.trackers, LIMITS.trackers), ...removedTrackers(S).slice(0, LIMITS.removed)];
   return {
-    trackers: some(S.trackers, LIMITS.trackers).map(t => ({
-      id: plain(t.id), type: plain(t.type), category: plain(t.category), dailyGoal: plain(t.dailyGoal), earlier: earlierOf(t, first),
-      auto: isObj(t.auto) ? { source: plain(t.auto.source), threshold: plain(t.auto.threshold) } : undefined,
+    trackers: trackers.map(t => ({
+      id: plain(t.id), type: plain(t.type), category: plain(t.category), dailyGoal: plain(t.dailyGoal), auto: ruleOf(t.auto),
+      earlier: earlierOf(t, addDays(first, -1)),        // the day before too: a rule switched off on `first` still filled it in
     })),
     logs: days(S.logs, cells), logsAuto: days(S.logsAuto, cells),
     vitalsLog: days(S.vitalsLog, v => (isObj(v) ? v : null)),
@@ -248,8 +257,9 @@ function tripMs(id) {
   const m = /^h(\d{12,14})$/.exec(String(plain(id) || ''));
   return m ? Number(m[1]) : null;
 }
-// A tick whose tracker has since been deleted still happened. It counts as
-// a tick with no category, so tidying your trackers cannot undo your days.
+// A tick whose tracker was removed still happened, so tidying your trackers
+// cannot undo your days. One removed since 30 December 2026 left what its days
+// are judged by. Before that nothing did, and its ticks count with no category.
 const orphanDone = v => v !== false && v !== 0 && v != null && v !== '' && v !== '0';
 
 /**
@@ -355,23 +365,31 @@ export function keptDays(S, { first, last, now }) {
   for (const h of some(S?.habits, LIMITS.habits)) {
     const { begin, slips, used } = habitOf(h);
     if (begin == null) continue;
-    const born = addDays(dayOf(begin), 1);
-    const cut = isCut(h), since = isDay(h.budgetSince) ? h.budgetSince : null;
-    if (!cut || since) add(born, cut ? addDays(since, -1) : last, new Set([...slips.map(dayOf), ...used]));
-    if (!cut || !since) continue;
-    const told = msOf(h.finishedAt), { max, per } = budgetOf({ budget: { max: plain(h.budget?.max), per: h.budget?.per } });
+    const born = addDays(dayOf(begin), 1), slipped = new Set([...slips.map(dayOf), ...used]);
+    const since = isDay(h.budgetSince) ? h.budgetSince : null, told = msOf(h.finishedAt);
     const answers = Object.entries(mapOf(h.none)).filter(([a, b]) => isDay(a) && isDay(b) && b >= floor).sort((x, y) => (x[0] < y[0] ? -1 : 1)).slice(-LIMITS.answers);
-    const trimmed = {
-      kind: 'cut', budget: { max, per }, budgetSince: since > floor ? since : floor, useDays: used.filter(d => d >= floor),
+    // Its weeks or months, whatever the budget: what was used in each does not turn on how much was allowed.
+    const walked = {};
+    const walk = per => (walked[per] ||= periods({
+      kind: 'cut', budget: { max: 0, per }, budgetSince: since > floor ? since : floor, useDays: used.filter(d => d >= floor),
       none: Object.fromEntries(answers), finishedAt: told ? localNoon(dayOf(told)) : null,
+    }, today));
+    // How it was judged, stretch by stretch: a new budget, or going from Quit to
+    // Cut down, says nothing about the days behind it (cutdown.js `earlier`).
+    const judge = (cut, budget, from, to) => {
+      if (!cut || since) add(latest(born, from), earliest(to, cut ? addDays(since, -1) : last), slipped);
+      if (!cut || !since) return;
+      const { max, per } = budgetOf({ budget: { max: plain(budget?.max), per: budget?.per } });
+      for (const p of walk(per)) {
+        if (p.end <= first || p.end <= from || p.start > to || p.silent || (p.current && !p.used)) continue;
+        // Going over budget ends the week's kept days; the ones before it stand.
+        const over = [...p.days].sort()[max];
+        add(latest(p.start, since, born, from), earliest(to, addDays(over || p.end, -1)));
+      }
     };
-    for (const p of periods(trimmed, today)) {
-      if (p.end <= first || p.silent || (p.current && !p.used)) continue;
-      const from = [p.start, since, born].sort().pop();
-      // Going over budget ends the week's kept days; the ones before it stand.
-      const over = [...p.days].sort()[max];
-      add(from, addDays(over || p.end, -1));
-    }
+    let from = first;
+    for (const e of pastOf(h.earlier, first, LIMITS.budgets)) { judge(e.kind === 'cut', e, from, e.to); from = addDays(e.to, 1); }
+    judge(isCut(h), h.budget, from, last);
   }
   return kept;
 }

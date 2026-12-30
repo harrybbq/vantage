@@ -260,6 +260,13 @@ export function cleanPatch(patch = {}) {
   return out;
 }
 
+/**
+ * A new event or multi-day event made out of an old one (one day became
+ * several, or several one). It was added when the old one was: the rating
+ * counts the day something is ADDED, and that day is not today.
+ */
+export const bornWith = (fresh, was) => (fresh && was && Number.isFinite(was.createdAt) ? { ...fresh, createdAt: was.createdAt } : fresh);
+
 /*
  * The three writers below are STATE UPDATERS: each takes the previous
  * state and returns the next, so they drop straight into the existing

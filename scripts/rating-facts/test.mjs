@@ -54,16 +54,25 @@ function person(n) {
   const life = 5 + int(220), day = i => addDays(TODAY, -i), ms = i => NOW - i * DAY + int(DAY);
   const S = { profile: { name: WORDS, photo: `data:${WORDS}` }, backgrounds: { hub: WORDS }, trackers: [], logs: {}, logsAuto: {}, vitalsLog: {}, burnLog: {}, achievements: [], habits: [], calendarEvents: {}, calendarSpans: [], holidays: [], lifts: { sessions: [], log: [{ name: WORDS }] }, savings: [{ name: WORDS, current: 5 }] };
   const cats = ['brain', 'fitness', 'social', 'general', 'finance', undefined, 'odd'];
+  const rule = () => pick([undefined, null, WORDS, { source: WORDS }, { source: 'sleep', threshold: 7 }, ...[null, 9000, '8000', 10000, 12000, WORDS].map(threshold => ({ source: 'steps', threshold }))]);
   for (let i = 0; i < int(7); i++) {
     const type = pick(['boolean', 'number', undefined]);
     S.trackers.push({ id: pick(['t', 'tr-']) + i, name: `${WORDS} ${i}`, unit: WORDS, type, category: pick(cats), dailyGoal: pick([null, undefined, 5, '7', 0, 10000]), auto: pick([undefined, null, ...[null, 9000, '8000', ''].map(threshold => ({ source: 'steps', threshold })), { source: 'sleep', threshold: 7 }, { source: 'workout' }]) });
     // Changed since it was made: the targets it had, some of them nothing a form would write.
     if (chance(0.5)) S.trackers[i].earlier = pick([[], 'x', null, Array.from({ length: 1 + int(5) }, () => pick([
-      ...Array(5).fill(0).map(() => ({ to: day(int(life + 30)), dailyGoal: pick([null, 1, 3, 5, '6', 8000, 20000]), weeklyTarget: 3 })),
-      ...Array(4).fill(0).map(() => ({ to: day(5 + 10 * int(3)), dailyGoal: pick([null, 2, 5, 9000]) })),   // two of the same day
+      ...Array(5).fill(0).map(() => ({ to: day(int(life + 30)), dailyGoal: pick([null, 1, 3, 5, '6', 8000, 20000]), weeklyTarget: 3, auto: rule() })),
+      ...Array(4).fill(0).map(() => ({ to: day(5 + 10 * int(3)), dailyGoal: pick([null, 2, 5, 9000]), auto: rule() })),   // two of the same day
       { to: '2026-02-31', dailyGoal: 1 }, { to: 20260101, dailyGoal: 1 }, { dailyGoal: 2 }, null, WORDS, { to: day(int(life)), dailyGoal: WORDS, note: WORDS }]))]);
   }
-  const ids = [...S.trackers.map(t => t.id), 'gone-1'];
+  // Some have been taken away: with a record of what they were, and (gone-1) from before there were any.
+  const made = S.trackers;
+  S.trackers = made.filter(() => chance(0.7));
+  S.removedTrackers = pick([{}, {}, {}, undefined, null, WORDS, [WORDS]]) ?? undefined;
+  if (S.removedTrackers && typeof S.removedTrackers === 'object' && !Array.isArray(S.removedTrackers)) {
+    for (const t of made) if (!S.trackers.includes(t) || chance(0.1)) S.removedTrackers[t.id] = { type: t.type, category: t.category, dailyGoal: t.dailyGoal, auto: t.auto, earlier: t.earlier, name: WORDS, at: ms(int(life)) };
+    if (chance(0.3)) S.removedTrackers['gone-2'] = pick([null, WORDS, [], {}, { type: 'boolean', auto: rule(), category: WORDS }]);
+  }
+  const ids = [...made.map(t => t.id), 'gone-1', 'gone-2'];
   for (let i = 0; i < life + 20; i++) {
     const d = day(i);
     if (chance(0.55)) {
@@ -88,7 +97,21 @@ function person(n) {
       id: 'hb' + i, name: WORDS, note: WORDS, startTime: st, ...(chance(0.6) ? { addedAt: ms(from) } : {}), ...(runs.length ? { runs } : {}), strikeTimes: runs.slice(-1).map(r => r.end), relapseCount: runs.length, milestones: [{ label: WORDS, duration: DAY }],
       ...(cut ? { kind: 'cut', budget: { max: pick([0, 1, 2, '2']), per: pick(['week', 'month']) }, budgetSince: day(from), useDays: Array.from({ length: int(12) }, () => day(int(from + 1))).sort(), ...(chance(0.7) ? { none: Object.fromEntries(Array.from({ length: 1 + int(6) }, () => { const w = addDays(MONDAY, 7 * (int(14) - 4)); return [w, addDays(w, 7 * (1 + int(2)))]; })) } : {}) } : {}),
       ...(chance(0.15) ? { finishedAt: ms(int(from + 1)) } : {}),
+      // Its budget, or its kind, changed along the way.
+      ...(chance(0.5) ? { earlier: pick([WORDS, Array.from({ length: 1 + int(4) }, () => pick([{ to: day(int(from + 9)), kind: 'cut', max: pick([0, 1, 3, '4', WORDS]), per: pick(['week', 'month', WORDS]) }, { to: day(int(from + 9)), kind: 'cut', max: 2, per: 'week' }, { to: day(int(from + 9)), kind: pick(['quit', WORDS]) }, null, { to: WORDS, kind: 'cut' }]))]) } : {}),
     });
+  }
+  // One in five walks with a phone and keeps moving the bar; one in five keeps changing one budget.
+  if (n % 5 === 1) {
+    const bars = () => ({ source: 'steps', threshold: pick([null, 7500, '8500', 9900, 12000]) }), past = Array.from({ length: 1 + int(4) }, () => ({ to: day(int(life)), dailyGoal: null, auto: bars() })).sort((a, b) => (a.to < b.to ? -1 : 1));
+    const t = { id: 'w', name: WORDS, type: 'boolean', category: pick(cats), auto: pick([bars(), bars(), undefined]), earlier: past };
+    Object.assign(S, { trackers: [], removedTrackers: {}, logs: {}, logsAuto: {}, vitalsLog: {}, burnLog: {}, calendarEvents: {} });
+    if (chance(0.6)) S.trackers.push(t); else S.removedTrackers.w = { ...t, at: NOW };
+    for (let i = 0; i < life; i++) { const k = day(i); if (chance(0.8)) { S.logs[k] = { w: true }; S.logsAuto[k] = { w: 'steps' }; S.burnLog[k] = [{ id: 'ah', steps: pick([7000, 8000, 9000, 9950, 11000]), kcal: 0 }]; } }
+  } else if (n % 5 === 2) {
+    const b = () => ({ max: int(5), per: pick(['week', 'month']) });
+    S.habits = [{ id: 'c', name: WORDS, kind: pick(['cut', 'cut', 'quit']), startTime: ms(life), addedAt: ms(life), budget: b(), budgetSince: day(life), useDays: Array.from({ length: life }, (_, i) => day(i)).filter(() => chance(0.3)),
+      earlier: Array.from({ length: 1 + int(5) }, () => ({ to: day(int(life)), kind: pick(['cut', 'cut', 'quit']), ...b() })) }];
   }
   return { id: uuid(n), S, life, created: ms(life) };
 }
@@ -108,7 +131,8 @@ const hostile = { id: uuid(800001), S: {
   trackers: many(5000, i => ({ id: 't' + i, type: 'number', earlier: i ? [{ to: TODAY, dailyGoal: 2 }] : many(9000, k => ({ to: addDays(TODAY, -(k % 90)), dailyGoal: k })) })),
   logs: Object.fromEntries(many(3000, i => [addDays(TODAY, 1000 - i), i < 1010 ? Object.fromEntries(many(300, k => ['t' + k, 1])) : { t0: 1 }])),
   burnLog: { [TODAY]: many(5000, i => ({ id: 'b' + i, kcal: 1 })) },
-  habits: many(3000, i => ({ id: 'h' + i, kind: 'cut', budgetSince: '1990-01-01', startTime: 1, addedAt: 1, budget: { max: 1, per: 'week' }, useDays: i ? [] : many(9000, k => addDays(TODAY, -(k % 700))), runs: i ? [] : many(9000, k => ({ start: NOW - 9e8 - k, end: NOW - k })), strikeTimes: i ? [] : many(9000, k => NOW - k) })),
+  removedTrackers: Object.fromEntries(many(5000, i => ['r' + i, { type: 'number', dailyGoal: 2, at: i, earlier: i % 100 ? [] : many(500, k => ({ to: addDays(TODAY, -(k % 90)), dailyGoal: k })) }])),
+  habits: many(3000, i => ({ id: 'h' + i, kind: 'cut', earlier: i ? [] : many(9000, k => ({ to: addDays(TODAY, -(k % 90)), kind: 'cut', max: k, per: 'week' })), budgetSince: '1990-01-01', startTime: 1, addedAt: 1, budget: { max: 1, per: 'week' }, useDays: i ? [] : many(9000, k => addDays(TODAY, -(k % 700))), runs: i ? [] : many(9000, k => ({ start: NOW - 9e8 - k, end: NOW - k })), strikeTimes: i ? [] : many(9000, k => NOW - k) })),
   achievements: many(20000, i => ({ completed: true, createdAt: 1, completedAt: NOW - i })), calendarEvents: { [TODAY]: many(30000, i => ({ createdAt: NOW - i })) },
 } };
 
@@ -171,6 +195,7 @@ try {
     ok(wipe({ trackers: [], logs: {} }) === 'pre-wipe|t', 'as it always was for one with no caches');
     ok(wipe({ ...caches, vitalsLog: { '2026-09-01': { weight: 80 }, '2026-09-02': { weight: 81 } } }) === '', 'an ordinary save within the day still keeps none');
     ok(wipe({ ...fresh, habits: [{ id: 'h1' }] }) === '', 'and a state with something of theirs in it is not a wipe');
+    ok(wipe({ ...fresh, removedTrackers: {} }) === 'pre-wipe|t' && wipe({ ...fresh, removedTrackers: { t9: { type: 'number' } } }) === '', 'the record of a removed tracker is theirs, as the app has it (meaningful.test.mjs)');
     // By hand: left alone.
     must(run('-c', "create or replace function public.vb_state_meaningful(s jsonb) returns boolean language sql stable as $f$ select true $f$"));
     ok(/changed by hand/.test(guard().stderr) && must(run('-c', "select public.vb_state_meaningful('{}')")).trim() === 't', 'a version nobody here knows is not replaced');
@@ -210,8 +235,8 @@ try {
     const f = JSON.parse(must(psql('t', ['-c', "select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false)", '-c', `select public.rating_facts('${hostile.id}')`])).trim().split('\n').pop());
     const took = Date.now() - t0, st = f.state, most = o => Math.max(...Object.values(o).map(v => Object.keys(v).length));
     ok(took < 5000, `the hostile state took ${took} ms`);
-    assert.deepEqual([st.trackers.length, st.trackers[0].earlier.length, most(st.logs), most(st.burnLog), st.habits.length, st.habits[0].runs.length, st.habits[0].strikeTimes.length, st.achievements.length, st.calendarEvents.added.length],
-      [LIMITS.trackers, LIMITS.changes, LIMITS.cells, LIMITS.burns, LIMITS.habits, 60, LIMITS.strikes, LIMITS.goals, LIMITS.events], 'the same limits as the rules'); checks++;
+    assert.deepEqual([st.trackers.length, st.trackers[0].earlier.length, Object.keys(st.removedTrackers).length, st.removedTrackers.r4900.earlier.length, st.habits[0].earlier.length, most(st.logs), most(st.burnLog), st.habits.length, st.habits[0].runs.length, st.habits[0].strikeTimes.length, st.achievements.length, st.calendarEvents.added.length],
+      [LIMITS.trackers, LIMITS.changes, LIMITS.removed, LIMITS.changes, LIMITS.budgets, LIMITS.cells, LIMITS.burns, LIMITS.habits, 60, LIMITS.strikes, LIMITS.goals, LIMITS.events], 'the same limits as the rules'); checks++;
     ok(st.habits[0].useDays.length <= LIMITS.useDays && !Object.keys(st.logs).some(d => d > addDays(TODAY, 2)), 'and no day from the future');
     console.log(`  a hostile state of ${Math.round(JSON.stringify(hostile.S).length / 1e6)} MB: ${took} ms`);
   }

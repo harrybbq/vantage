@@ -326,6 +326,36 @@ for (const hand of [{ hand: true }, { computedAt: 'x' }]) {
 }
 
 // ── A tracker's target changed: the server and the app agree, before the move, at it and after ──
+// And the same for one removed, one whose auto-fill bar moved, and a habit's budget.
+{
+  const { removeTracker } = await import('../../src/lib/trackers/past.js');
+  const { setAutoRule } = await import('../../src/lib/trackers/autoLog.js');
+  const { setBudget } = await import('../../src/lib/habits/cutdown.js');
+  const [y, m, dd] = today().split('-').map(Number), noonHere = new Date(y, m - 1, dd, 12);   // today by UTC, wherever this runs
+  const days28 = f => Object.fromEntries(Array.from({ length: 28 }, (_, i) => [day(i + 1), f(day(i + 1))]));
+  const missed = { trackers: [{ id: 's', name: 'Steps', type: 'number', category: 'fitness', dailyGoal: 10000 }], logs: days28(() => ({ s: 8500 })) };
+  const auto = { trackers: [{ id: 'a', name: 'Walk', type: 'boolean', category: 'fitness', auto: { source: 'steps', threshold: 8000 } }], logs: days28(() => ({ a: true })), logsAuto: days28(() => ({ a: 'steps' })), burnLog: days28(k => [{ id: 'ah-' + k, label: '8,500 steps', steps: 8500, kcal: 0 }]) };
+  const cut = { habits: [{ id: 'h', kind: 'cut', startTime: ms(40), addedAt: ms(40), budget: { max: 3, per: 'week' }, budgetSince: day(39), useDays: Array.from({ length: 38 }, (_, i) => day(i + 1)).filter((_, i) => i % 7 < 3) }] };
+  for (const [what, S, change, oldRulesToo] of [
+    ['a tracker removed', missed, x => removeTracker(x, 's', NOW), false],       // the old rules never counted a removed one's days
+    ['an auto-fill bar raised', auto, x => setAutoRule(x, 'a', { source: 'steps', threshold: 10000 }, { now: noonHere }), true],
+    ['an auto-fill rule switched off', auto, x => setAutoRule(x, 'a', null, { now: noonHere }), true],
+    ['a stricter budget', cut, x => ({ ...x, habits: x.habits.map(h => setBudget(h, { max: 1, per: 'week' }, noonHere.getTime())) }), true],
+  ]) {
+    reset();
+    const x = person('p', S), was = (await ask(x)).ratings;
+    x.S = change(S);
+    const now = await ask(x), app = adoptRating({ ...x.S, ratings: { ovr: 1 } }, now, NOW);
+    eq([now.ratings, climbNumbers(app, app.ratingClimb).ovr], [was, was.ovr], `${what}: the board and the app stay where they were`);
+    if (!oldRulesToo) continue;
+    reset();
+    eq((await ask(person('p', change(S)))).ratings, was, `${what}: before the account moved over`);
+    reset(); db.installed = false;
+    const y = person('p', S), before = (await ask(y)).ratings;
+    y.S = change(S);
+    eq((await ask(y)).ratings, before, `${what}: under the old rules`);
+  }
+}
 {
   const { editTracker } = await import('../../src/lib/trackers/edit.js');
   const steps = { id: 's', name: 'Steps', type: 'number', category: 'fitness', dailyGoal: 8000, weeklyTarget: 5 };

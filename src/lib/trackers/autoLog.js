@@ -37,6 +37,7 @@
  */
 import { recalcStreaks } from '../../utils/streaks.js';
 import { getWeekKey, countWeekLogs, trackerWeeklyCoins } from '../../utils/helpers.js';
+import { withRule } from './past.js';
 import { isRealIso } from '../rotation/pattern.js';
 import { trainingDayFor, wallClock, dayBefore, dayAfter } from '../rotation/trainingDay.js';
 import { recoveryProviderOn, recoveryName, recoveryShort } from '../vitals/recoverySource.js';
@@ -258,18 +259,23 @@ export function liftsLinkedTrackers(S) {
  * the user asking for a rule) and replaces any rule it had. `prev`
  * unchanged for an unknown tracker or one already on the rule.
  */
-export function linkTrackerToLifts(prev, trackerId) {
+export function linkTrackerToLifts(prev, trackerId, { now = new Date() } = {}) {
   const trackers = (prev && prev.trackers) || [];
   const t = trackers.find(x => x && x.id === trackerId);
   if (!t || (t.auto && t.auto.source === 'lifts')) return prev;
-  return {
-    ...prev,
-    trackers: trackers.map(x => {
-      if (x.id !== trackerId) return x;
-      const { autoOff, ...rest } = x;
-      return { ...rest, auto: { source: 'lifts', threshold: null } };
-    }),
-  };
+  return setAutoRule(prev, trackerId, { source: 'lifts', threshold: null }, { now });
+}
+
+/**
+ * Point a tracker at a source, or at nothing (null). The days behind it keep
+ * the rule that filled them in (past.js): the rating asks whether the phone
+ * alone would have ticked a day, and a new bar must not answer for old days.
+ */
+export function setAutoRule(prev, trackerId, auto, { now = new Date() } = {}) {
+  const trackers = (prev && prev.trackers) || [];
+  const t = trackers.find(x => x && x.id === trackerId);
+  const next = t && withRule(t, auto, dayKey(now));
+  return !t || next === t ? prev : { ...prev, trackers: trackers.map(x => (x === t ? next : x)) };
 }
 
 /** Does any day in the log carry a reading this source could use? */
@@ -351,7 +357,7 @@ export function applyStepRules(prev, { now = new Date() } = {}) {
       if (!ids.has(t.id)) return t;
       const goal = Number(t.dailyGoal);
       const threshold = t.type === 'boolean' ? (Number.isFinite(goal) && goal > 0 ? goal : 10000) : null;
-      return { ...t, auto: { source: 'steps', threshold, suggested: true } };
+      return withRule(t, { source: 'steps', threshold, suggested: true }, dayKey(now));
     }),
   };
 }

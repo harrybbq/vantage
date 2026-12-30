@@ -8,7 +8,7 @@
  * once a target moves:
  *
  *   A day already lived is judged by the target it was lived under. The
- *   old one goes on `earlier` with the last day it applied, and done.js
+ *   old one goes on `earlier` with the last day it applied (past.js), and done.js
  *   reads it for that day. Raising 8,000 steps to 10,000 does not undo
  *   last month, or a linked goal's count, and lowering it does not hand
  *   out days that weren't kept. Today is judged by the new one.
@@ -28,14 +28,7 @@
  */
 import { getWeekKey, countWeekLogs } from '../../utils/helpers.js';
 import { trainingKind, isDailyAmount } from '../body/goal.js';
-
-const pad = n => String(n).padStart(2, '0');
-/** 'YYYY-MM-DD' moved by `n` days, by the calendar. */
-function shift(iso, n) {
-  const [y, m, d] = String(iso).split('-').map(Number);
-  const at = new Date(Date.UTC(y, m - 1, d + n));
-  return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`;
-}
+import { keepPast, shiftDay as shift } from './past.js';
 
 const target = v => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : null; };
 /** Days a week: 1 to 7, or none. */
@@ -63,14 +56,7 @@ export function editTracker(prev, id, patch, { today }) {
   const same = k => (next[k] || null) === (t[k] || null);
   if (['name', 'unit', 'category', 'weeklyTarget', 'dailyGoal'].every(same)) return prev;
 
-  if (!same('dailyGoal') || !same('weeklyTarget')) {
-    const to = shift(today, -1);
-    const earlier = Array.isArray(t.earlier) ? t.earlier : [];
-    // changed twice in a day: no finished day was ever lived under the first change
-    if (!earlier.length || earlier[earlier.length - 1].to < to) {
-      next.earlier = [...earlier, { to, dailyGoal: t.dailyGoal || null, weeklyTarget: t.weeklyTarget || null }];
-    }
-  }
+  if (!same('dailyGoal') || !same('weeklyTarget')) next.earlier = keepPast(t, today);
   if (!same('category')) delete next.trains;
   else if (!same('name')) {
     // 'none': a day's amount (steps), which a new name must not turn into sessions

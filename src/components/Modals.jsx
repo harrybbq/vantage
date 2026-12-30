@@ -6,7 +6,7 @@ import AddMobileWidgetModal from './mobile/AddMobileWidgetModal';
 import { appPresetToLink, visibleAppPresets } from '../data/appPresets';
 import { applyRelapse, relapseFloor } from '../lib/habits/relapse';
 import { WEEKLY_COINS_MAX } from '../utils/helpers';
-import { toCut, toQuit, isoDay } from '../lib/habits/cutdown';
+import { toCut, toQuit, setBudget, isoDay } from '../lib/habits/cutdown';
 import { landingLine } from '../lib/habits/landing';
 import { STARTER_LADDER } from '../lib/habits/ladder';
 import { startFor, beginAt } from '../lib/habits/start';
@@ -1423,7 +1423,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
       const wasCut = h.kind === 'cut';
       if (kind === 'cut' && !wasCut) data = toCut(data, budget);
       else if (kind === 'quit' && wasCut) data = toQuit(data);
-      else if (kind === 'cut') data = { ...data, budget };
+      else if (kind === 'cut') data = setBudget(data, budget);
       if (kind === 'quit') {
         if (best > 0) data.bestManualMs = best * 86400000;
         else if (h.bestManualMs) data.bestManualMs = 0;

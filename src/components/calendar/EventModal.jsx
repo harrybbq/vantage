@@ -43,7 +43,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../Icon';
-import { EVENT_COLOURS, addEvent, cleanPatch, eventColour, isTime, makeEvent, removeEvent, updateEvent } from '../../lib/calendar/events';
+import { EVENT_COLOURS, addEvent, bornWith, cleanPatch, eventColour, isTime, makeEvent, removeEvent, updateEvent } from '../../lib/calendar/events';
 import {
   MAX_SPAN_DAYS, addDays, addSpan, findSpan, isRealDate, makeSpan, rangeLabel, removeSpan, spanLength, updateSpan,
 } from '../../lib/calendar/spans';
@@ -204,7 +204,8 @@ export default function EventModal({ dates, event, calendarEvents, calendarSpans
         if (editingSpan) return updateSpan(prev, spanId, spanFields);
         // Single event → multi-day: drop the day's copy and add the span
         // in ONE update. If the span would be refused, keep the event.
-        const added = addSpan(prev, fresh);
+        const was = editing && (prev.calendarEvents?.[dates[0]] || []).find(e => e && e.id === event.id);
+        const added = addSpan(prev, bornWith(fresh, was));
         if (added === prev) return prev;
         return editing ? removeEvent(added, dates[0], event.id) : added;
       });
@@ -217,7 +218,7 @@ export default function EventModal({ dates, event, calendarEvents, calendarSpans
       const single = makeEvent({ ...fields, note: span?.note || '' });
       const day = isRealDate(startDate) ? startDate : dates[0];
       update(prev => {
-        const added = addEvent(prev, day, single);
+        const added = addEvent(prev, day, bornWith(single, findSpan(prev, spanId)));
         if (added === prev) return prev;
         return removeSpan(added, spanId);
       });
