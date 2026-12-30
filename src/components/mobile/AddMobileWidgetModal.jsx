@@ -19,6 +19,7 @@ import { backdropClose } from '../../utils/backdropClose';
 import { widgetReadiness } from '../../lib/widgets/readiness';
 import PrimePicker from '../widgets/prime/PrimePicker';
 import { isSuperseded } from '../../lib/hub/primeBlocks';
+import Overlay from '../ui/Overlay';
 
 // App-preset widget types (FloorplanStudio / …) — a Pro bonus, so
 // they're locked for free users in the picker below.
@@ -97,6 +98,7 @@ export default function AddMobileWidgetModal({ openId, onClose, existingTypes, o
   }
 
   return (
+    <Overlay>
     <div
       className="modal-overlay open"
       {...backdropClose(() => onClose('addMobileWidgetModal'))}
@@ -193,5 +195,6 @@ export default function AddMobileWidgetModal({ openId, onClose, existingTypes, o
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

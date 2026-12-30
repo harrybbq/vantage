@@ -22,6 +22,7 @@ import {
   ALL_PROBLEMS, SHAKY, isDue, nextUp, progressOf, summarise,
 } from '../../lib/career/problems';
 import { JsRunner, KqlRunner } from './Runners';
+import { UpgOverlay } from './UpgSheet';
 
 /* Code sits FIRST because it is the only one you can finish without
    leaving the page. LeetCode is a link out, KQL is checkable but
@@ -224,6 +225,7 @@ function ProblemSheet({ problem, pr, onClose, onSet }) {
   };
 
   return (
+    <UpgOverlay career>
     <div className="modal-overlay open" onClick={onClose} role="presentation">
       <div className="modal upg-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="upg-day-head">
@@ -331,5 +333,6 @@ function ProblemSheet({ problem, pr, onClose, onSet }) {
         </div>
       </div>
     </div>
+    </UpgOverlay>
   );
 }

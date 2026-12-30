@@ -535,6 +535,12 @@ nav:hover .nav-tab-label{opacity:1;}
 .btn-danger:hover{background:#fca5a5;}
 
 /* MODALS */
+/* One floor: a form, a conversation, anything that covers the screen sits at
+   500, above the bars (195 to 220). They are drawn at the end of <body>
+   (components/ui/Overlay), so of two that are open the later one is on top.
+   Don't give one a higher z-index: the conversation had 1000, and the report
+   form it opens was behind it. The console's sheets have their own floor,
+   which these join while one is open (design/console/base.css). */
 .modal-overlay{position:fixed;inset:0;background:rgba(28,26,23,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:500;display:none;align-items:center;justify-content:center;}
 .modal-overlay.open{display:flex;}
 /* max-height + internal scroll: a tall modal (e.g. the Add Widget
@@ -547,6 +553,8 @@ nav:hover .nav-tab-label{opacity:1;}
 .fg{margin-bottom:14px;}
 .fg label{display:block;font-family:var(--mono);font-size:var(--fs-floor);color:var(--text-muted);letter-spacing:1.8px;text-transform:uppercase;margin-bottom:6px;font-weight:500;}
 .fg input,.fg select,.fg textarea{width:100%;background:#fffefa;border:1px solid var(--border);border-radius:9px;padding:10px 13px;color:var(--text);font-family:var(--body);font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s;}
+/* The browser's colour box: the text box's padding left it a thin line with no colour in it. */
+.fg input[type="color"]{height:44px;padding:4px;cursor:pointer;}
 .fg input:hover,.fg select:hover,.fg textarea:hover{border-color:var(--accent-line);}
 .fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--em);background:#fff;box-shadow:0 0 0 3px rgba(var(--em-rgb),.12);}
 .modal-actions{display:flex;gap:10px;margin-top:22px;}
@@ -7058,7 +7066,7 @@ html[data-bg-photo] .section.m-hub-wrap .m-hub-hero{ box-shadow:none; padding:12
 
 /* Chat overlay */
 .msg-overlay{
-  position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center;
+  position:fixed; inset:0; z-index:500; display:flex; align-items:center; justify-content:center;
   background:rgba(20,18,15,.5); backdrop-filter:blur(3px); padding:16px;
 }
 .msg-modal{

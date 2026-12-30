@@ -26,6 +26,7 @@ import { scheduleOf } from '../../lib/rotation/pattern';
 import { effectiveOverrides } from '../../lib/lifts/plan';
 import { shopPlan, packLabel, catalogueFor, packsAt, storeName, STORES, PRICES_AS_OF, PRICED_AS } from '../../lib/diet/shopping';
 import { searchByName, readCommunityPref } from '../../lib/diet/foodSearch';
+import { UpgOverlay } from './UpgSheet';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const todayIso = () => {
@@ -432,6 +433,7 @@ function AddSheet({ recipes, quick, title, onPick, onForget, onClose }) {
     .sort((a, b) => (b.protein || 0) / Math.max(1, b.kcal || 1) - (a.protein || 0) / Math.max(1, a.kcal || 1));
 
   return (
+    <UpgOverlay>
     <div className="modal-overlay open" onClick={onClose} role="presentation">
       <div className="modal upg-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="upg-day-head">
@@ -524,6 +526,7 @@ function AddSheet({ recipes, quick, title, onPick, onForget, onClose }) {
         </div>
       </div>
     </div>
+    </UpgOverlay>
   );
 }
 
@@ -540,6 +543,7 @@ function PackEditor({ item, prefs, shop, onSave, onClose }) {
     .filter(r => r.size > 0 && r.price >= 0);
   const set = (i, k, v) => setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: v, ...(k === 'size' ? { label: '' } : {}) } : r)));
   return (
+    <UpgOverlay>
     <div className="modal-overlay open" onClick={onClose} role="presentation">
       <div className="modal upg-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`${item.item} at ${storeName(shop)}`}>
         <div className="upg-day-head">
@@ -566,5 +570,6 @@ function PackEditor({ item, prefs, shop, onSave, onClose }) {
         </div>
       </div>
     </div>
+    </UpgOverlay>
   );
 }

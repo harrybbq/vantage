@@ -291,7 +291,7 @@ html[data-theme="dark-os"] .dm-replying { color: var(--em-light); }
 
 /* ── Phone: the conversation owns the screen ── */
 .dm-screen {
-  position: fixed; inset: 0; z-index: 1000;
+  position: fixed; inset: 0; z-index: 500;   /* the one floor (index.css, .modal-overlay) */
   height: 100vh; height: 100dvh;
   display: flex; flex-direction: column;
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);

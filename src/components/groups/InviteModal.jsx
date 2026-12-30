@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { backdropClose } from '../../utils/backdropClose';
 import { ask } from '../../lib/ask';
+import Overlay from '../ui/Overlay';
 
 export default function InviteModal({ group, seatsLeft, onRotate, onClose }) {
   const [copied, setCopied] = useState(false);
@@ -40,6 +41,7 @@ export default function InviteModal({ group, seatsLeft, onRotate, onClose }) {
   }
 
   return (
+    <Overlay>
     <div className="modal-overlay open" {...backdropClose(onClose)}>
       <div className="modal grp-invite" style={{ maxWidth: 460 }}>
         <div className="grp-invite-eyebrow">Invite only</div>
@@ -70,5 +72,6 @@ export default function InviteModal({ group, seatsLeft, onRotate, onClose }) {
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

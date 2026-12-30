@@ -14,6 +14,7 @@ import { ratingName } from '../lib/ratings/names';
 import PrestigeBadge from './PrestigeBadge';
 import { backdropClose } from '../utils/backdropClose';
 import ReportBlockButton from './friends/ReportBlockButton';
+import Overlay from './ui/Overlay';
 
 const COLORS = ['#1a7a4a', '#2563eb', '#7c3aed', '#c2410c', '#0891b2', '#be185d', '#854d0e'];
 function avatarColor(name) {
@@ -45,6 +46,7 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
   if (!row) return null;
   const prestige = ovrTier(row.ovr || 1);
   return (
+    <Overlay>
     <div className="modal-overlay open" {...backdropClose(() => onClose())}>
       <div className="modal" style={{ maxWidth: 420 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
@@ -110,5 +112,6 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

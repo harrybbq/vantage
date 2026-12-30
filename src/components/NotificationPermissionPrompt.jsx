@@ -21,6 +21,7 @@
  */
 import { useEffect, useState } from 'react';
 import Icon from './Icon';
+import Overlay from './ui/Overlay';
 import { motion, AnimatePresence } from 'framer-motion';
 import { requestPushPermission, getPushPermissionState } from '../hooks/useCapacitor';
 
@@ -72,6 +73,7 @@ export default function NotificationPermissionPrompt({
   }
 
   return (
+    <Overlay>
     <AnimatePresence>
       {open && (
         <motion.div
@@ -85,7 +87,7 @@ export default function NotificationPermissionPrompt({
             position: 'fixed', inset: 0,
             background: 'rgba(0,0,0,0.55)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 1000, padding: '16px',
+            padding: '16px',
           }}
         >
           <motion.div
@@ -169,6 +171,7 @@ export default function NotificationPermissionPrompt({
         </motion.div>
       )}
     </AnimatePresence>
+    </Overlay>
   );
 }
 

@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { backdropClose } from '../../utils/backdropClose';
 import { ymd } from '../../lib/vitals/readiness';
+import Overlay from '../ui/Overlay';
 
 const FIELDS = [
   { key: 'weight', label: 'Weight', unit: 'kg',  step: '0.1', max: 400, hint: 'Same time of day is what makes the line readable.' },
@@ -84,6 +85,7 @@ export default function VitalsEntryModal({ S, update, onClose }) {
   }
 
   return (
+    <Overlay>
     <div className="modal-overlay open" {...backdropClose(onClose)}>
       <div className="modal tv-entry" style={{ maxWidth: 420 }}>
         <div className="tv-entry-eyebrow">{isToday ? 'Today' : 'Backfilling'}</div>
@@ -125,5 +127,6 @@ export default function VitalsEntryModal({ S, update, onClose }) {
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }
