@@ -54,9 +54,11 @@ function Prize({ coins, phone, sunday }) {
 
 export function Flight({ week, S, phone }) {
   const H = phone ? 150 : 236, sunday = week.dow === 6;
+  // On a Monday today is the first step, so it is given room for both its words.
+  const base = week.dow === 0 ? (phone ? 34 : 42) : phone ? 26 : 34;
   const hs = flightHeights(week, phone
-    ? { H, base: 26, head: 66, face: 34, sunday: { base: 36, room: 26 } }
-    : { H, base: 34, head: 90, face: 44, sunday: { base: 52, room: 58 } });
+    ? { H, base, head: 66, face: 34, sunday: { base: 36, room: 26 } }
+    : { H, base, head: 90, face: 44, sunday: { base: 52, room: 58 } });
   const photo = S.profile?.photo || null, name = (S.profile?.name || '').trim() || 'You';
   return (
     <ol className="cx-wc-flight" aria-hidden="true">

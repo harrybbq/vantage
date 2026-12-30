@@ -29,7 +29,7 @@ html[data-design="console"][data-look] body {
 
   /* a thumb's 44 px round the smaller buttons, and a ring you can see on any ground */
   .is-phone :is(.cx-hub-more-btn, .cx-hub-mini, .cx-hub-link, .cx-hub-more, .cx-nu-add, .cx-dt-who, .cx-wf-title, .cx-td-nm) { position: relative; }
-  .is-phone :is(.cx-hub-more-btn, .cx-hub-mini, .cx-hub-link, .cx-hub-more, .cx-nu-add, .cx-dt-who)::after { content: ''; position: absolute; inset: -7px -3px; }
+  .is-phone :is(.cx-hub-more-btn, .cx-hub-mini, .cx-hub-link, .cx-hub-more, .cx-nu-add, .cx-dt-who)::after { content: ''; position: absolute; inset: -7px -3px; } .is-phone .cx-hub-mini::after { inset: -6px; }
   .is-phone :is(.cx-wf-title, .cx-td-nm)::after { content: ''; position: absolute; inset: -12px 0; } .is-phone .cx-td .cx-td-nm { overflow: visible; }
   .is-phone .cx-td-foot button { height: 44px; }
   .cx-hub-page :is(.cx-wc-cell, .cx-wc-next .cx-btn, .cx-td-nm, .cx-hub-step, .cx-vb button, .cx-gc button, .cx-tp, .cx-nu-n, .cx-cb-next, .cx-hub-habit-main, .cx-hub-addbar):focus-visible { outline: 2px solid var(--cx-text); outline-offset: 2px; } .cx-wc .cx-btn:focus-visible { outline-color: var(--cxd-text); }
