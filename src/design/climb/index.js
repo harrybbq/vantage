@@ -14,9 +14,9 @@
  */
 import { lazy } from 'react';
 
-export const ClimbHub = null;
+export const ClimbHub = lazy(() => import('./hub/ClimbHub'));
 export const ClimbSettings = lazy(() => import('./looks/ClimbSettings'));
 export const ClimbPaywall = lazy(() => import('./looks/ProSheet'));
-export const ClimbShell = null;
+export const ClimbShell = lazy(() => import('./shell/ClimbShell'));
 export const ClimbOnboarding = null;
 export const ClimbOverlay = lazy(() => import('./looks/ClimbOverlay'));

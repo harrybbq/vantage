@@ -1,16 +1,25 @@
 /* One face, everywhere (Face.jsx). The step is the logo's top step in gold: the same gold in every look. */
-html[data-design="console"] .cx-pstep {
-  --gold: #F2C864; --on-gold: #241800;
-  flex: none; box-sizing: border-box; display: inline-grid; place-items: center; width: var(--w); height: var(--s); border-radius: calc(var(--s) * .17);
+html[data-design="console"][data-look] .cx-pstep {
+  --gold: #F2C864; --gold-lo: #E0B453; --gold-foot: #D9AC4A; --gold-edge: #A97718; --gold-lid: #FFF3D6; --on-gold: #241800;
+  position: relative; flex: none; box-sizing: border-box; display: inline-grid; place-items: center; width: var(--w); height: var(--s); border-radius: calc(var(--s) * .17);
   background: var(--gold); color: var(--on-gold); font: 700 calc(var(--s) * .72)/1 var(--cx-sans); font-size: max(12px, calc(var(--s) * .7)); letter-spacing: -.03em; font-variant-numeric: tabular-nums; vertical-align: middle; font-style: normal;
 }
-html[data-design="console"][data-theme="cream-pro"] .cx-pstep { --gold: #DFA62C; --on-gold: #241800; }
-html[data-design="console"] :is(.cx-deep, .is-top) .cx-pstep { --gold: #F2C864; --on-gold: #241800; }
-html[data-design="console"] .cx-face { position: relative; flex: none; display: inline-block; vertical-align: middle; }
-html[data-design="console"] .cx-face-pic { width: var(--f); height: var(--f); border-radius: 50%; overflow: hidden; background: var(--cx-s3); display: block; }
-html[data-design="console"] .cx-face-pic > :is(img, i) { width: 100%; height: 100%; display: grid; place-items: center; object-fit: cover; font-style: normal; font-weight: 600; font-family: var(--cx-sans); color: #fff; }
-html[data-design="console"] .cx-face.is-muted .cx-face-pic > i { background: var(--cx-s3); color: var(--cx-mid); }
-html[data-design="console"] .cx-pstep.is-on { position: absolute; right: 0; bottom: calc(var(--out, 0px) * -1); }
+html[data-design="console"][data-look][data-theme="cream-pro"] .cx-pstep { --gold: #DFA62C; --gold-lo: #CB9323; --gold-foot: #C08A1F; --gold-edge: #8A5B0A; }
+html[data-design="console"][data-look] :is(.cx-deep, .is-top) .cx-pstep { --gold: #F2C864; --gold-lo: #E0B453; --gold-foot: #D9AC4A; --gold-edge: #A97718; }
+
+/* The finishes (finish.js), each kept as the next is earned. */
+html[data-design="console"][data-look] .cx-pstep.has-foot { border-bottom-left-radius: 0; }
+html[data-design="console"][data-look] .cx-pstep.has-foot::before { content: ''; position: absolute; right: calc(100% + 1px); bottom: 0; width: calc(var(--fw) - 1px); height: var(--fh); border-radius: calc(var(--s) * .12) 0 0 calc(var(--s) * .12); background: var(--gold-foot); }
+html[data-design="console"][data-look] .cx-pstep.has-foot:not(.is-on) { margin-left: var(--fw); }
+html[data-design="console"][data-look] .cx-pstep.has-edge { box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .05)) var(--gold-edge); }
+html[data-design="console"][data-look] .cx-pstep.is-cut { background: linear-gradient(135deg, var(--gold) 50%, var(--gold-lo) 50%); }
+html[data-design="console"][data-look] .cx-pstep.has-lid { padding-top: calc(var(--s) * .08); box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .05)) var(--gold-edge), inset 0 max(3px, calc(var(--s) * .16)) 0 var(--gold-lid); }
+
+html[data-design="console"][data-look] .cx-face { position: relative; flex: none; display: inline-block; vertical-align: middle; }
+html[data-design="console"][data-look] .cx-face-pic { width: var(--f); height: var(--f); border-radius: 50%; overflow: hidden; background: var(--cx-s3); display: block; }
+html[data-design="console"][data-look] .cx-face-pic > :is(img, i) { width: 100%; height: 100%; display: grid; place-items: center; object-fit: cover; font-style: normal; font-weight: 600; font-family: var(--cx-sans); color: #fff; }
+html[data-design="console"][data-look] .cx-face.is-muted .cx-face-pic > i { background: var(--cx-s3); color: var(--cx-mid); }
+html[data-design="console"][data-look] .cx-pstep.is-on { position: absolute; right: 0; bottom: calc(var(--out, 0px) * -1); }
 /* online is a round green dot at the top, so it is never taken for rank */
-html[data-design="console"] .cx-face-on { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; background: var(--cx-good-fill); }
-html[data-design="console"][data-theme="dark-os"] .cx-face-on, html[data-design="console"] .cx-deep .cx-face-on { background: #46C784; }
+html[data-design="console"][data-look] .cx-face-on { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; background: var(--cx-good-fill); }
+html[data-design="console"][data-look][data-theme="dark-os"] .cx-face-on, html[data-design="console"][data-look] .cx-deep .cx-face-on { background: #46C784; }

@@ -35,20 +35,8 @@ export default function Stair({ total, done, w = 9, h = 8, rise = 2.5, gap = 1.5
   );
 }
 
-/** The same stair at the full width of a row, for a page's own figure: blocks stretch, steps stay 4 px. */
-export function StairRow({ total = 8, done = 0, rise = 4 }) {
-  return (
-    <span className="cx-stairrow" aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => {
-        const top = i === total - 1, part = Math.max(0, Math.min(1, done - i));
-        return <i key={i} className={top ? 'is-top' : ''} style={{ marginBottom: i * rise, '--p': `${part * 100}%` }} />;
-      })}
-    </span>
-  );
-}
-
 /**
- * Small progress (c4). Everything that is not the page's flight is a STRIP:
+ * Small progress. Everything that is not the page's flight is a STRIP:
  * the same steps laid flat, one equal block for each thing to do, in the
  * same three colours. Done is the climb colour, today is the light block,
  * the rest waits. A day that is counted in glasses or steps fills today's
@@ -75,7 +63,7 @@ export function Strip({ n = 0, done = 0, p = 0, now = false, part = 0, open = 0 
   return <span className="cx-strip" aria-hidden="true"><i className="is-run"><u style={{ width: `${(w * 100).toFixed(1)}%` }} /></i></span>;
 }
 
-/** The week, as many small blocks as it asks for (c6). One colour, never stretched, so it is not mistaken for today's bar. */
+/** The week, as many small blocks as it asks for: one colour, never stretched, so it is not mistaken for today's bar. */
 export function Pips({ n, done }) {
   return <span className="cx-pips" aria-hidden="true">{Array.from({ length: Math.min(7, n) }, (_, i) => <i key={i} className={i < done ? 'is-on' : ''} />)}</span>;
 }
