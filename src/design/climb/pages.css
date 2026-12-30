@@ -243,6 +243,12 @@ html[data-design="console"][data-look] body {
   .cx-sweep-scope .tut-replay-btn { border: 0; background: var(--cx-s3); color: var(--cx-text); }
   .ach-rule-note { border: 0; background: var(--cx-s2); }
   .section-help-btn { border: 0; background: var(--cx-s3); color: var(--cx-text); }
+  /* the help itself is a deep block in both themes, so its words are the dark half's */
+  .section-help-tooltip { background: var(--cx-hero); border-color: transparent; color: var(--cxd-text); }
+  .section-help-tooltip :is(.section-help-title, .section-help-foot) { color: var(--cxd-muted); }
+  .section-help-tooltip dt { color: var(--cxd-climb); } .section-help-tooltip dd { color: var(--cxd-mid); }
+  /* someone's rating from the global board: the numbers are plain ink, as on every other card */
+  .fr-num, .fr-num.ovr-num { color: var(--cx-text) !important; }
   .cx-sweep-classic-settings :is(input:not([type="checkbox"], [type="range"], [type="color"]), select, textarea):not(#cx-id) { border: 1px solid var(--cx-line-strong); background: var(--cx-s2); color: var(--cx-text); }
   .cx-sweep-classic-settings .settings-group-danger button { border-color: var(--cx-danger) !important; background: none !important; color: var(--cx-danger) !important; }
   .cx-sweep-classic-settings button svg[stroke="#e05252"], .cx-sweep-classic-settings button[style*="224, 82, 82"], .cx-sweep-classic-settings button[style*="220, 38, 38"] { color: var(--cx-danger) !important; border-color: var(--cx-danger) !important; }

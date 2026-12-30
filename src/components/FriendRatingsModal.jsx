@@ -68,7 +68,7 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className={`ovr-num ovr-tier-${prestige.key}`} style={{
+            <div className={`ovr-num ovr-tier-${prestige.key} fr-num`} style={{
               fontFamily: 'var(--serif, Georgia, serif)', fontStyle: 'italic', fontWeight: 700,
               fontSize: 42, lineHeight: 1, letterSpacing: -1,
             }}>{row.ovr}</div>
@@ -86,9 +86,9 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
                 border: '1px solid var(--border)',
                 background: 'var(--card, rgba(255,255,255,0.04))',
               }}>
-                <span style={{ fontSize: 16, color: t.color }}>{c.icon}</span>
+                <span className="fr-num" style={{ fontSize: 16, color: t.color }}>{c.icon}</span>
                 <span style={{ flex: 1, fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 600 }}>{c.label}</span>
-                <span style={{
+                <span className="fr-num" style={{
                   fontFamily: 'var(--mono)', fontSize: 16, fontWeight: 700, color: t.color,
                   minWidth: 32, textAlign: 'right', fontVariantNumeric: 'tabular-nums',
                 }}>{score}</span>

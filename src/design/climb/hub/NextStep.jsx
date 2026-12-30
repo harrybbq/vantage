@@ -39,7 +39,7 @@ export default function NextStep({ next, open = 0, phone = false, stacked = fals
   if (!next) {
     return (
       <div className="cx-wc-next is-none">
-        <span className="cx-wc-next-t"><small>Next step</small><b>{open > 0 ? 'This week is done. Anything more is extra' : 'Tomorrow. Nothing left today'}</b></span>
+        <span className="cx-wc-next-t"><small>Next step</small><b>{open > 0 ? 'This week is done. Anything more is extra' : 'Everything is ticked. More tomorrow'}</b></span>
       </div>
     );
   }

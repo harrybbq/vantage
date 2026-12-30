@@ -3118,6 +3118,9 @@ html[data-theme="dark-os"] .ach-credit-note{
 .ach-stats-item--credit .section-help-wrap{margin-left:5px;}
 .ach-stats-item--credit .section-help-btn{width:15px;height:15px;font-size:var(--fs-floor);}
 .ach-stats-item--credit .section-help-tooltip{left:auto;right:0;}
+/* its row clips and sits under the board: while the help is open, neither */
+.ach-stats:has(.section-help-tooltip){overflow:visible;}
+.ach-tabs-row:has(.section-help-tooltip){position:relative;z-index:30;}
 .ach-stats-item--credit .section-help-arrow{left:auto;right:6px;}
 
 .ach-visions-count{

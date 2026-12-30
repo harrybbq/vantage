@@ -79,6 +79,20 @@ export default function CommandPalette({ open, onClose, navigate, openModal, S, 
   // Reset search on open
   useEffect(() => { if (open) setSearch(''); }, [open]);
 
+  // Esc closes the search, and only the search. First to hear it (capture, on
+  // the window), so a form left open underneath doesn't take it for its own.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = e => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, onClose]);
+
   const go = useCallback((fn) => { fn(); onClose(); }, [onClose]);
 
   const q = search.trim().toLowerCase(), typed = q.length > 1;
