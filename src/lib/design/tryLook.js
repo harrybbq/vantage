@@ -42,6 +42,13 @@ export function tryLook(id) {
   tell();
 }
 
+/** Sign-out: storage has been cleared, so forget what was read from it. The next person here is not wearing it. */
+export function forgetTriedLook() {
+  cur = undefined;
+  arm();
+  tell();
+}
+
 const subscribe = f => { subs.add(f); arm(); return () => { subs.delete(f); arm(); }; };
 
 /** What is being tried right now, for code outside React and for the test. */

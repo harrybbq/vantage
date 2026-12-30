@@ -18,5 +18,7 @@ export function metLooks() {
   try { localStorage.setItem(LOOKS_MET_KEY, '1'); } catch { /* private window: it is not asked there */ }
   subs.forEach(f => f());
 }
+/** Sign-out: storage has been cleared, so the next person here has not been told. */
+export function forgetLooksMet() { met = undefined; subs.forEach(f => f()); }
 const subscribe = f => { subs.add(f); return () => subs.delete(f); };
 export const useLooksMet = () => useSyncExternalStore(subscribe, read, () => true);
