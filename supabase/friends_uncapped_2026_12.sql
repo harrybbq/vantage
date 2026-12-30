@@ -1,9 +1,9 @@
 -- ════════════════════════════════════════════════════════════════════
 -- Friends are free, however many (owner's decision, 30 December 2026)
 --
--- Free accounts stopped at five accepted friends. The app no longer says
--- so or checks it, but the database still does: until this is run, a sixth
--- "Accept" is refused, and the app says the server is catching up.
+-- Free accounts stopped at five accepted friends. The app no longer
+-- sells more, but the database still stops a sixth "Accept" until this is
+-- run, and the app then says five is the most for now.
 --
 -- BEFORE YOU RUN IT: docs/ONLINE_SAFETY_ACT_DRAFT.md counts the cap among
 -- the controls on grooming (2a) and fraud (11), and lists removing it as a

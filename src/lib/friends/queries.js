@@ -72,7 +72,7 @@ function friendlyError(err, fallback = 'Something went wrong.') {
   // The old five-friend limit. It is gone (2026-12-30), but the database
   // keeps refusing until supabase/friends_uncapped_2026_12.sql is run.
   if (/Friend limit reached|free-tier friend cap/i.test(msg)) {
-    return 'There’s no limit on friends any more, but our server is still catching up. Please try again later.';
+    return 'Free accounts can have five friends for now. That limit is on its way out.';
   }
   if (/duplicate key/i.test(msg) && /friendships/i.test(msg)) {
     return 'A request between you two already exists.';
