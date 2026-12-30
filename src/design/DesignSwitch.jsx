@@ -17,7 +17,7 @@
  */
 import { useRef } from 'react';
 import { useIsOwner } from '../hooks/useIsOwner';
-import { withDesign, resolveDesign } from '../lib/design/design';
+import { withDesign, resolveDesign, DESIGN_PICKED_EVENT } from '../lib/design/design';
 import SettingsGroup from '../components/settings/SettingsGroup';
 
 const OPTIONS = [
@@ -31,7 +31,10 @@ export default function DesignSwitch({ S, update, userId }) {
   const refs = useRef([]);
   if (!isOwner) return null;
   const current = resolveDesign(S, { allowConsole: true });
-  const pick = value => update(prev => withDesign(prev, value));
+  const pick = value => {
+    window.dispatchEvent(new Event(DESIGN_PICKED_EVENT));   // Settings reopens on this tab in the design picked
+    update(prev => withDesign(prev, value));
+  };
   const onKeyDown = (e, i) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();

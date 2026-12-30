@@ -65,9 +65,9 @@ export function compareRows(caps, hitKey = null) {
   return [
     ...numeric,
     { key: 'widgets', label: 'Widget set and sizes', free: 'Core, standard size', pro: 'Full, all sizes', hit: hitKey === 'widgets' || hitKey === 'widgetSizes' },
-    // Accents: 3 free + 6 earned by prestige; Pro has 12 (incl. the 3 that
-    // used to be honour-earned) + its own. Prestige-only accents are never Pro.
-    { key: 'accents', label: 'Accent colours', free: '3 + 6 by prestige', pro: '12 + your own', hit: false },
+    // Accents: 3 free, 6 more with Pro and a colour of your own. The 6
+    // earned by prestige are earned on both sides; Pro never includes them.
+    { key: 'accents', label: 'Accent colours', free: '3 + 6 by prestige', pro: '9 + your own, 6 by prestige', hit: false },
     { key: 'themes', label: 'Themes', free: 'Both', pro: 'Both', hit: false },
   ];
 }
@@ -146,7 +146,7 @@ const LIST_ROW = {
  *   [{ key, icon, title, sub, hit }]
  * The iPhone calendar row shows only on iOS, where it exists. Every row
  * is true of the code: limits from FREE_CAPS, the widget set and sizes,
- * accents (12 + your own). The morning brief is not here: only classic's
+ * accents (9 + your own). The morning brief is not here: only classic's
  * Hub draws it, so only classic's sheet may sell it.
  */
 export function gains(caps, hitKey = null, { platform = 'web' } = {}) {
@@ -158,7 +158,7 @@ export function gains(caps, hitKey = null, { platform = 'web' } = {}) {
   const rows = [
     { ...limits, hit: ['habits', 'trackers', 'achievements', 'links', 'holidays', 'shopItems'].includes(hitKey) },
     { key: 'widgets', icon: 'layout-grid', title: 'Your Hub, your way', sub: 'Every widget, at any size', hit: ['widgets', 'widgetSizes', 'ourApps'].includes(hitKey) },
-    { key: 'accents', icon: 'palette', title: 'Your colours', sub: 'Twelve accents and one of your own', hit: false },
+    { key: 'accents', icon: 'palette', title: 'Your colours', sub: 'Nine accents and one of your own', hit: false },
   ];
   if (hitKey === 'aiScans') rows.unshift({ key: 'aiScans', icon: 'camera', title: 'More AI food scans', sub: `A fair daily limit instead of ${c.aiScans?.limit} a week`, hit: true });
   if (platform === 'ios') rows.push({ key: 'calendar', icon: 'calendar-days', title: 'Your iPhone calendar in Track', sub: 'Read on your phone, never stored', hit: false });

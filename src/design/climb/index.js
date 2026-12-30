@@ -12,9 +12,11 @@
  *
  * All lazy, so nobody else downloads them.
  */
+import { lazy } from 'react';
+
 export const ClimbHub = null;
-export const ClimbSettings = null;
-export const ClimbPaywall = null;
+export const ClimbSettings = lazy(() => import('./looks/ClimbSettings'));
+export const ClimbPaywall = lazy(() => import('./looks/ProSheet'));
 export const ClimbShell = null;
 export const ClimbOnboarding = null;
-export const ClimbOverlay = null;
+export const ClimbOverlay = lazy(() => import('./looks/ClimbOverlay'));

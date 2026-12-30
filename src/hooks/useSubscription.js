@@ -27,6 +27,11 @@ export function useSubscription(userId) {
   // `tier` so a free user is null but a pro user can be either monthly
   // or annual (drives the migration banner + plan label in Settings).
   const [proPlan, setProPlan] = useState(null);
+  // When this account got Pro (the profile's tier_updated_at, or the
+  // store's own date while the profile hasn't caught up). null = the
+  // profile has no date. Read by accentAccess: an account that had Pro
+  // before three accents became earned-only keeps them.
+  const [proSince, setProSince] = useState(null);
   const [proIsLive, setProIsLive] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -71,6 +76,7 @@ export function useSubscription(userId) {
         dbTier = profileResult.data.tier || 'free';
       }
       setTier(dbTier);
+      setProSince(dbTier === 'free' ? null : profileResult.data.tier_updated_at || null);
 
       if (configResult.data) {
         setProIsLive(configResult.data.value === 'true');
@@ -99,6 +105,8 @@ export function useSubscription(userId) {
           // The webhook → profiles.tier sync will catch up server-side
           // (or we surface a "Restore purchases" prompt if not).
           setTier(rcTier);
+          const bought = Object.values(info.entitlements?.active || {}).map(e => e?.originalPurchaseDate).filter(Boolean).sort()[0];
+          setProSince(bought || new Date().toISOString());
         }
         // Plan is always derived from RC (DB only stores tier, not plan)
         // so this runs regardless of which side wins on tier itself.
@@ -133,6 +141,7 @@ export function useSubscription(userId) {
     // null = free user OR pro user whose plan can't be determined yet.
     // Drives the migration banner and the plan label in Settings.
     proPlan: effectivePlan,
+    proSince,
     isMonthly: effectivePlan === 'monthly',
     isAnnual:  effectivePlan === 'annual',
     proIsLive,

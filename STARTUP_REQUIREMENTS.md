@@ -278,9 +278,12 @@ From the market research and the owner's plan. In order.
 
 ## 6. Pro and prices
 
-- 161 `[ ]` **You.** **Set the price.** Suggested: £4.99 a month, £34.99 to
-  £39.99 a year. Then create the products in both stores and the `pro`
-  entitlement in RevenueCat.
+- 161 `[~]` **You.** **The price: £4.99 a month or £29.99 a year,** asked of
+  friends before it is set. The question is built into the new Pro sheet and
+  switched off: say when the friends' test (160) starts and it goes on
+  (`PRICE_TEST` in `src/lib/billing/priceTest.js`, which also has the query
+  that counts the answers). It takes no payment. If the price holds, create
+  the products in both stores and the `pro` entitlement in RevenueCat.
 - 123 `[ ]` **You.** `REVENUECAT_SECRET_API_KEY` in Netlify when the products
   exist. Without it, deleting an account can't remove its RevenueCat record,
   which `/delete-account` promises.

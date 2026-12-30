@@ -17,7 +17,7 @@ html[data-design="console"][data-look] {
   --cx-hub-gap: 14px;
 
   /* ── a deep block: the look's dark half, on either theme ── */
-  .cx-deep {
+  .cx-deep, .cx-fd-sum {
     --cx-text: var(--cxd-text); --cx-mid: var(--cxd-mid); --cx-muted: var(--cxd-muted);
     --cx-climb: var(--cxd-climb); --cx-tread: var(--cxd-tread); --cx-step: var(--cxd-step); --cx-ahead: var(--cxd-ahead);
     --cx-track: var(--cxd-track); --cx-s1: var(--cxd-s1); --cx-s2: var(--cxd-s2); --cx-s3: var(--cxd-s3);
@@ -40,6 +40,7 @@ html[data-design="console"][data-look] {
   .cx-check[aria-checked="true"] { background: var(--cx-good-fill); border-color: var(--cx-good-fill); color: var(--cx-on-good); }
   .cx-check { --cx-check: 24px; border-radius: 7px; border-width: 2px; }
   .cx-seg { background: var(--cx-s2); border: 0; }
+  .cx-seg-opt[aria-checked="true"] { background: var(--cx-go); color: var(--cx-on-go); box-shadow: none; }
 
   /* ════ Shell ════ */
   .cx-shell-side { background: var(--cxd-s1); border-right: 0; }
@@ -286,7 +287,7 @@ html[data-design="console"][data-look] {
   .cx-gl-path { border: 0; }
 
   /* ════ Food ════ */
-  .cx-fd-sum { padding: 20px 22px 14px; border-radius: 18px; gap: 14px; background: var(--cx-hero); }
+  .cx-fd-sum { --cx-accent-fill: var(--cxd-accent-fill); --cx-mark: var(--cxd-text); padding: 20px 22px 14px; border-radius: 18px; gap: 14px; }
   .cx-fd-kcal { align-items: baseline; }
   .cx-fd-kcal span { color: var(--cx-mid); }
   .cx-fd-macro { min-height: 30px; }
@@ -331,48 +332,11 @@ html[data-design="console"][data-look] {
   .cx-shell-appbar .cx-btn--icon { position: relative; height: 36px; width: 36px; min-width: 36px; }
   .cx-shell-appbar .cx-btn--icon::after { content: ''; position: absolute; inset: -6px -3px; }
 
-  /* ════ Looks (Settings › Appearance) ════ */
-  @media (min-width: 1100px) {
-    .cx-sweep-settings:has(.cx-lk-page) { --cx-page-max: 1400px; }
-    .cx-sweep-settings:has(.cx-lk-page) > * { max-width: none; }
-    .cx-sweep-settings .cx-sweep-tabs { max-width: 560px; }
-    .cx-lk-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 14px; align-items: start; max-width: none; }
-    .cx-lk-looks { grid-column: 2; grid-row: 1 / span 4; }
-    .cx-lk-page .cx-sweep-themes { grid-template-columns: minmax(0, 1fr); }
-    .cx-lk-page .cx-sweep-schemes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  }
-  .cx-lk-same ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .cx-lk-same li { display: flex; align-items: center; gap: 12px; font: 400 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); }
-  .cx-lk-same i { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font: 700 14px/1 var(--cx-sans); }
-  .cx-lk-same .is-good { background: var(--cx-good-fill); color: #fff; }
-  .cx-lk-same .is-bad { background: var(--cx-danger-fill); color: #fff; }
-  .cx-lk-two { display: flex; gap: 0; } .cx-lk-two i { width: 34px; height: 34px; background: var(--cx-climb); border-radius: 9px 0 0 9px; } .cx-lk-two i + i { background: var(--cx-step); border-radius: 0 9px 9px 0; }
-  .cx-sweep-custom { position: relative; } .cx-sweep-custom input[type=color] { position: absolute; right: 0; opacity: 0; width: 68px; height: 40px; }
-  .cx-lk-same .is-gold { background: var(--cx-gold); color: var(--cx-bg); }
-  .cx-lk-same .is-step { background: var(--cx-step); box-shadow: inset 0 0 0 1.5px var(--cx-tread); }
+  /* ════ Settings: the panels of its other tabs (Appearance has its own sheet, looks/looks.css) ════ */
+  @media (min-width: 1100px) { .cx-sweep-settings .cx-sweep-tabs { max-width: 560px; } }
   .cx-sweep-group { border-radius: 18px; padding: 20px; }
   .cx-sweep-group-title { font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-display); }
-  .cx-sweep-theme { border: 0; background: var(--cx-s2); padding: 10px 10px 12px; border-radius: 14px; }
-  .cx-sweep-theme.is-on, .cx-sweep-scheme.is-on { border-color: transparent; box-shadow: 0 0 0 3px var(--cx-go); }
-  .cx-lk-view { display: flex; width: 100%; height: 92px; border-radius: 9px; overflow: hidden; }
-  .cx-lk-view.is-big { height: 148px; }
-  .cx-lk-rail { width: 9%; max-width: 22px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 7px; }
-  .cx-lk-rail i { width: 56%; aspect-ratio: 1; border-radius: 2px; }
-  .cx-lk-main { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 6px; min-width: 0; }
-  .cx-lk-hero { flex: 1.9; border-radius: 6px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 1.5px; align-items: end; overflow: hidden; }
-  .cx-lk-hero i { border-radius: 3px 0 0 0; }
-  .cx-lk-cards { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-  .cx-lk-cards i { border-radius: 5px; padding: 5px 6px; display: flex; flex-direction: column; gap: 4px; }
-  .cx-lk-cards u { display: block; height: 3px; border-radius: 1.5px; width: 62%; }
-  .cx-lk-cards u + u { width: 40%; }
-  .cx-sweep-schemes { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-  .cx-sweep-scheme { border: 0; background: var(--cx-s2); border-radius: 13px; padding: 8px 8px 10px; align-items: stretch; gap: 8px; opacity: 1; position: relative; }
-  .cx-lk-text { display: flex; flex-direction: column; text-align: left; padding: 0 4px; min-width: 0; }
-  .cx-lk-name { display: flex; align-items: center; justify-content: space-between; font: 600 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); color: var(--cx-text); }
-  .cx-lk-pair { font: 400 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-sans); color: var(--cx-muted); }
-  .cx-lk-lock { position: absolute; right: 14px; top: 14px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 6px; background: var(--cx-go); color: var(--cx-on-go); font: 600 12px/1 var(--cx-sans); }
   .cx-sweep-pro { background: var(--cx-go); color: var(--cx-on-go); border: 0; }
-  .cx-sweep-custom { border-top: 1px solid var(--cx-rule); }
 
   /* ════════════════════════════════════════════════════════════════
      c1. One flight a page, drawn big. Everything smaller is a solid
@@ -503,26 +467,6 @@ html[data-design="console"][data-look] {
   /* habits */
   .cx-ht-id { justify-content: space-between; padding: 14px 14px 12px 20px; }
   .cx-ht-fig { padding: 12px 10px 12px 20px; }
-
-  /* looks, in the three ways you come by one */
-  .cx-lk-groups { display: flex; flex-direction: column; gap: 22px; }
-  .cx-lk-group h3 { margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; font: 600 var(--cx-fs-17)/var(--cx-lh-17) var(--cx-display); color: var(--cx-text); }
-  .cx-lk-group h3 small { font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-muted); }
-  .cx-lk-page .cx-sweep-schemes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  @media (min-width: 1100px) { .cx-lk-page .cx-sweep-schemes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-  .cx-lk-own { position: relative; grid-column: span 2; display: flex; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 13px; background: var(--cx-s2); }
-  .cx-lk-group.is-own { order: 9; } .cx-lk-group h3 .cx-sweep-pro { align-self: center; }
-  @media (min-width: 1100px) {
-    .cx-lk-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
-    .cx-lk-group.is-free { order: 1; } .cx-lk-group.is-own { order: 2; display: flex; flex-direction: column; } .cx-lk-group:is(.is-earned, .is-pro) { order: 3; grid-column: 1 / -1; }
-    .cx-lk-page .is-free .cx-sweep-schemes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .cx-lk-own { flex: 1; } .cx-lk-two i { width: 52px; height: 92px; }
-  }
-  .cx-lk-own-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .cx-lk-own-t b { font: 600 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); } .cx-lk-own-t span span, .cx-lk-own-t > span { font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-muted); }
-  .cx-lk-own .cx-sweep-pro { color: var(--cx-on-go); }
-  .cx-lk-two i + i { box-shadow: inset 0 10px 0 var(--cxd-text), inset 3px 0 0 var(--cxd-text); }
-  .cx-lk-own input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-  .cx-lk-name svg { color: var(--cx-muted); flex: none; } .is-on .cx-lk-name svg { color: var(--cx-text); }
 
   /* league */
 

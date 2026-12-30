@@ -4,6 +4,7 @@
  * Run: npm run check:console
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveCapKey, isPaywallId, compareRows, headline, numberWord, gains, questions, ownCounts, FREE_STAYS } from './paywallCopy.js';
 
 const CAPS = {
@@ -60,6 +61,15 @@ t('compareRows: AI scans are never sold as unlimited; themes are free on both si
   const th = rows.find(r => r.key === 'themes');
   assert.equal(th.free, th.pro);
   assert.equal(th.free, 'Both');
+});
+
+t('the accents row counts what the pickers hold: earned ones are never Pro’s', () => {
+  const src = readFileSync(new URL('../../../components/SettingsSection.jsx', import.meta.url), 'utf8');
+  const list = src.slice(src.indexOf('export const SCHEMES'), src.indexOf('];', src.indexOf('export const SCHEMES'))).split('\n').filter(l => /id: '/.test(l));
+  const pro = list.filter(l => /pro: true/.test(l)).length, free = list.filter(l => !/pro: true|prestige:/.test(l)).length;
+  const row = compareRows(CAPS).find(r => r.key === 'accents');
+  assert.deepEqual([row.free, row.pro], [`${free} + 6 by prestige`, `${free + pro} + your own, 6 by prestige`]);
+  assert.match(gains(CAPS).find(g => g.key === 'accents').sub, new RegExp(`^${numberWord(free + pro)} `, 'i'));
 });
 
 t('headline: the tag names the cap that was hit; the title leads with what Pro gives', () => {
