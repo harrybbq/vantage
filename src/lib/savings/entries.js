@@ -79,7 +79,7 @@ export function moveMoney(prev, id, amount, now = Date.now(), date = isoDay(now)
 export function completeLinked(state, achievementId, now = Date.now()) {
   const linked = achievementId && listOf(state.achievements).find(a => a.id === achievementId);
   if (!linked || linked.completed) return state;
-  const next = { ...state, achievements: state.achievements.map(a => (a && a.id === achievementId ? { ...a, completed: true } : a)) };
+  const next = { ...state, achievements: state.achievements.map(a => (a && a.id === achievementId ? { ...a, completed: true, completedAt: now } : a)) };
   if (linked.coins > 0) {
     next.coins = (state.coins || 0) + linked.coins;
     next.coinHistory = [{ type: 'earn', label: linked.name, amount: linked.coins, ts: now }, ...(state.coinHistory || [])];

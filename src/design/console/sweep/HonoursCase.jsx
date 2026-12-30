@@ -64,7 +64,7 @@ export default function HonoursCase({ S, onClose }) {
         <div className="cx-sweep-honours-sum">
           <p className="cx-t13 cx-mid">
             <span className="cx-num cx-gold">{earned}</span> of <span className="cx-num">{total}</span> earned.
-            {' '}Each one is checked against what you've logged and feeds your ratings.
+            {' '}Each one is checked against what you've logged.
           </p>
           <div className="cx-sweep-bar is-gold" aria-hidden="true"><i style={{ width: `${total ? (earned / total) * 100 : 0}%` }} /></div>
         </div>

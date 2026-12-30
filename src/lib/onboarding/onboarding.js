@@ -78,7 +78,7 @@ export const PICKS = Object.freeze([
       cta: 'Add a goal', section: 'achievements', modal: 'addAchievementModal', target: 'add-goal',
       check: 'Add a goal of your own',
       doneTitle: 'Goal added',
-      doneBody: 'Complete it for coins. Each one you finish moves your rating.',
+      doneBody: 'Complete it for coins.',
       done: S => (Array.isArray(S && S.achievements) ? S.achievements : [])
         .some(a => a && (!SEEDED_GOALS.has(a.id) || a.completed)),
     },
