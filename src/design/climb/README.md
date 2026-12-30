@@ -37,3 +37,23 @@ from the mock-ups of the day before. An owner preview until `CLIMB_FROM` in
 
 Looks come from `lib/design/looks.js`; `looks.test.mjs` holds every word to
 4.5 to 1 on every ground, in all fifteen, in both themes.
+
+**Looks** (`looks/`): Settings, the Pro sheet and the strip at the foot.
+- *Who has what* is `accentAccess` (`lib/ratings/prestigeRewards.js`), the one
+  rule all three designs read. Free: Forest Green, Ocean Blue, Slate. Pro: the
+  next six and a pair of your own. Purple, Sunset, Rose, Moss, Lagoon and
+  Ultramarine are earned; Pro opened the first three until `EARNED_ONLY_FROM`,
+  and an account that had Pro before then keeps them.
+- *Wearing one* goes through `useLooks().wear(id)`: for good if it is theirs,
+  until midnight if it isn't (`lib/design/tryLook.js`, a note on the device,
+  never in `S`).
+- *Your own pair* is `S.customColor` and, if they chose one, `S.customStep`.
+  `lookFrom(hex, second)` in `looks.js` makes a whole look of any colour.
+- *The small Hubs* (`MiniHub`, `LookStamp`) are one flat SVG each, coloured by
+  the look's own properties, saying what `lib/design/lookPreview.js` reads from
+  `S`. Never mount a live page to show a look.
+- *The strip* (`LookBar`) sets `data-look-bar` and `--cx-bar-h` on `<html>`.
+  Anything new that docks at the foot of the window has to stand on top of it
+  (the list is in `looks.css`).
+- *Prices* come from the store product. The one exception is the friends'
+  question, `lib/billing/priceTest.js`, off until the owner says.

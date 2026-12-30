@@ -374,7 +374,7 @@ before committing.
   files.
 - **Both themes are free; Pro accents stay Pro** (the CLAUDE.md tier
   line). Three accents are free and six are earned by prestige, which Pro
-  does not include (accounts that had Pro before 2027 keep Purple, Sunset
+  does not include (accounts that had Pro before that changed keep Purple, Sunset
   and Rose), and
   the gating rule is `accentAccess()` in `lib/ratings/prestigeRewards.js`,
   read by both pickers. Console changes looks only, never gating.

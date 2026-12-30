@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { aNth, lookAsked, proHead, limitRows, staysFree, sideBySide, proQuestions } from './proCopy.js';
+import { meaningfulEvidence } from '../../../lib/state/meaningful.js';
 import { PRICE_TEST, priceTestLine, noteKeep, saidKeep } from '../../../lib/billing/priceTest.js';
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -87,8 +88,9 @@ t('the friends’ price test is off, is not an offer, and keeps one additive not
   assert.equal(PRICE_TEST.on, false, 'only the owner switches it on');
   assert.equal(priceTestLine(), '£4.99 a month or £29.99 a year');
   const S = { habits: [1], coins: 3 }, at = '2027-03-18T18:20:00.000Z', next = noteKeep(S, at);
-  assert.deepEqual(next, { ...S, keepAtPrice: { month: '£4.99', year: '£29.99', at } });
+  assert.deepEqual(next, { ...S, keepAtPrice: `£4.99/£29.99 ${at}` });
   assert.equal(noteKeep(next, 'later'), next, 'a second press writes nothing');
+  assert.deepEqual(meaningfulEvidence({ keepAtPrice: next.keepAtPrice, customStep: '#aabbcc' }), [], 'not evidence of data to the anti-wipe guard');
   assert.ok(saidKeep(next) && !saidKeep(S) && !saidKeep(next, { month: '£5.99', year: '£29.99' }));
   const sheet = read('./ProSheet.jsx');
   assert.match(sheet, /PRICE_TEST\.on && /);

@@ -44,5 +44,7 @@ export function tryLook(id) {
 
 const subscribe = f => { subs.add(f); arm(); return () => { subs.delete(f); arm(); }; };
 
+/** What is being tried right now, for code outside React and for the test. */
+export const triedNow = () => read();
 /** { id, until } while a look is being tried, else null. */
 export const useTryLook = () => useSyncExternalStore(subscribe, read, () => null);

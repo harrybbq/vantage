@@ -17,7 +17,7 @@ html[data-design="console"][data-look] {
   --cx-hub-gap: 14px;
 
   /* ── a deep block: the look's dark half, on either theme ── */
-  .cx-deep {
+  .cx-deep, .cx-fd-sum {
     --cx-text: var(--cxd-text); --cx-mid: var(--cxd-mid); --cx-muted: var(--cxd-muted);
     --cx-climb: var(--cxd-climb); --cx-tread: var(--cxd-tread); --cx-step: var(--cxd-step); --cx-ahead: var(--cxd-ahead);
     --cx-track: var(--cxd-track); --cx-s1: var(--cxd-s1); --cx-s2: var(--cxd-s2); --cx-s3: var(--cxd-s3);
@@ -287,7 +287,7 @@ html[data-design="console"][data-look] {
   .cx-gl-path { border: 0; }
 
   /* ════ Food ════ */
-  .cx-fd-sum { padding: 20px 22px 14px; border-radius: 18px; gap: 14px; background: var(--cx-hero); }
+  .cx-fd-sum { --cx-accent-fill: var(--cxd-accent-fill); --cx-mark: var(--cxd-text); padding: 20px 22px 14px; border-radius: 18px; gap: 14px; }
   .cx-fd-kcal { align-items: baseline; }
   .cx-fd-kcal span { color: var(--cx-mid); }
   .cx-fd-macro { min-height: 30px; }

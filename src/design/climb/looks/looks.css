@@ -98,6 +98,8 @@ html[data-design="console"][data-look] {
     .cx-ap-th .cx-stamp { grid-column: 1; } .cx-ap-th .cx-ap-t { padding: 0; }
   }
 
+  .cx-sweep-gopro .cx-shell-mi-desc { color: var(--cx-text); }
+
   /* ════ A look opened large ════ */
   .cx-lg-look { position: fixed; inset: 0; z-index: 1950; display: flex; flex-direction: column; overscroll-behavior: contain; background: var(--cx-bg); color: var(--cx-text); font-family: var(--cx-sans); padding-top: env(safe-area-inset-top, 0px); }
   .cx-lg-look:focus, .cx-pw-box:focus { outline: none; }

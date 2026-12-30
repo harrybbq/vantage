@@ -40,6 +40,8 @@ function readable(look, name) {
       assert.ok(c >= 4.5, `${name} ${th}: ${a} on ${b} is ${c.toFixed(2)}`);
     }
     for (const a of ['text', 'mid', 'muted', 'good', 'gold']) assert.ok(contrast(d[`--cx-${a}`], v['--cx-hero']) >= 4.5, `${name} ${th}: ${a} on the lead block`);
+    // the flight: words stand on a climbed step, on today's, on one ahead, and on the top one
+    for (const [a, b] of [['--cx-on-go', '--cx-climb'], ['--cx-on-go', '--cx-text'], ['--cx-text', '--cx-ahead'], ['--cx-on-step', '--cx-step']]) assert.ok(contrast(d[a], d[b]) >= 4.5, `${name} ${th}: ${a} on ${b} of the flight is ${contrast(d[a], d[b]).toFixed(2)}`);
   }
 }
 t('words can be read in all of them: 4.5 to 1, on every ground they sit on', () => {
