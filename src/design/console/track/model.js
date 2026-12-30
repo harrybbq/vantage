@@ -135,7 +135,7 @@ export function trackerCompletion(S, iso) {
   const trackers = (S && S.trackers) || [];
   const day = (S && S.logs && S.logs[iso]) || {};
   let done = 0;
-  for (const t of trackers) if (trackerDone(t, day[t.id])) done++;
+  for (const t of trackers) if (trackerDone(t, day[t.id], iso)) done++;
   return { done, total: trackers.length };
 }
 

@@ -29,6 +29,7 @@
  * awarded_* keys — the keys classic's tick already writes.
  */
 import { markManual } from './autoLog.js';
+import { metEarlier } from './edit.js';
 import { recalcStreaks } from '../../utils/streaks.js';
 import { countWeekLogs, getWeekKey, trackerWeeklyCoins } from '../../utils/helpers.js';
 
@@ -77,7 +78,7 @@ export function applyTick(prev, { day, trackerId, value, today, now = Date.now()
       ];
       effects.push({ type: 'award', tracker: t, amount: reward });
       next = { ...next, [awardKey]: true, coins, coinHistory };
-    } else if (count < t.weeklyTarget && alreadyAwarded) {
+    } else if (count < t.weeklyTarget && alreadyAwarded && !metEarlier(t, newLogs, day)) {
       const coins = Math.max(0, (next.coins || 0) - reward);
       const coinHistory = [
         { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: now },

@@ -16,6 +16,7 @@ import { markManual, isAutoFilled, autoProvenance, ruleLabel, ruleChip, sourceBy
 import AutoFillModal from './track/AutoFillModal';
 import { recoveryProvider } from '../lib/vitals/recoverySource';
 import { trackerDone, trackerStep, dailyGoalOf, fmtTrackerValue } from '../lib/trackers/done';
+import { metEarlier } from '../lib/trackers/edit';
 import { useIsOwner } from '../hooks/useIsOwner';
 import { OWNER_SURFACES_IN_BUILD } from '../lib/native/ownerSurfaces';
 import { openInDeviceCalendar } from '../lib/calendar/deviceSource';
@@ -638,7 +639,7 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
           onShowCoinToast('+' + reward + ' ⬡ — ' + t.name + ' weekly goal!', true);
           fireGoal();
           next = { ...next, [awardKey]: true, coins, coinHistory };
-        } else if (count < t.weeklyTarget && alreadyAwarded) {
+        } else if (count < t.weeklyTarget && alreadyAwarded && !metEarlier(t, newLogs, key)) {
           const coins = Math.max(0, (next.coins || 0) - reward);
           const coinHistory = [
             { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: Date.now() },
@@ -869,7 +870,7 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
   );
 }
 
-export default function TrackSection({ S, update, active, onOpenModal, onShowCoinToast, userId, requestedTab }) {
+export default function TrackSection({ S, update, active, onOpenModal, onShowCoinToast, userId, requestedTab, onView }) {
   const [nutritionMonthData, setNutritionMonthData] = useState({});
   const [tab, setTab] = useState('trackers');
   // Which tracker's auto-fill rule is being edited, if any.
@@ -897,6 +898,8 @@ export default function TrackSection({ S, update, active, onOpenModal, onShowCoi
     if (!TRACK_TABS.some(t => t.id === requestedTab.tab)) return;
     setTab(requestedTab.tab);
   }, [requestedTab]);
+  // Tell App which tab is open: a page's own background follows it (lib/backgrounds/pages.js).
+  useEffect(() => { onView?.(tab); }, [tab, onView]);
 
   return (
     <section id="track" className={`section${active ? ' active' : ''}`}>

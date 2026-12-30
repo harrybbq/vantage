@@ -559,6 +559,12 @@ html[data-design="console"] .cx-track-mdot { flex: none; width: 10px; height: 10
 html[data-design="console"] .cx-track-mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 html[data-design="console"] .cx-track-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); }
 html[data-design="console"] .cx-track-mmeta { font: 400 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-sans); color: var(--cx-muted); }
+html[data-design="console"] .cx-track-mrow.is-edit { flex-wrap: wrap; padding-bottom: 14px; }
+html[data-design="console"] .cx-track-tedit { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+html[data-design="console"] .cx-track-tedit-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+html[data-design="console"] .cx-track-tedit .cx-field { min-width: 0; margin: 0; }
+html[data-design="console"] .cx-track-tedit-acts { display: flex; gap: 8px; }
+html[data-design="console"] .cx-track-tedit-acts .cx-btn--icon { margin-left: auto; }
 html[data-design="console"] .cx-track-autochip { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Year side: Visited ── */

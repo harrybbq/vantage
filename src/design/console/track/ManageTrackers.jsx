@@ -1,23 +1,88 @@
 /**
- * Manage trackers: what fills each one in (auto-fill), add, remove.
+ * Manage trackers: what fills each one in (auto-fill), add, change, remove.
  *
  * Same actions as the classic Trackers list on Track: "Add tracker"
  * opens the app's add-tracker modal through onOpenModal (so App's
  * free-tier cap still applies), auto-fill opens the classic
  * AutoFillModal (the caller mounts it), and remove is the classic
  * filter on S.trackers, after a confirm.
+ *
+ * Changing one opens its form in the row: the name, unit, daily amount,
+ * days a week and category, and Remove (it was a bin on the row; two
+ * icons there left a phone no room for the name). What a change writes,
+ * and what the days already logged make of it, is lib/trackers/edit.js.
  */
+import { useId, useState } from 'react';
 import { Sheet, Button } from '../ui';
 import { ruleChip, ruleLabel } from '../../../lib/trackers/autoLog';
 import { recoveryProvider } from '../../../lib/vitals/recoverySource';
-import { trackerWeeklyCoins } from '../../../utils/helpers';
+import { editTracker } from '../../../lib/trackers/edit';
+import { trackerWeeklyCoins, getTodayStr } from '../../../utils/helpers';
+import { CATEGORY_OPTIONS } from '../../../components/Modals';
 import TIcon from './icons';
 import { ask } from '../../../lib/ask';
+
+function EditForm({ t, filled, onSave, onCancel, onRemove }) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const id = k => `cx-te-${uid}-${k}`;
+  const number = t.type !== 'boolean';
+  const [form, setForm] = useState({
+    name: t.name || '', unit: t.unit || '', dailyGoal: t.dailyGoal ?? '', weeklyTarget: t.weeklyTarget ?? '', category: t.category || 'general',
+  });
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+  const cats = CATEGORY_OPTIONS.filter(c => !c.retired || c.id === form.category);
+  return (
+    <form className="cx-track-tedit" data-testid="tracker-edit"
+          onSubmit={e => { e.preventDefault(); if (form.name.trim()) onSave(form); }}>
+      <div className="cx-field">
+        <label className="cx-label" htmlFor={id('name')}>Name</label>
+        <input id={id('name')} className="cx-input" type="text" value={form.name} maxLength={60} onChange={set('name')} data-testid="tracker-edit-name" />
+      </div>
+      <div className="cx-track-tedit-two">
+        {number && (
+          <div className="cx-field">
+            <label className="cx-label" htmlFor={id('goal')}>A day</label>
+            <input id={id('goal')} className="cx-input" inputMode="decimal" value={form.dailyGoal} placeholder="Any amount"
+                   onChange={e => setForm(f => ({ ...f, dailyGoal: e.target.value.replace(/[^\d.]/g, '') }))} data-testid="tracker-edit-daily" />
+          </div>
+        )}
+        {number && (
+          <div className="cx-field">
+            <label className="cx-label" htmlFor={id('unit')}>Unit</label>
+            <input id={id('unit')} className="cx-input" type="text" value={form.unit} maxLength={12} placeholder="km, g, pages" onChange={set('unit')} data-testid="tracker-edit-unit" />
+          </div>
+        )}
+        <div className="cx-field">
+          <label className="cx-label" htmlFor={id('week')}>Days a week</label>
+          <select id={id('week')} className="cx-input" value={form.weeklyTarget} onChange={set('weeklyTarget')} data-testid="tracker-edit-week">
+            <option value="">No target</option>
+            {[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div className="cx-field">
+          <label className="cx-label" htmlFor={id('cat')}>Category</label>
+          <select id={id('cat')} className="cx-input" value={form.category} onChange={set('category')} data-testid="tracker-edit-category">
+            {cats.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </div>
+      </div>
+      <p className="cx-track-hint">
+        Everything you have logged stays. Days before today keep the target they had.{filled ? ` It still fills in by itself: ${filled}.` : ''}
+      </p>
+      <div className="cx-track-tedit-acts">
+        <Button variant="primary" type="submit" disabled={!form.name.trim()} data-testid="tracker-edit-save">Save</Button>
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="danger" iconOnly icon="trash-2" label={`Remove ${t.name}`} onClick={onRemove} data-testid="tracker-edit-remove" />
+      </div>
+    </form>
+  );
+}
 
 export default function ManageTrackers({ S, update, onClose, onOpenModal, onAuto }) {
   const trackers = S.trackers || [];
   // WHOOP Recovery / Oura Readiness by name on a recovery rule's chip.
   const recProvider = recoveryProvider(S);
+  const [editing, setEditing] = useState(null);     // tracker id
   async function remove(t) {
     if (!(await ask({ title: `Remove “${t.name}”?`, body: 'Its past ticks stay in your history.', yes: 'Remove', danger: true }))) return;
     update(prev => ({ ...prev, trackers: prev.trackers.filter(x => x.id !== t.id) }));
@@ -32,7 +97,7 @@ export default function ManageTrackers({ S, update, onClose, onOpenModal, onAuto
           const chip = ruleChip(t, recProvider);
           const coins = t.weeklyTarget ? trackerWeeklyCoins(t) : 0;
           return (
-            <li key={t.id} className="cx-track-mrow">
+            <li key={t.id} className={`cx-track-mrow${editing === t.id ? ' is-edit' : ''}`}>
               <span className="cx-track-mdot" style={{ background: t.color || 'var(--cx-accent)' }} aria-hidden="true" />
               <span className="cx-track-mmain">
                 <span className="cx-track-mname">{t.name}</span>
@@ -47,7 +112,12 @@ export default function ManageTrackers({ S, update, onClose, onOpenModal, onAuto
                       onClick={() => onAuto(t)}>
                 <TIcon name="zap" size={12} />{chip || 'Auto-fill'}
               </button>
-              <Button variant="ghost" iconOnly icon="trash-2" label={`Remove ${t.name}`} onClick={() => remove(t)} />
+              <Button variant="ghost" iconOnly icon="pencil" label={`Change ${t.name}`} aria-expanded={editing === t.id}
+                      onClick={() => setEditing(e => (e === t.id ? null : t.id))} data-testid="tracker-edit-open" />
+              {editing === t.id && (
+                <EditForm t={t} filled={ruleLabel(t, recProvider)} onCancel={() => setEditing(null)} onRemove={() => remove(t)}
+                          onSave={form => { update(prev => editTracker(prev, t.id, form, { today: getTodayStr() })); setEditing(null); }} />
+              )}
             </li>
           );
         })}

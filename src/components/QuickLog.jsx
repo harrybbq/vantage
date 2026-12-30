@@ -7,6 +7,7 @@ import { fireGoal, fireStreak7, fireStreak30 } from '../utils/confetti';
 import { haptic } from '../hooks/useCapacitor';
 import { markManual, sourceById } from '../lib/trackers/autoLog';
 import { trackerDone, trackerProgress, trackerStep, dailyGoalOf, targetFromName, fmtTrackerValue } from '../lib/trackers/done';
+import { metEarlier } from '../lib/trackers/edit';
 
 // ── Long-press hook for number steppers ──────────────────────────────────
 function useLongPress(callback, delay = 120) {
@@ -364,7 +365,7 @@ export default function QuickLog({ S, update, onNavigateTrack, onShowCoinToast }
           onShowCoinToast('+' + reward + ' ⬡ — ' + t.name + ' weekly goal!', true);
           fireGoal();
           next = { ...next, [awardKey]: true, coins, coinHistory };
-        } else if (count < t.weeklyTarget && alreadyAwarded) {
+        } else if (count < t.weeklyTarget && alreadyAwarded && !metEarlier(t, newLogs, today)) {
           const coins = Math.max(0, (next.coins || 0) - reward);
           const coinHistory = [
             { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: Date.now() },
