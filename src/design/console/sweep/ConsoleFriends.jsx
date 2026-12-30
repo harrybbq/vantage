@@ -29,11 +29,11 @@ function CardSheet({ title, onClose, children }) {
  * it is handed the list to draw and a sheet for the friend card. Old
  * links to the Friends or the Messages view both land here.
  */
-export default function ConsoleFriends({ userId, onOpenPaywall }) {
+export default function ConsoleFriends({ userId }) {
   return (
     <section className="section active cx-page cx-sweep-page cx-sweep-friends">
       <div className="cx-sweep-scope cx-sweep-rail">
-        <FriendsRail userId={userId} onUpgrade={() => onOpenPaywall?.('friends')} layout="page" hideTabs
+        <FriendsRail userId={userId} layout="page" hideTabs
                      peopleView={People} cardSheet={CardSheet} />
       </div>
     </section>

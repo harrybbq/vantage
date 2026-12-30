@@ -3459,7 +3459,7 @@ input,select,textarea,button{touch-action:manipulation;}
    hairline between them. */
 .settings-panel .vitals-ah{
   margin:0;
-  padding:14px 0 0;
+  padding:14px 0;
   border:0;
   border-radius:0;
   background:none;
@@ -4059,7 +4059,7 @@ html[data-theme="dark-os"] .paywall-pkg-offer{ color:var(--em-light); }
 [cmdk-root]{width:100%;}
 [cmdk-group-heading]{padding:6px 14px 4px;font-family:var(--mono);font-size:var(--fs-floor);letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.35);}
 [cmdk-item]{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;cursor:pointer;border-radius:9px;font-family:var(--mono);font-size:12px;color:rgba(255,255,255,.85);gap:10px;transition:background .1s;}
-[cmdk-item][data-selected]{background:rgba(42,158,98,.2);}
+[cmdk-item][data-selected="true"]{background:rgba(42,158,98,.2);}
 [cmdk-item]:hover{background:rgba(255,255,255,.07);}
 [cmdk-empty]{padding:20px;text-align:center;font-family:var(--mono);font-size:12px;color:rgba(255,255,255,.35);}
 @media(max-width:768px){.header-search-hint{display:none;}}
@@ -5990,8 +5990,11 @@ html[data-bg-photo] .section.m-hub-wrap .m-hub-hero{ box-shadow:none; padding:12
 .vitals-ah { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px dashed rgba(var(--em-rgb), .35); border-radius: 10px; background: rgba(var(--em-rgb), .05); }
 .vitals-ah-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .vitals-ah-sync { border-top: 1px solid rgba(var(--em-rgb), .18); padding-top: 8px; }
-.vitals-ah-btn-alt { background: transparent; color: var(--em-text); border: 1px solid rgba(var(--em-rgb), .5); }
-.vitals-ah-btn { padding: 8px 14px; border-radius: 8px; border: none; background: var(--em); color: #fff; font-family: var(--sans); font-size: 12.5px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.vitals-ah-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--em); color: #fff; font-family: var(--sans); font-size: 12.5px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+/* After the filled one, or they lose to it: same weight, so the last wins.
+   They sat before it, and Sync, Disconnect and Delete were one green button. */
+.vitals-ah-btn-alt { background: transparent; color: var(--em-text); border-color: rgba(var(--em-rgb), .5); }
+.vitals-ah-btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
 .vitals-ah-btn:disabled { opacity: .6; cursor: default; }
 .vitals-ah-hint { font-family: var(--mono); font-size: var(--fs-floor); color: var(--text-muted); line-height: 1.5; flex: 1; min-width: 160px; }
 #track .vitals-ah-hint { color: rgba(255,255,255,.55); }
@@ -6898,11 +6901,13 @@ html[data-bg-photo] .section.m-hub-wrap .m-hub-hero{ box-shadow:none; padding:12
 }
 .fc-heatmap-inner{position:relative;}
 .fc-month-labels{display:flex;gap:2px;margin-bottom:3px;}
+/* As wide as the cells under it, so a month sits over its own weeks; the
+   word runs on over the blank labels after it. */
 .fc-month-lbl{
-  width:13px;min-width:13px;height:10px;
+  width:11px;min-width:11px;height:1.35em;line-height:1.35;
   font-family:var(--mono);font-size:var(--fs-floor);letter-spacing:.3px;
   color:var(--text-muted);
-  white-space:nowrap;overflow:hidden;
+  white-space:nowrap;overflow:visible;
 }
 .fc-heatmap-grid{display:flex;gap:2px;}
 .fc-heatmap-col{display:flex;flex-direction:column;gap:2px;}
@@ -6988,7 +6993,7 @@ html[data-bg-photo] .section.m-hub-wrap .m-hub-hero{ box-shadow:none; padding:12
 
 /* ── Friend messaging ────────────────────────────────────────────── */
 /* Message button — primary friend action, under the card header. */
-.fc-actions{ margin:12px 0 2px; }
+.fc-actions{ padding:0 16px 14px; }
 .fc-message-btn{
   width:100%; display:inline-flex; align-items:center; justify-content:center; gap:8px;
   position:relative;
@@ -7221,15 +7226,6 @@ html[data-bg-photo] .section.m-hub-wrap .m-hub-hero{ box-shadow:none; padding:12
 }
 
 /* Add-friend specific */
-.add-friend-cap-banner{
-  font-family:var(--body);font-size:12px;line-height:1.5;
-  color:var(--text-mid);
-  background:rgba(var(--em-rgb),.06);
-  border:1px solid rgba(var(--em-rgb),.16);
-  border-radius:9px;
-  padding:10px 12px;
-  margin-bottom:14px;
-}
 .link-btn{
   background:none;border:none;
   color:var(--em-text);font-weight:600;

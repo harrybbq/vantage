@@ -687,7 +687,7 @@ export default function HubOsLayout({
                 visible without scrolling the column past the ledger. Same
                 component as the cream hub, retinted via dark-os overrides
                 on the .fc-* classes in hub-dark.css. */}
-            <FriendsRail userId={userId} onUpgrade={onUpgrade} panelSlot={friendSlot} onFriendCount={setFriendCount} />
+            <FriendsRail userId={userId} panelSlot={friendSlot} onFriendCount={setFriendCount} />
           </div>
         </div>
 

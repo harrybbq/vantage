@@ -153,7 +153,7 @@ function Donut({ cats, ovr, size, stroke, dark, halo = null, prestige = '', meda
           <circle cx="66" cy="66" r={HALO_R} fill="none" stroke="var(--cx-track)" strokeWidth={HALO_W} />
           {halo > 0 && (
             <circle className="cx-hub-halo" cx="66" cy="66" r={HALO_R} fill="none" stroke="var(--cx-gold)" strokeWidth={HALO_W} strokeLinecap="round"
-                    strokeDasharray={`${(HALO_C * Math.min(1, halo)).toFixed(2)} ${HALO_C.toFixed(2)}`}
+                    strokeDasharray={`${(HALO_C * Math.min(1, halo)).toFixed(2)} ${(HALO_C * (1 - Math.min(1, halo))).toFixed(2)}`}
                     strokeDashoffset={(HALO_C / 4).toFixed(2)} />
           )}
         </>}
@@ -169,6 +169,8 @@ function Donut({ cats, ovr, size, stroke, dark, halo = null, prestige = '', meda
 }
 
 // The halo sits outside the category ring (r 52, ~9 wide) in the same 132 box.
+// Dash and gap add up to one turn, as the segments' do: only then does the
+// quarter-turn offset start the arc at 12 o'clock.
 const HALO_R = 63, HALO_W = 2.5, HALO_C = 2 * Math.PI * HALO_R;
 const haloOf = pg => (pg.ready ? 1 : Math.max(0, Math.min(1, (pg.pct || 0) / 100)));
 

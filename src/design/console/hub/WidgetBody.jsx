@@ -26,6 +26,7 @@ import { activeHabits } from '../../../lib/habits/finished';
 import { strikeState } from '../../../lib/habits/strikes';
 import { isCut, current as cutCurrent } from '../../../lib/habits/cutdown';
 import { habitElapsed, cutHeadline } from '../../../lib/habits/progress';
+import { nextReward } from '../../../lib/shop/rewards';
 import { timeAgo } from '../../../utils/helpers';
 import TodayWidget from './TodayWidget';
 import LeagueWidget from './LeagueWidget';
@@ -110,8 +111,7 @@ function CoinsBody({ S, navigate, size }) {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const week = sumSince(now - 7 * 86400000);
   const today = sumSince(d0.getTime());
-  const next = (S.shopItems || []).filter(i => i && Number(i.cost) > coins).sort((a, b) => a.cost - b.cost)[0]
-    || (S.shopItems || []).filter(i => i && Number(i.cost) > 0).sort((a, b) => b.cost - a.cost)[0];
+  const next = nextReward(S.shopItems, coins);
   return (
     <div className="cx-hub-kpi-wrap">
       <div className="cx-hub-kpi">
@@ -121,14 +121,14 @@ function CoinsBody({ S, navigate, size }) {
         </span>
       </div>
       {next && (
-        <button type="button" className="cx-hub-foot-row" onClick={() => navigate?.('shop')}>
-          <span className="cx-muted">Next reward</span>
-          <span className="cx-hub-sp" />
-          <span className="cx-mid cx-hub-ell">{next.name} · <span className="cx-num">{fmt(next.cost)}</span></span>
+        <button type="button" className={`cx-hub-foot-row${size === 'small' ? ' is-two' : ''}`} onClick={() => navigate?.('shop')}>
+          <span className="cx-muted cx-hub-foot-l">Next reward</span>
+          <span className="cx-mid cx-hub-ell">{next.item.name}</span>
+          <span className="cx-mid cx-num cx-hub-nowrap">{fmt(next.cost)}</span>
         </button>
       )}
       {size !== 'small' && next && (
-        <div className="cx-hub-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((coins / next.cost) * 100))}%` }} /></div>
+        <div className="cx-hub-bar" aria-hidden="true"><i style={{ width: `${Math.round(next.share * 100)}%` }} /></div>
       )}
     </div>
   );
