@@ -647,6 +647,12 @@ export function useVisionBoardState(userId) {
         // change the user can no longer see.
         dirtyRef.current = false;
         pendingStateRef.current = null;
+        // And its timer. An effect that writes as the app opens starts a
+        // 1.5 s save of that slim state; left running, it would fire after
+        // the replay below had marked the state unsaved again, be refused
+        // by the slim guard, and say "Not saved, reload to restore your
+        // data" about an edit that was safe and on the screen.
+        clearTimeout(saveTimer.current);
         // Including a "Remove photo" pressed on the optimistic paint —
         // the photo it removed was the cached copy, not a loaded one.
         clearPhotoRef.current = null;
@@ -703,6 +709,9 @@ export function useVisionBoardState(userId) {
             setS(revived);
             dirtyRef.current = true;
             pendingStateRef.current = revived;
+            // Its own save, by the same road as any edit's: the next change
+            // replaces it, and every guard in saveOnce still applies.
+            saveTimer.current = setTimeout(() => runSaveRef.current(revived), 1500);
           } else {
             clearPending(userId);
           }

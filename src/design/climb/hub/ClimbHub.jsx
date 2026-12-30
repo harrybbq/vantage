@@ -54,6 +54,7 @@ import PrestigeRewardsSheet from './PrestigeRewards';
 import RatingCard from './RatingCard';
 import PickSheet, { hasPicks } from './PickSheet';
 import { ratingLines } from './ratingLines';
+import { ratingIsQuiet } from '../../../lib/ratings/quietWeek';
 import { useTick } from './useTick';
 import { useAddBarHole } from './useAddBarHole';
 
@@ -239,7 +240,7 @@ export default function ClimbHub(props) {
       {sheet === 'card' && (
         <Sheet title="Your rating" onClose={close} className="cx-hub-cardsheet" testId="cx-hub-card-sheet" width={480}>
           <div className="cx-uizoom">
-            <RatingCard S={S} visionState={visionState} hub={hub} newRules={NEW_RATING_RULES}
+            <RatingCard S={S} visionState={visionState} hub={hub} newRules={NEW_RATING_RULES} quiet={ratingIsQuiet({ S, createdAt, today })}
                         lines={ratingLines({ S, today, friends: hub.loading ? null : hub.rows, unread: hub.unreadTotal, ate })}
                         next={week?.next || null} open={week?.open || 0} onTick={tick} navigate={navigate}
                         onOpenVisions={() => { close(); onOpenVisions?.(); }} onOpenRatings={openRatings} onOpenRewards={() => setSheet('rewards')} />

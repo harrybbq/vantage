@@ -100,3 +100,10 @@ html[data-design="console"][data-look][data-theme] { --cx-mine: var(--cx-climb);
 @media (prefers-reduced-motion: reduce) {
   html[data-design="console"][data-look] body :is(.cx-wc-day, .cx-wc-fill, .cx-wc-me, .cx-wc-next-t, .cx-wc-next .cx-btn) { transition: none; animation: none; }
 }
+
+/* the first seven days: the card says the rating has started, not the number */
+html[data-design="console"][data-look] .cx-rc-ovr.is-quiet { flex-direction: column; align-items: flex-start; gap: 6px; max-width: 58%; margin: 0; cursor: default; }
+html[data-design="console"][data-look] .cx-rc-ovr.is-quiet b { font-size: clamp(34px, 11cqw, 48px); }
+html[data-design="console"][data-look] .cx-rc-ovr.is-quiet span { font-weight: 500; line-height: 1.35; }
+html[data-design="console"][data-look] .cx-rc-three.is-quiet { cursor: default; }
+html[data-design="console"][data-look] .cx-ap-line { padding: 14px 18px; }

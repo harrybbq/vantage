@@ -11,6 +11,7 @@ import { lazy, Suspense, useState } from 'react';
 import { SCHEMES, applyTheme, resolveEffectiveTheme } from '../../../components/SettingsSection';
 import { requestPaywall } from '../../../lib/paywallBus';
 import { OWNER_SURFACES_IN_BUILD } from '../../../lib/native/ownerSurfaces';
+import BackgroundLine from '../../BackgroundLine';
 import Icon from '../../../components/Icon';
 import { useLooks, OWN, hexOf, nameOf, pairOf } from './useLooks';
 import { usePreview } from './usePreview';
@@ -111,6 +112,7 @@ export default function AppearancePage({ S, update, userId, isMobile }) {
           <h2>Hub card style<small>Earned by prestige</small></h2>
           <CardStyles S={S} update={update} />
         </section>
+        <div className="cx-panel cx-ap-line"><BackgroundLine /></div>
       </div>
 
       {large && (

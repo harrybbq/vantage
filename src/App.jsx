@@ -1285,7 +1285,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         {activeSection === 'settings' && (
           <motion.div key="settings" {...pm}>
             <WidgetBoundary variant="section" name="settings">
-            <DesignSlot use={ConsoleSettings} climb={ClimbSettings} props={sectionProps}>
+            <DesignSlot use={ConsoleSettings} climb={ClimbSettings} props={{ ...sectionProps, savedS: S }}>
             <SettingsSection S={S} update={update} active userId={userId} userEmail={userEmail} onSignOut={handleExplicitSignOut} requestedTab={settingsTab} onOpenLegal={setLegalPage} onOpenPalette={() => setPaletteOpen(true)} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenVisions={() => setVisionsOpen(true)} onOpenSchedule={isOwner ? () => navigate('upgrade') : null} />
             </DesignSlot>
             </WidgetBoundary>
