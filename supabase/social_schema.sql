@@ -147,6 +147,8 @@ create policy "friendships: party delete"
   using (requester_id = auth.uid() or addressee_id = auth.uid());
 
 -- ── 5. Friend cap trigger ───────────────────────────────────
+-- Superseded 2026-12-30: friends are free without limit. Run
+-- friends_uncapped_2026_12.sql after this file; it takes these triggers off.
 -- Free users get 5 accepted friends; Pro/Lifetime get unlimited.
 -- Reads tier from the profiles table — guaranteed to exist for
 -- the row's user(s) because paywall flow inserts on first login.

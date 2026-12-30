@@ -461,7 +461,7 @@ function BreakdownModal({ S, category, onClose, onTakeCheck }) {
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)',
           marginTop: 14, lineHeight: 1.65, letterSpacing: 0.4,
         }}>
-          Points in any category raise your OVR. Your best category counts in full, the next half, then a third, then a quarter.
+          Points in any category raise your OVR. Your best category counts in full, the next half, the last a third.
           Friends see a server-recomputed copy — editing your local data won't change what they see.
         </p>
 

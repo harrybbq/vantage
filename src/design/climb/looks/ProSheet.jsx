@@ -21,7 +21,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { FREE_CAPS } from '../../../hooks/useTierLimits';
 import { useSubscriptionContext } from '../../../context/SubscriptionContext';
-import { FREE_FRIEND_CAP } from '../../../lib/friends/queries';
 import { getOfferings, purchasePackage, restorePurchases, isAvailable as rcIsAvailable } from '../../../lib/billing/revenuecat';
 import { platform as storePlatform } from '../../../lib/billing/manageSubscription';
 import { renewalLine, storeName, yearlySaving, perMonthLine, perDayLine, introLine, introOffer, packagePeriod } from '../../../lib/billing/renewalWording';
@@ -33,7 +32,7 @@ import { tryLook } from '../../../lib/design/tryLook';
 import Icon from '../../../components/Icon';
 import { Sheet, Button } from '../../console/ui';
 import { isPaywallId } from '../../console/sweep/paywallCopy';
-import { proHead, lookAsked, limitRows, staysFree, sideBySide, proQuestions } from './proCopy';
+import { proHead, lookAsked, limitRows, STAYS_FREE, sideBySide, proQuestions } from './proCopy';
 import { useLooks, PRO_LOOKS, nameOf, hexOf, pairOf } from './useLooks';
 import { usePreview } from './usePreview';
 import { useDialog } from './useDialog';
@@ -223,7 +222,7 @@ function Body({ openId, onClose, onManage, onShowToast, onOpenLegal, count = nul
       <table aria-labelledby="cx-pw-limits">
         <thead><tr><th scope="col"><span className="cx-sr">What</span></th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
         <tbody>
-          {limitRows(FREE_CAPS, head.capKey, FREE_FRIEND_CAP).map(r => (
+          {limitRows(FREE_CAPS, head.capKey).map(r => (
             <tr key={r.key} className={r.hit ? 'is-hit' : ''}><th scope="row">{r.label}{r.hit && <small>What you reached</small>}</th><td>{r.free}</td><td>No limit</td></tr>
           ))}
         </tbody>
@@ -249,7 +248,7 @@ function Body({ openId, onClose, onManage, onShowToast, onOpenLegal, count = nul
   const free = (
     <section className="cx-pw-free">
       <h3>What stays free</h3>
-      <ul>{staysFree(FREE_FRIEND_CAP).map(x => <li key={x}><Icon name="check" size={16} strokeWidth={2.6} />{x}</li>)}</ul>
+      <ul>{STAYS_FREE.map(x => <li key={x}><Icon name="check" size={16} strokeWidth={2.6} />{x}</li>)}</ul>
       <p>Rating points and league places are never for sale.</p>
     </section>
   );

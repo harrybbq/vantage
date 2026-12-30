@@ -8,6 +8,8 @@
  */
 
 import { potsNow } from '../savings/pots.js';
+import { orderedTrips } from './timeline.js';
+import { isUpcoming } from './visited.js';
 
 /** Parse the free-text budget field ("£1,200", "1200 eur", "1.2k"). */
 export function parseBudget(text) {
@@ -57,4 +59,23 @@ export function tripSavings(S, trip) {
 /** Goals offered in the trip picker, newest first. */
 export function selectableGoals(S) {
   return [...(S.savings || [])].reverse();
+}
+
+/**
+ * The budgets of the trips still ahead, soonest first. The field is free
+ * text ("£1,200"), so it is read with parseBudget: Number() made every
+ * budget with a pound sign disappear from the Hub's Holidays card.
+ *
+ * `text` is what to show when the amount is not in pounds, as it was
+ * typed; `pounds` says whether it may be added to the others.
+ *   → [{ trip, amount, text, pounds }]
+ */
+export function tripBudgets(holidays, now = new Date()) {
+  return orderedTrips(holidays)
+    .filter(t => isUpcoming(t, now))
+    .map(trip => {
+      const text = String(trip.budget ?? '').trim();
+      return { trip, amount: parseBudget(trip.budget), text, pounds: /£|gbp/i.test(text) || !/[$€¥]|\b[a-z]{3}\b/i.test(text) };
+    })
+    .filter(b => b.amount > 0);
 }

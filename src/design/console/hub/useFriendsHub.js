@@ -29,8 +29,8 @@ import { ask } from '../../../lib/ask';
 
 const POLL_MS = 60_000;
 
-export function useFriendsHub({ userId, hasPro }) {
-  const friends = useFriends(userId, hasPro);
+export function useFriendsHub({ userId }) {
+  const friends = useFriends(userId);
   const mutes = useMutes();
   const { data: board, loading: boardLoading, error: boardError } = useLeaderboard({ scope: 'friends', timeframe: 'alltime' });
 

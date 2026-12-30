@@ -13,7 +13,7 @@
  * (lib/billing/renewalWording.js), and the one exception, the friends'
  * test, is lib/billing/priceTest.js. proCopy.test.mjs pins the wording.
  */
-import { resolveCapKey, compareRows, headline, questions, numberWord } from '../../console/sweep/paywallCopy.js';
+import { resolveCapKey, compareRows, headline, questions } from '../../console/sweep/paywallCopy.js';
 
 const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 /** What they were in the middle of adding: "a sixth", "an eleventh", "another". */
@@ -54,25 +54,28 @@ export function proHead({ openId, caps, hasPro = false, count = null, sale = 'no
 }
 
 const ROWS = [['habits', 'Habits running at once'], ['trackers', 'Trackers'], ['achievements', 'Goals'], ['holidays', 'Trips'], ['links', 'Links on your Hub'], ['shopItems', 'Rewards on your list']];
-/** What free holds against Pro's "No limit", the one they met first at the top. Links and rewards only appear when they are the one. */
-export function limitRows(caps, hitKey, friendCap) {
+/**
+ * What free holds against Pro's "No limit", the one they met first at the
+ * top. Links and rewards only appear when they are the one. Friends are not
+ * here: they are not sold (supabase/friends_uncapped_2026_12.sql).
+ */
+export function limitRows(caps, hitKey) {
   const rows = ROWS.filter(([k]) => caps[k] && (!['links', 'shopItems'].includes(k) || k === hitKey)).map(([key, label]) => ({ key, label, free: caps[key].limit, hit: key === hitKey }));
-  rows.push({ key: 'friends', label: 'Friends', free: friendCap, hit: hitKey === 'friends' });
   return [...rows.filter(r => r.hit), ...rows.filter(r => !r.hit)];
 }
 
 /** Free is never smaller than this says. */
-export const staysFree = friendCap => [
+export const STAYS_FREE = Object.freeze([
   'Every section, both themes, three looks',
-  `${numberWord(friendCap).replace(/^./, c => c.toUpperCase())} friends, messages and the league`,
+  'Friends, messages and the league',
   'Logging food by search or barcode',
   'All of your history, and a copy of it',
-];
+]);
 
-/** The table's rows in the climb's words. The morning brief is left out: this design doesn't show one yet. */
+/** The table's rows in the climb's words. */
 export function sideBySide(caps, hitKey) {
   const WORD = { accents: 'Whole looks', achievements: 'Goals', holidays: 'Trips', shopItems: 'Rewards', links: 'Links', habits: 'Habits running at once' };
-  return compareRows(caps, hitKey).filter(r => r.key !== 'brief').map(r => ({ ...r, label: WORD[r.key] || r.label, pro: r.pro === 'Unlimited' ? 'No limit' : r.pro }));
+  return compareRows(caps, hitKey).map(r => ({ ...r, label: WORD[r.key] || r.label, pro: r.pro === 'Unlimited' ? 'No limit' : r.pro }));
 }
 
 /** The five questions, answered by what the app does today. */

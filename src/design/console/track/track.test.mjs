@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { applyTick, tapValue } from './tick.js';
 import { addTrip, editTrip, deleteTrip, cycleTripStatus, nextStatus, tripFromForm, photoOf } from './trips.js';
 import {
-  monthMatrix, weekDays, mondayOf, rowBands, eventsForDays, billsInRange, trackerCompletion,
+  monthMatrix, weekDays, mondayOf, rowBands, lanesOn, eventsForDays, billsInRange, trackerCompletion,
   itineraryOn, nextTrip, yearMarks, tripHue, visitedSummary, money, cityOf,
 } from './model.js';
 import { getWeekKey } from '../../../utils/helpers.js';
@@ -136,6 +136,13 @@ t('row bands join a span across the days of a week row', () => {
   assert.deepEqual(b4.map(b => [b.from, b.to, b.isStart, b.isEnd]), [[0, 1, false, true]]);
   const b1 = rowBands(weeks[1], layout);    // Lisbon trip 5–9
   assert.deepEqual(b1.map(b => [b.key, b.from, b.to]), [['hol:h1', 0, 4]]);
+});
+
+t('a day leaves room for the bars that cross it, not for the whole week\'s', () => {
+  const bands = [{ lane: 0, from: 3, to: 6 }, { lane: 1, from: 4, to: 6 }, { lane: 2, from: 6, to: 6 }];
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(c => lanesOn(bands, c)), [0, 0, 0, 1, 2, 2, 3]);
+  assert.equal(lanesOn([{ lane: 1, from: 2, to: 3 }], 2), 2, 'a bar in the second lane still needs the first one clear above it');
+  assert.equal(lanesOn([], 0), 0);
 });
 
 t('bills: forward from the stored date, every occurrence in range', () => {

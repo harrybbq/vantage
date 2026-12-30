@@ -263,9 +263,10 @@ export function buildProState(now = Date.now(), seed = 1220) {
     const [label, amount] = earn[i % earn.length];
     coinHistory.push({ type: 'earn', label, amount, ts: now - (i * 2.3 + 0.4) * DAY });
   }
-  coinHistory.splice(5, 0, { type: 'spend', label: 'Bought: Cinema night', amount: 120, ts: now - 12 * DAY });
-  coinHistory.splice(14, 0, { type: 'spend', label: 'Bought: New running socks', amount: 80, ts: now - 31 * DAY });
-  const coins = Math.max(0, coinHistory.reduce((s, c) => s + (c.type === 'earn' ? c.amount : -c.amount), 0));
+  // As the app writes a purchase (src/lib/shop/buy.js): the item's name, and a minus.
+  coinHistory.splice(5, 0, { type: 'spend', label: 'Cinema night', amount: -120, ts: now - 12 * DAY });
+  coinHistory.splice(14, 0, { type: 'spend', label: 'New running socks', amount: -80, ts: now - 31 * DAY });
+  const coins = Math.max(0, coinHistory.reduce((s, c) => s + c.amount, 0));
 
   const nd = (d) => ymd(now + d * DAY);
   // No savings, accounts, plan or bills: Money is the owner's only (2026-12-09).

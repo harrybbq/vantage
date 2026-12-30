@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { aNth, lookAsked, proHead, limitRows, staysFree, sideBySide, proQuestions } from './proCopy.js';
+import { aNth, lookAsked, proHead, limitRows, STAYS_FREE, sideBySide, proQuestions } from './proCopy.js';
 import { meaningfulEvidence } from '../../../lib/state/meaningful.js';
 import { PRICE_TEST, priceTestLine, noteKeep, saidKeep } from '../../../lib/billing/priceTest.js';
 
@@ -24,7 +24,7 @@ for (const sale of ['here', 'apps', 'none']) {
   }
   proQuestions('the App Store', sale !== 'none').forEach(x => everything.push(x.q, x.a));
 }
-everything.push(...staysFree(5));
+everything.push(...STAYS_FREE);
 
 t('it leads with what the person came for', () => {
   const head = (id, more) => proHead({ openId: `paywall:${id}`, caps: CAPS, ...more });
@@ -62,13 +62,16 @@ t('no price, no old names, and none of what this stage leaves out', () => {
 });
 
 t('the limits are the caps the app enforces, the one they hit first', () => {
-  const cap = Number(/export const FREE_FRIEND_CAP = (\d+)/.exec(read('../../../lib/friends/queries.js'))[1]);
-  const rows = limitRows(CAPS, 'trackers', cap);
+  const rows = limitRows(CAPS, 'trackers');
   assert.deepEqual([rows[0].key, rows[0].free, rows[0].hit], ['trackers', CAPS.trackers.limit, true]);
-  assert.equal(rows.find(r => r.key === 'friends').free, cap);
   assert.ok(!rows.some(r => r.key === 'links'));
-  assert.equal(limitRows(CAPS, 'links', cap)[0].key, 'links');
-  assert.match(staysFree(cap)[1], /^Five friends/);
+  assert.equal(limitRows(CAPS, 'links')[0].key, 'links');
+});
+
+t('friends are never sold, and never promised without a limit either', () => {
+  // The free limit of five is gone from the app but stays in the database until the owner runs the file.
+  assert.ok(!limitRows(CAPS, 'friends').some(r => r.key === 'friends'));
+  for (const line of everything) assert.doesNotMatch(line, /(unlimited|no limit|as many|more|five) friends/i, line);
 });
 
 t('the sheet’s "40 a day" is what the server allows', () => {

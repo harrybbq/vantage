@@ -921,8 +921,8 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
         {/* Canvas affordances. On phones the goals tab is the derived
             tree, where you cannot drag a node or tap a line to unlink —
             advertising both would be instructions for a screen that
-            isn't there. The Savings tab keeps its own toolbar anyway. */}
-        {!(isMobile && activeTab === 'goals') && (
+            isn't there. Savings has no board at all. */}
+        {!isMobile && activeTab === 'goals' && (
           <div className="ach-toolbar-hints">
             <span className="ach-hint-pill"><span className="ach-hint-key">Drag</span> move</span>
             <span className="ach-hint-pill"><span className="ach-hint-key">✦</span> connect</span>

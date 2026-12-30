@@ -43,7 +43,7 @@ const ORDER = ['trackers', 'habits', 'achievements', 'shopItems', 'links', 'holi
 
 /**
  * The free-vs-Pro rows. Every numeric cap in FREE_CAPS becomes a row
- * (feature gates like ourApps/generic do not); then the three
+ * (feature gates like ourApps/generic do not); then the
  * customisation lines that aren't caps. Themes are listed as free on
  * both sides on purpose.
  *   [{ key, label, free, pro, hit }]
@@ -68,7 +68,6 @@ export function compareRows(caps, hitKey = null) {
     // Accents: 3 free, 6 more with Pro and a colour of your own. The 6
     // earned by prestige are earned on both sides; Pro never includes them.
     { key: 'accents', label: 'Accent colours', free: '3 + 6 by prestige', pro: '9 + your own, 6 by prestige', hit: false },
-    { key: 'brief', label: "Today's brief", free: '–', pro: 'Every morning', hit: false },
     { key: 'themes', label: 'Themes', free: 'Both', pro: 'Both', hit: false },
   ];
 }
@@ -103,7 +102,7 @@ export function headline(capKey, caps, { hasPro = false, count = null } = {}) {
     if (capKey === 'ourApps') {
       return { tag: 'A Pro extra', title: 'Our Apps are part of Pro', sub: 'Add FloorplanStudio and the rest to your Hub.' };
     }
-    return { tag: 'Vantage Pro', title: 'Room for everything you’re working on', sub: 'No limits on what you track, the Hub your way, your own colours, and a brief to start each day.' };
+    return { tag: 'Vantage Pro', title: 'Room for everything you’re working on', sub: 'No limits on what you track, the Hub your way, and your own colours.' };
   }
   const n = cap.limit;
   if (capKey === 'aiScans') {
@@ -147,7 +146,8 @@ const LIST_ROW = {
  *   [{ key, icon, title, sub, hit }]
  * The iPhone calendar row shows only on iOS, where it exists. Every row
  * is true of the code: limits from FREE_CAPS, the widget set and sizes,
- * the morning brief (useDailyBrief, Pro only), accents (9 + your own).
+ * accents (9 + your own). The morning brief is not here: only classic's
+ * Hub draws it, so only classic's sheet may sell it.
  */
 export function gains(caps, hitKey = null, { platform = 'web' } = {}) {
   const c = caps || {};
@@ -158,7 +158,6 @@ export function gains(caps, hitKey = null, { platform = 'web' } = {}) {
   const rows = [
     { ...limits, hit: ['habits', 'trackers', 'achievements', 'links', 'holidays', 'shopItems'].includes(hitKey) },
     { key: 'widgets', icon: 'layout-grid', title: 'Your Hub, your way', sub: 'Every widget, at any size', hit: ['widgets', 'widgetSizes', 'ourApps'].includes(hitKey) },
-    { key: 'brief', icon: 'sun', title: 'A brief each morning', sub: 'What to focus on, what to watch, one small step', hit: false },
     { key: 'accents', icon: 'palette', title: 'Your colours', sub: 'Nine accents and one of your own', hit: false },
   ];
   if (hitKey === 'aiScans') rows.unshift({ key: 'aiScans', icon: 'camera', title: 'More AI food scans', sub: `A fair daily limit instead of ${c.aiScans?.limit} a week`, hit: true });
@@ -178,7 +177,6 @@ export function questions(store = 'the App Store or Google Play') {
     { q: 'How do I cancel?', a: `Any time, in ${store} under Subscriptions. Settings › Subscription takes you there.` },
     { q: 'Can I get a refund?', a: `Payments go through ${who}, so refunds are theirs to give. You ask them from your purchase history.` },
     { q: 'Does Pro change my rating?', a: 'No. Your rating counts what you do, the same on Free and Pro.' },
-    { q: 'What does the morning brief read?', a: 'Your own logs. It uses AI only after you’ve agreed to AI features; until then it is worked out on your phone. Nothing you log is used for advertising or sold.' },
   ];
 }
 
