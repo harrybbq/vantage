@@ -158,8 +158,8 @@ export default function BackgroundCropModal({ src, onCancel, onConfirm }) {
       {...backdropClose(() => onCancel())}
     >
       {/* The buttons stay put under a body that scrolls (a phone on its side). */}
-      <div className="modal" style={{ maxWidth: Math.max(320, FRAME_W + 56), display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+      <div className="modal has-foot" style={{ maxWidth: Math.max(320, FRAME_W + 56) }}>
+        <div className="modal-scroll">
         <div style={{
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', letterSpacing: 1.6,
           textTransform: 'uppercase', color: 'var(--em-text)', fontWeight: 700,
@@ -238,7 +238,7 @@ export default function BackgroundCropModal({ src, onCancel, onConfirm }) {
         </p>
         </div>
 
-        <div className="modal-actions" style={{ flex: 'none' }}>
+        <div className="modal-actions">
           <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
           <button className="btn btn-primary" disabled={!img} onClick={confirm}>Use this crop</button>
         </div>

@@ -43,9 +43,10 @@ const root = fileURLToPath(new URL('../../..', import.meta.url));
     .replace(/^import .*'react';$/m, 'const useState = v => [v, x => globalThis.__set.push(x)], useEffect = () => {}, useCallback = f => f, useRef = v => ({ current: v });')
     .replace(/^import .*'\.\.\/lib\/supabase';$/m, 'const supabase = globalThis.__db;')
     .replace(/^import .*helpers';$/m, "const getTodayStr = () => '2026-12-30';")
-    .replace(/^import .*bus';$/m, 'const tellFoodDay = (...a) => globalThis.__told.push(a);');
+    .replace(/^import .*bus';$/m, 'const tellFoodDay = (...a) => globalThis.__told.push(a);')
+    .replace(/^import .*daySummary';$/m, 'const refreshDaySummary = id => globalThis.__hub.push(id);');
   let answer; const did = [];
-  globalThis.__set = []; globalThis.__told = [];
+  globalThis.__set = []; globalThis.__told = []; globalThis.__hub = [];
   globalThis.__db = { from: table => {
     const q = { op: 'read' }, chain = new Proxy({}, { get: (_, k) => k === 'then'
       ? (res, rej) => { did.push(`${q.op} ${table}`); return Promise.resolve(q.op === 'read' ? answer : { data: { ok: 1 } }).then(res, rej); }
@@ -54,14 +55,16 @@ const root = fileURLToPath(new URL('../../..', import.meta.url));
   } };
   const { useNutrition } = await import('data:text/javascript,' + encodeURIComponent(source));
   const { recalcSummary } = useNutrition('u1', '2026-12-30');
-  const run = async a => { answer = a; did.length = 0; globalThis.__set.length = 0; globalThis.__told.length = 0; await recalcSummary('2026-12-30'); return [...did]; };
+  const run = async a => { answer = a; did.length = 0; globalThis.__set.length = 0; globalThis.__told.length = 0; globalThis.__hub.length = 0; await recalcSummary('2026-12-30'); return [...did]; };
 
   eq(await run({ data: null, error: { message: 'Failed to fetch' } }), ['read nutrition_log'], 'a failed read deletes nothing');
   eq([globalThis.__set.length, globalThis.__told.length], [0, 0], 'leaves the page as it was, and does not tell Health the day is empty');
   eq(await run({ data: [], error: null }), ['read nutrition_log', 'delete nutrition_daily_summary'], 'a day that really is empty loses its summary');
   eq(globalThis.__told, [['2026-12-30', 0]]);
+  eq(globalThis.__hub, ['u1'], 'and the Hub forgets the copy of the day it kept');
   eq(await run({ data: [{ calories: 300 }, { calories: 200 }], error: null }), ['read nutrition_log', 'upsert nutrition_daily_summary']);
   eq(globalThis.__told, [['2026-12-30', 2]]);
+  eq(globalThis.__hub, ['u1'], 'the Hub reads a logged day again');
 }
 
 console.log(`food writers: ${n} checks passed`);

@@ -106,6 +106,7 @@ html[data-design="console"] :is(.modal-overlay .modal:not(.upg-sheet), .cx-hub-r
   letter-spacing: normal !important;
   font-style: normal !important;
 }
+html[data-design="console"] .cx-hub-ratings .ratings-ledger-eyebrow { color: var(--cx-mid); }   /* a sentence now, so an ink it can be read in under every accent */
 html[data-design="console"] .cx-hub-ratings .ratings-donut-ovr { font-size: 36px; font-weight: 600; }   /* Space Grotesk is wider than the serif it replaces */
 html[data-design="console"] .modal-overlay .modal:not(.upg-sheet) :is(h3, .handle-claim-title) {
   font: 600 var(--cx-fs-22)/var(--cx-lh-22) var(--cx-display); color: var(--cx-text);

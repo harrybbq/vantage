@@ -417,13 +417,11 @@ html[data-theme="dark-os"] .fc-request-via { color: var(--em-light); }
 
 /* ── Report sheet (ReportFriendModal) — item 110 ──────────────────────
    Eleven reasons, a help line and a text box can outgrow a phone: the
-   sheet caps its height and scrolls inside, so the backdrop stays
-   tappable. Signposts are plain, solid and readable — never a toast. */
+   sheet caps its height so the backdrop stays tappable, the reasons
+   scroll and Submit stays in view (.modal.has-foot, index.css). Signposts are plain, solid and readable — never a toast. */
 .report-modal {
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .report-modal .report-reason-chip { font-size: 13px; color: var(--text-mid); }
 .report-modal .report-reason-chip.selected { color: var(--em-text); }

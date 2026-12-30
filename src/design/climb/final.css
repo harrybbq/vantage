@@ -100,6 +100,8 @@ html[data-design="console"][data-look] body {
   /* chosen, and there to be chosen: classic wrote white on its accent, and a grey, and both are too faint on a look's own colours */
   .modal-overlay .modal .hol-modal-tab { color: var(--cx-mid); border: 0; background: var(--cx-s1); border-radius: 10px; min-height: 44px; }
   .modal-overlay .modal .hol-modal-tab.is-active { background: var(--cx-s3); color: var(--cx-text); box-shadow: inset 0 0 0 2px var(--cx-text); }
+  .modal-overlay .modal [aria-labelledby="also-counts-for"] button { background: var(--cx-s1) !important; border: 0 !important; border-radius: 10px !important; color: var(--cx-text) !important; }
+  .modal-overlay .modal [aria-labelledby="also-counts-for"] button[aria-pressed="true"] { background: var(--cx-s3) !important; box-shadow: inset 0 0 0 2px var(--cx-text); }
   .modal-overlay .modal .report-reason-chip { background: var(--cx-s2); border-color: transparent; color: var(--cx-text); border-radius: 10px; min-height: 40px; }
   .modal-overlay .modal .report-reason-chip.selected { background: var(--cx-s3); color: var(--cx-text); border-color: var(--cx-text); }
 }
@@ -109,6 +111,7 @@ html[data-design="console"][data-look] body .cx-hub-ratings {
   .ratings-ledger { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
   .ratings-ledger * { font-family: var(--cx-sans) !important; letter-spacing: 0 !important; text-transform: none !important; font-style: normal !important; text-shadow: none !important; }
   .ratings-ledger-head { border: 0 !important; padding: 0 0 6px !important; } .ratings-ledger-eyebrow { font: 400 15px/21px var(--cx-sans) !important; color: var(--cx-mid) !important; }
+  .prestige-up-cta { min-height: 48px; border: 0; border-radius: 12px; background: var(--cx-go); color: var(--cx-on-go); font: 600 16px/22px var(--cx-sans) !important; }
   .ratings-ledger-donut-wrap > :not(.prestige-up-cta) { display: none !important; } .ratings-ledger-donut-wrap { min-height: 0 !important; margin: 0 !important; padding: 0 !important; }
   .ratings-ledger-legend { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; } .ratings-legend-row { display: flex !important; align-items: center; gap: 12px; min-height: 58px; padding: 8px 16px !important; border: 0 !important; border-radius: 14px; background: var(--cx-s1) !important; color: var(--cx-text) !important; }
   .ratings-legend-idx, .ratings-legend-chip { display: none !important; } .ratings-legend-label { font: 600 17px/23px var(--cx-display) !important; color: var(--cx-text) !important; } .ratings-legend-share { margin-left: auto; font: 400 14px/20px var(--cx-sans) !important; color: var(--cx-muted) !important; } .ratings-legend-share::after { content: ' of your rating'; } .ratings-legend-score { min-width: 40px; text-align: right; font: 600 26px/30px var(--cx-display) !important; color: var(--cx-text) !important; }

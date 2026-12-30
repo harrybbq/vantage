@@ -87,10 +87,11 @@ export default function VitalsEntryModal({ S, update, onClose }) {
   return (
     <Overlay>
     <div className="modal-overlay open" {...backdropClose(onClose)}>
-      <div className="modal tv-entry" style={{ maxWidth: 420 }}>
+      <div className="modal has-foot tv-entry" style={{ maxWidth: 420 }}>
         <div className="tv-entry-eyebrow">{isToday ? 'Today' : 'Backfilling'}</div>
         <h3 className="tv-entry-title">Enter readings</h3>
 
+        <div className="modal-scroll">
         <div className="tv-entry-date">
           <button type="button" className="tv-entry-step" onClick={() => shift(-1)}
                   aria-label="Previous day">‹</button>
@@ -114,12 +115,13 @@ export default function VitalsEntryModal({ S, update, onClose }) {
           </label>
         ))}
 
-        {error && <div className="tv-entry-error">{error}</div>}
-
         <p className="tv-note">
           HRV, WHOOP Recovery or Oura Readiness, strain and burn come from WHOOP or Oura —
           typing over a synced reading would lose it, so they are not offered here.
         </p>
+        </div>
+
+        {error && <div className="tv-entry-error">{error}</div>}
 
         <div className="tv-entry-actions">
           <button type="button" className="btn btn-sm" onClick={onClose}>Cancel</button>

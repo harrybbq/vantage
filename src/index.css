@@ -557,6 +557,11 @@ nav:hover .nav-tab-label{opacity:1;}
 .fg input[type="color"]{height:44px;padding:4px;cursor:pointer;}
 .fg input:hover,.fg select:hover,.fg textarea:hover{border-color:var(--accent-line);}
 .fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--em);background:#fff;box-shadow:0 0 0 3px rgba(var(--em-rgb),.12);}
+/* A form taller than the phone: what you fill in scrolls, its buttons stay in view.
+   .modal.has-foot > (title) + .modal-scroll + (error, buttons). */
+.modal.has-foot{display:flex;flex-direction:column;overflow:hidden;}
+.modal.has-foot > *{flex:none;}
+.modal.has-foot > .modal-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px;}
 .modal-actions{display:flex;gap:10px;margin-top:22px;}
 .modal-actions .btn{flex:1;}
 .modal-actions .btn:disabled{opacity:.45;cursor:not-allowed;}
