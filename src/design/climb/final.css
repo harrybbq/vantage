@@ -18,62 +18,24 @@ html[data-design="console"][data-look] body {
   .cx-vb-lane > i { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 1.6px; background: var(--cx-climb); }
   .cx-vb-lane > i.is-now { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 3.4px; background: var(--cx-text); }
 }
-html[data-design="console"][data-look] body {
-  .cx-hub-take-card .cx-fs { gap: 10px; } .cx-hub-take-card .cx-hub-fc { border: 0; padding: 8px 0 0; background: none; }
+html[data-design="console"][data-look] body { .cx-hub-take-card .cx-hub-fc { border: 0; padding: 8px 0 0; background: none; }
 }
 html[data-design="console"][data-look] body {
   /* ── the calendar's day, as a flight ── */
-  .cx-cal .cx-cal-level { align-items: end; margin-top: -26px; } .cx-cal .cx-cal-lead.is-small .cx-cal-level { margin-top: -48px; }
-  .cx-cal .cx-cal-level button { border-radius: 9px 0 0 0; }
-  .cx-cal .cx-cal-level > li:last-child button { border-radius: 9px 0 0 0; }
-  .cx-cal .cx-cal-sky { min-height: 92px; box-sizing: border-box; } .cx-cal .is-small .cx-cal-sky { min-height: 78px; }
   /* its trackers, on the Hub's row */
-  .cx-cal-trk:not(#cx-id) { padding: 14px 16px 6px; } .cx-cal-trk:not(#cx-id) header { padding: 0 0 6px; }
-  .cx-cal-trk:not(#cx-id) .cx-td { background: none; border-radius: 0; grid-template-columns: minmax(0, 1fr) 112px 28px; gap: 0 14px; }
-  .cx-cal-trk:not(#cx-id) .cx-td.is-soon { background: var(--cx-s3); border-radius: 11px; }
-  .cx-cal-trk:not(#cx-id) .cx-td-list { margin: 0; }
-  .cx-cal-trk .cx-cal-typed { border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; }
-  .cx-cal-trk .cx-cal-amt { grid-column: 1 / -1; }
-  .cx-cal-trk.is-ahead .cx-td { grid-template-columns: minmax(0, 1fr) auto !important; min-height: 42px !important; } .cx-cal-trk.is-ahead .cx-td-day { grid-column: 2; } .cx-cal-trk.is-ahead .cx-td-nm { color: var(--cx-text); }
 }
-html[data-design="console"][data-look] body .cx-rwc-sky .cx-rwc-paid { display: inline-flex; align-items: center; gap: 3px; } html[data-design="console"][data-look] .cx-rwc-sky .cx-rwc-paid svg { flex: none; }
 /* the step on your own face stands at the page's right margin, never past it */
 html[data-design="console"][data-look] body .cx-shell-avatar .cx-pstep { right: -4px; bottom: -4px; } html[data-design="console"][data-look] body .cx-shell-avatar:has(.cx-pstep) { margin-right: 4px; } html[data-design="console"][data-look] body .cx-pk-mr .cx-pstep { right: -4px; bottom: -4px; }
 html[data-design="console"][data-look] body {
   .cx-rc-pt { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 15px; }
   /* ── League: the top of the ten is the second colour, the next one wears the light edge ── */
   /* the next one is the one to aim for: halfway to a climbed step, under the full lid. What lies beyond it is quiet. */
-  .cx-lgc-flight .cx-wc-day.is-nxt { background: color-mix(in srgb, var(--cxd-climb) 22%, var(--cxd-ahead)); box-shadow: inset 0 9px 0 var(--cxd-text), inset 3px 0 0 var(--cxd-text); justify-content: space-between; padding: 15px 8px 6px 11px; color: var(--cx-text); }
-  .cx-lgc-flight .is-nxt :is(.cx-lgc-nx, .cx-wc-d) { color: var(--cxd-text); font-weight: 700; }
-  .cx-lgc-flight .cx-wc-day.is-far { background: color-mix(in srgb, var(--cx-ahead) 34%, var(--cx-hero)); }
-  .cx-lgc-flight .cx-wc-day.is-top.is-ahead { background: var(--cx-step); color: #fff; }
-  @media (min-width: 769px) { .cx-lgc .cx-lgc-flight { grid-template-columns: repeat(9, minmax(0, 1fr)) minmax(0, 1.32fr); } .cx-lgc-flight .cx-wc-day.is-top { padding-right: 10px; } }
   /* the group's foot: what it added up to, then, under a rule, the two things you rarely need, one at each side */
-  .cx-lgw-links { display: flex; justify-content: space-between; gap: 12px 28px; margin-top: 12px; border-top: 1px solid var(--cx-rule); } .cx-lgw-links .cx-lgw-link { min-height: 44px; font-size: 14px; line-height: 20px; }
-  .cx-sweep-groups .grp-members { padding-bottom: 6px; } .cx-sweep-groups .grp-mrow { row-gap: 5px; }
   .cx-dt-order { margin: 0 0 -4px; font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-muted); }
-  .cx-lgc-nx small { display: block; font: 500 13px/17px var(--cx-sans); }
-  @media (max-width: 768px) {
-    .cx-lgc-flight .cx-wc-day.is-nxt { padding: 16px 8px 8px 12px !important; }
-    .cx-lgc-flight .cx-wc-day.is-top { justify-content: space-between !important; padding: 17px 8px 8px 12px !important; }
-    .cx-lgc-flight .cx-wc-day.is-gap { margin-left: 9px; }
-  }
 }
 html[data-design="console"][data-look] body {
-  .cx-rwc-n small { text-wrap: balance; }
   /* ── Vitals on a phone: three readings at a readable size, and the row slides ── */
-  .cx-vb2.is-phone .cx-vb2-field { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-  .cx-vb2.is-phone .cx-vb2-field > .cx-vb2-shelf { display: none; }
-  .cx-vb2.is-phone .cx-vb2-col { flex: 0 0 31%; scroll-snap-align: start; padding-bottom: 14px; }
-  .cx-vb2.is-phone .cx-vb2-col::before { content: ''; position: absolute; left: 0; right: 0; top: calc(116px * .26); height: calc(116px * .48); background: var(--cxd-ahead); }
-  .cx-vb2.is-phone .cx-vb2-sky { height: 116px; margin: 0 12px 0 16px; }
-  .cx-vb2.is-phone .cx-vb2-sky > i { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 2px; } .cx-vb2.is-phone .cx-vb2-sky > i.is-today { width: 23px; height: 23px; margin: -11.5px 0 0 -17px; border-radius: 5.5px; box-shadow: 0 0 0 3px var(--cxd-ahead); }
-  .cx-vb2.is-phone :is(.cx-vb2-k, .cx-vb2-v, .cx-vb2-w) { margin-left: 16px; margin-right: 6px; } .cx-vb2.is-phone .cx-vb2-k { font-size: 15px; line-height: 20px; } .cx-vb2.is-phone .cx-vb2-v { gap: 4px; } .cx-vb2.is-phone .cx-vb2-v b { font-size: 34px; line-height: 38px; } .cx-vb2.is-phone .cx-vb2-v small { font-size: 14px; line-height: 18px; } .cx-vb2.is-phone .cx-vb2-w { font-size: 15px; line-height: 20px; }
-  .cx-vb2.is-phone .cx-vb2-col::after { left: 16px; right: 16px; }
-  .cx-vb2 .cx-vb2-say .is-bad { color: var(--cx-text); font-weight: 500; }
 }
-html[data-design="console"][data-look] body .cx-vb2.is-phone .cx-vb2-field { padding-top: 14px; margin-top: -4px; } 
-html[data-design="console"][data-look] body .cx-vb2.is-phone .cx-vb2-col::before { top: calc(116px * .26); }
 html[data-design="console"][data-look] body {
   /* ── trying a look: a strip, not a card ── */
   .cx-try.at-phone { left: 0; right: 0; bottom: calc(var(--cx-shell-tab-h) + var(--cx-shell-tab-pad)); padding: 7px 14px 7px 16px; border-radius: 0; box-shadow: none; gap: 8px; }
@@ -187,8 +149,6 @@ html[data-design="console"][data-look] body {
   .is-next :is(.cx-hub-rw-at, .cx-hub-rw-kind, .cx-hub-rw-d, small), .cx-hub-cs-opt.is-on .cx-hub-cs-hint { color: var(--cx-text) !important; }
   .cx-hub-rw .cx-dt-pr, .cx-hub-rw-pv, .cx-hub-rw li { opacity: 1 !important; }
   .cx-hub-fr.is-on .cx-hub-fr-st { color: var(--cx-text); }
-  .lfp-btn-acc { background: var(--cx-go) !important; color: var(--cx-on-go) !important; }
-  .lfp-mark span, .cx-ff-row > div > span { text-shadow: none; } .lfp-mark > div, .cx-ff-row > div:first-child:has(> span:only-child) { background: var(--cx-s3) !important; } .lfp-mark > div > span, .cx-ff-row > div:first-child > span:only-child { color: var(--cx-text) !important; }
   .cx-sweep-classic-settings .m-profile-btn-danger { color: var(--cx-danger) !important; border-color: var(--cx-danger) !important; }
   .settings-group-danger button { background: none !important; } .settings-group-danger button, .settings-group-danger button span { color: var(--cx-danger) !important; }
   .cx-sweep-classic-settings :is(.tp-level-red, .tp-level-amber, .tp-level-green, .tp-level).is-active { color: var(--cx-text) !important; background: var(--cx-s3) !important; box-shadow: inset 0 0 0 2px var(--cx-text); } .tp-level { color: var(--cx-mid) !important; }
@@ -198,16 +158,14 @@ html[data-design="console"][data-look] body {
 }
 
 html[data-design="console"][data-look] body .cx-btn--primary:hover:not(:disabled) { background: var(--cx-go); color: var(--cx-on-go); }
-html[data-design="console"][data-look] body .cx-vb2.is-phone .cx-vb2-col::before { left: -1px; }
 
 /* ── logging food on a desktop: the old panel, in the design's type and colours ── */
 html[data-design="console"][data-look] body .lfp {
   --mono: var(--cx-sans); --display: var(--cx-display); --lf-base: var(--cx-s1); --lf-raised: var(--cx-s1); --lf-over: var(--cx-bg); --lf-deep: var(--cx-s2); --lf-dim: var(--cx-muted); --lf-accInk: var(--cx-on-go); --lf-accSoft: var(--cx-s3); --lf-gold: var(--cx-gold); --lf-track: var(--cx-track); --lf-ink: var(--cx-text); --lf-ink2: var(--cx-mid); --lf-muted: var(--cx-muted); --lf-hair: var(--cx-rule); --lf-hair2: var(--cx-s3); --lf-acc: var(--cx-text); 
   background: var(--cx-bg) !important; border: 0 !important; color: var(--cx-text);
 }
-html[data-design="console"][data-look] body .lfp input { background: transparent !important; } html[data-design="console"][data-look] body .lfp .lfp-search { background: var(--cx-s2) !important; border-color: transparent !important; } html[data-design="console"][data-look] body .lfp .lfp-search:focus-within { box-shadow: 0 0 0 2px var(--cx-text); }
+html[data-design="console"][data-look] body .lfp input { background: transparent !important; }
 html[data-design="console"][data-look] body [class^="lfp"], html[data-design="console"][data-look] body [class*=" lfp"] { font-family: var(--cx-sans) !important; letter-spacing: 0 !important; text-transform: none !important; }
 
 html[data-design="console"][data-look] body .cx-rc-flight .is-top .cx-wc-up { display: flex; flex-direction: column; align-items: center; gap: 5px; align-self: stretch; margin: 0 -7px 0 -5px; }
 html[data-design="console"][data-look] body .cx-shell-coins-today.is-down { color: var(--cx-muted); }
-html[data-design="console"][data-look] body :is(.cx-tripx, .cx-track-hero, body) .cx-track-cover-ov { background: linear-gradient(180deg, rgba(8, 8, 10, .06) 24%, rgba(8, 8, 10, .6) 56%, rgba(8, 8, 10, .8)); }
