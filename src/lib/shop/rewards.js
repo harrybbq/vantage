@@ -100,3 +100,17 @@ export function rewardGroups(items, coins, { requireCoins = true, category = 'al
 
   return { now, saving, bought, wanted: open.length };
 }
+
+/**
+ * The one reward the Hub's Coins card names: the wanted thing the coins
+ * reach next, or, when they already cover every wanted thing that has a
+ * price, the dearest of them. Null when nothing wanted has a price.
+ *
+ * @returns {{ item, cost, share } | null}   share: 0 to 1 of the way there
+ */
+export function nextReward(items, coins) {
+  const { now, saving } = rewardGroups(items, coins, { sort: 'coins' });
+  if (saving.length) return { item: saving[0].item, cost: saving[0].cost, share: saving[0].share };
+  const top = now[now.length - 1];
+  return top && top.cost > 0 ? { item: top.item, cost: top.cost, share: 1 } : null;
+}
