@@ -86,6 +86,12 @@ function person(n) {
 }
 const N = Number(process.env.PEOPLE || 240);
 const people = Array.from({ length: N }, (_, i) => person(i + 1));
+// One the dice rarely throw: the only thing done each day is a step tracker
+// its own lower bar ticked, from the phone's count, with nothing burned.
+{
+  const days = Array.from({ length: 60 }, (_, i) => addDays(TODAY, -i)), all = v => Object.fromEntries(days.map(d => [d, v]));
+  people[0].S = { trackers: [{ id: 't1', name: WORDS, type: 'boolean', category: 'fitness', auto: { source: 'steps', threshold: 9000 } }], logs: all({ t1: true }), logsAuto: all({ t1: 'steps' }), burnLog: all([{ id: 'ah-steps', label: '9,500 steps', kcal: 0 }]) };
+}
 
 /* ── Their rows in the other tables, and what each should come back as ── */
 const q = v => (v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`), iso = t => new Date(t).toISOString();

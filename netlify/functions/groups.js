@@ -28,6 +28,7 @@ const { screenImage, parseDataUrl } = require('../lib/imageModeration');
 const { withinDailyAiCap, overDailyCap } = require('../lib/aiQuota');
 const { checkPublicText } = require('../lib/nameFilter');
 const { suspendedIds } = require('../lib/suspended');
+const { stepColumn } = require('../lib/ratingStep');
 const {
   MAX_SEATS, DIVISIONS, sb, fetchBaselines, memberScore, groupScore, groupSplit, rankGroups,
   divisionName, weekStartDate, COIN_AWARD, handOverGroup,
@@ -102,7 +103,7 @@ async function membersOf(groupId, env, viewerId = null) {
   if (!ids.length) return [];
 
   const pRes = await sb(env.supabaseUrl, env.serviceKey,
-    `/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,handle,display_name,avatar_url,ratings,ratings_ovr,prestige,prestiged_at`);
+    `/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,handle,display_name,avatar_url,ratings,ratings_ovr,prestige,prestiged_at${await stepColumn(env)}`);
   const profiles = pRes.ok ? await pRes.json() : [];
   const byId = new Map(profiles.map(p => [p.id, p]));
   const baselines = await fetchBaselines(ids, env);
@@ -149,7 +150,7 @@ async function divisionStandings(division, env) {
   let byId = new Map(), baselines = new Map();
   if (ids.length) {
     const pRes = await sb(env.supabaseUrl, env.serviceKey,
-      `/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,handle,display_name,ratings_ovr,prestiged_at`);
+      `/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,handle,display_name,ratings_ovr,prestiged_at${await stepColumn(env)}`);
     byId = new Map((pRes.ok ? await pRes.json() : []).map(p => [p.id, p]));
     baselines = await fetchBaselines(ids, env);
   }

@@ -14,8 +14,9 @@
  * over. Growth is the only thing here that costs effort this week.
  *
  * A member with no growth contributes zero. Never a negative: OVR can
- * fall (tracker density is a 30-day window, so a fortnight off shows),
- * and a group turning on someone for that is the opposite of the point.
+ * still fall (a tracker deleted takes its category with it, a friend
+ * removed takes their days), and a group turning on someone for that is
+ * the opposite of the point.
  *
  * ── The baseline ─────────────────────────────────────────────────────
  * "Their OVR on Monday" is the earliest rating_snapshots row on or after
@@ -31,7 +32,7 @@
 
 const { inChunks } = require('./pgPage');
 const { serviceKeyHeaders } = require('./sbKeys');
-const { climbSince, sinceEpoch } = require('./ratingsEpoch');
+const { climbSince, steppedSince, sinceEpoch } = require('./ratingsEpoch');
 
 const DIVISIONS = [
   { num: 1,  name: 'Obsidian' },
@@ -175,9 +176,11 @@ function joinedByWeekStart(joinedAt, from = weekStart()) {
  * `split` is the same subtraction per category, which is what lets the
  * group card say where its week came from. Those four do NOT sum to the
  * OVR climb — OVR weights your best category in full and the rest less
- * (src/lib/ratings/derive.js) — so the card labels them as category
+ * (src/lib/ratings/rules.js) — so the card labels them as category
  * points. A member who prestiged this week shows no category split:
- * their categories restarted too.
+ * their categories restarted too. Nor does one whose numbers moved to the
+ * new rules this week (`profile.step`): most of the difference is the
+ * ruler, and there is no telling which part.
  */
 function memberScore(profile, baseline, joinedAt = null, from = weekStart()) {
   const current = profile?.ratings_ovr;
@@ -186,10 +189,11 @@ function memberScore(profile, baseline, joinedAt = null, from = weekStart()) {
     return { climb: null, counted: 0, split: { brain: 0, finance: 0, fitness: 0, social: 0 } };
   }
   // Across a prestige: the climb to 99 plus the climb since (ratingsEpoch.js).
-  const climb = Math.max(0, climbSince(current, baseOvr, profile?.prestiged_at, baseline?.snapshotted_at));
+  // The size of the step when the rules changed is no climb of theirs.
+  const climb = Math.max(0, climbSince(current, baseOvr, profile?.prestiged_at, baseline?.snapshotted_at, profile?.step));
   const split = { finance: 0 };   // retired category, shape kept for older apps
   const p = Date.parse(profile?.prestiged_at || ''), t = Date.parse(baseline?.snapshotted_at || '');
-  const prestigedSince = Number.isFinite(p) && Number.isFinite(t) && p > t;
+  const prestigedSince = (Number.isFinite(p) && Number.isFinite(t) && p > t) || steppedSince(profile?.step, baseline?.snapshotted_at);
   for (const c of CATEGORIES) {
     const now = profile?.ratings?.[c];
     const then = baseline?.[c];

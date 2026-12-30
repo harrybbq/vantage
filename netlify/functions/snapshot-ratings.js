@@ -19,8 +19,7 @@
 const sbKeys = require('../lib/sbKeys');
 const { requireScheduler, hasCronSecret } = require('../lib/cronAuth');
 const { chunk } = require('../lib/pgPage');
-const { refreshOldFormula } = require('../lib/recompute');
-const { oldFormula } = require('../lib/ratingsEpoch');
+const { refreshOldFormula, needRefresh } = require('../lib/recompute');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -95,12 +94,15 @@ exports.handler = async (event) => {
 
     // A snapshot is the baseline a league week is measured from, so it
     // must be on the current formula: recompute anyone still carrying a
-    // rating from before the last change, and skip (not snapshot) those
-    // that could not be — a stale baseline is a fake climb next week.
-    if (candidates.some(p => oldFormula(p.ratings_computed_at))) {
-      await refreshOldFormula(candidates, { supabaseUrl, serviceKey }, 200);
-      const before = candidates.length;
-      candidates = candidates.filter(p => !oldFormula(p.ratings_computed_at));
+    // rating from before the last change (this is also what moves an
+    // account nobody has opened over to the new rules, the night after
+    // they come in), and skip (not snapshot) those that could not be — a
+    // stale baseline is a fake climb next week.
+    const env = { supabaseUrl, serviceKey };
+    if ((await needRefresh(candidates, env)).length) {
+      await refreshOldFormula(candidates, env, 200);
+      const before = candidates.length, left = new Set(await needRefresh(candidates, env));
+      candidates = candidates.filter(p => !left.has(p));
       skipped += before - candidates.length;
     }
 

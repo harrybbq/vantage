@@ -135,14 +135,15 @@ export const DEFAULT_STATE = {
   // Free for all users — Pro differentiation on mobile lives here
   // (more widgets unlocked) rather than via a separate layout.
   mobileWidgets: [],
-  // ── Ranked categories (FEATURE 5 Sprint 3) ───────────────────────
-  // Brain / Finance / Fitness / Social each 1-99, plus a 1-99 OVR
-  // composite. Cached here after each derive; canonical truth for
+  // ── The rating (FEATURE 5 Sprint 3; rules of 2026-12-30) ─────────
+  // Track, Health and Social each 1-99 under their old ids (brain,
+  // fitness, social: lib/ratings/names.js), plus a 1-99 OVR; `finance`
+  // is retired and reads 1. Cached here after each derive; canonical truth for
   // friend display lives server-side (profiles.ratings, recomputed
   // by netlify/functions/recompute-ratings). See feature_playbook.md
   // F5 Sprint 3 for the full algorithm + anti-gaming rules.
   //
-  // Last derived snapshot. Recomputed by src/lib/ratings/derive.js
+  // Last derived snapshot. Recomputed by src/lib/ratings/rules.js
   // on a debounce after relevant state changes.
   ratings: {
     brain:   1,
@@ -166,6 +167,11 @@ export const DEFAULT_STATE = {
   // can't see for itself: { friends, macroDays, createdAt } (lib/ratings/
   // derive ratingCtx). null until the first server recompute answers.
   ratingInputs: null,
+  // Where this climb started and the dates the rating counts that live in
+  // tables: { v, from, start, extra, food, friends, weeks, two } (lib/
+  // ratings/rules.js). The server's (profiles.rating_climb), cached. null =
+  // it has not said the new rules are on; the old ones answer.
+  ratingClimb: null,
   // Result of the most-recent IQ self-check (F5 Sprint 4). Optional;
   // null means the user hasn't taken it. testVersion lets us migrate
   // the test bank later without invalidating old scores silently.

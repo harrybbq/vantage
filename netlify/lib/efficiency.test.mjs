@@ -157,6 +157,9 @@ function makeSupabase({ cacheTable = true } = {}) {
     if (path === '/rest/v1/profiles') {
       const sel = q.get('select') || '';
       if (q.get('suspended_at')) { log.push('suspended'); return jsonRes([]); }
+      // Is rating_climb_2026_12.sql in? Not here. Asked once a minute at most
+      // (ratingStep.js), and for good once it is, so no view below pays for it.
+      if (sel === 'rating_climb') { log.push('probe'); return jsonRes({ code: '42703' }, { status: 400 }); }
       if (q.get('lifetime_rating')) {
         log.push('rankcount');
         const gt = Number(q.get('lifetime_rating').replace('gt.', ''));

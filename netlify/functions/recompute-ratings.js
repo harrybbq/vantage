@@ -6,10 +6,11 @@
  * — NOT a user's claimed S.ratings — so this function is the
  * single source of truth for what friends see.
  *
- * Rating math lives in netlify/lib/recompute.js (server-side mirror of
- * src/lib/ratings/derive.js — keep them in lockstep; see
- * docs/RANKING_SYSTEM.md). This file is just the auth + rate-limit
- * wrapper that exposes recomputeUser() to the JWT-bearing client.
+ * The sum is in netlify/lib/recompute.js, which runs the app's own rules
+ * (src/lib/ratings/rules.js; docs/RANKING_SYSTEM.md). This file is just
+ * the auth + rate-limit wrapper that exposes recomputeUser() to the
+ * JWT-bearing client. `climb` in the answer is what the app needs to do
+ * the same sum; null means the new rules are not on yet.
  */
 
 const sbKeys = require('../lib/sbKeys');
@@ -67,11 +68,11 @@ exports.handler = async (event) => {
   if (!userId) return { statusCode: 401, headers: CORS, body: JSON.stringify({ error: 'no user id' }) };
 
   try {
-    // created_at from the verified auth user floors and caps the day
-    // keys the rating counts (see netlify/lib/recompute.js dayWindow).
-    const { ratings, computedAt, prestige, baseline, inputs } = await recomputeUser(
-      userId, { supabaseUrl, serviceKey }, { createdAt: user?.created_at || null });
-    return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true, ratings, computedAt, prestige, baseline, inputs }) };
+    // created_at from the verified auth user: nothing dated before the
+    // account counts. `own`: this is the person's app, so they are here now.
+    const { ratings, computedAt, prestige, baseline, inputs, climb } = await recomputeUser(
+      userId, { supabaseUrl, serviceKey }, { createdAt: user?.created_at || null, own: true });
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true, ratings, computedAt, prestige, baseline, inputs, climb }) };
   } catch (e) {
     console.error('recompute-ratings failed', e?.message);
     return { statusCode: 500, headers: CORS, body: JSON.stringify({ error: 'recompute failed' }) };

@@ -40,6 +40,7 @@
 const { pauseGate } = require('../killSwitch');
 const sbKeys = require('../sbKeys');
 const { recomputeUser, refreshOldFormula } = require('../recompute');
+const { stepColumn } = require('../ratingStep');
 const { suspendedIds } = require('../suspended');
 const { inChunks } = require('../pgPage');
 const { createSharedCache, pgCacheStore } = require('../sharedCache');
@@ -53,9 +54,10 @@ const CORS = {
 const STALE_MS = 24 * 60 * 60 * 1000;
 const SNAPSHOT_MIN_AGE_MS = 6 * 24 * 60 * 60 * 1000; // ≥6 days = "weekly"
 
-// Snapshots from before the last formula change are not compared, and
-// a prestige between two snapshots counts as the climb to 99 plus the
-// climb since — see netlify/lib/ratingsEpoch.js.
+// Snapshots from before the last formula change are not compared, a
+// prestige between two snapshots counts as the climb to 99 plus the
+// climb since, and what an account's number moved by on the day the
+// rules changed (`step`) is no climb — see netlify/lib/ratingsEpoch.js.
 const { FORMULA_EPOCH_ISO, climbSince } = require('../ratingsEpoch');
 const GLOBAL_TOP_N = 100;
 const WEEKLY_CANDIDATE_POOL = 500; // wider net for weekly-climb candidates
@@ -148,7 +150,7 @@ async function fetchSnapshotOvrs(supabaseUrl, serviceKey, userIds) {
 // prestiged_at is read only to measure the climb; it is not in the row.
 function rowFromProfile(p, snap, callerId) {
   const ratings = p.ratings || {};
-  const climb = climbSince(p.ratings_ovr, snap?.ovr, p.prestiged_at, snap?.at);
+  const climb = climbSince(p.ratings_ovr, snap?.ovr, p.prestiged_at, snap?.at, p.step);
   return {
     rank: 0, // assigned by caller
     userId: p.id,
@@ -229,6 +231,7 @@ function sortRows(rows, timeframe) {
 
 // ── Scope handlers ───────────────────────────────────────────────────────
 async function buildFriendsBoard({ supabaseUrl, serviceKey, callerId, timeframe }) {
+  const step = await stepColumn({ supabaseUrl, serviceKey });
   const fRes = await sb(supabaseUrl, serviceKey,
     `/rest/v1/friendships?status=eq.accepted&or=(requester_id.eq.${callerId},addressee_id.eq.${callerId})&select=requester_id,addressee_id`
   );
@@ -239,7 +242,7 @@ async function buildFriendsBoard({ supabaseUrl, serviceKey, callerId, timeframe 
   // Chunked — a well-connected user's friend list is an unbounded
   // `in.()`. A failed read shows an empty board, as it always has.
   const allProfiles = await inChunks(ids, (csv, offset, limit) => sb(supabaseUrl, serviceKey,
-    `/rest/v1/profiles?id=in.(${csv})&select=${ROW_COLS}` +
+    `/rest/v1/profiles?id=in.(${csv})&select=${ROW_COLS}${step}` +
     `&order=id&limit=${limit}&offset=${offset}`
   ), { what: 'friends board profiles' }).catch(() => []);
   const suspended = await suspendedIds({ supabaseUrl, serviceKey });
@@ -270,8 +273,9 @@ async function buildSharedGlobalRows({ supabaseUrl, serviceKey, timeframe }) {
   // widen the pool because climb leaders aren't always OVR leaders.
   // No avatars here — 500 data URIs to show 100 was the waste (item 91).
   const limit = timeframe === 'weekly' ? WEEKLY_CANDIDATE_POOL : GLOBAL_TOP_N;
+  const step = await stepColumn({ supabaseUrl, serviceKey });
   const candRes = await sb(supabaseUrl, serviceKey,
-    `/rest/v1/profiles?leaderboard_optin=eq.true&ratings_ovr=not.is.null&select=${ROW_COLS}&order=lifetime_rating.desc&limit=${limit}`
+    `/rest/v1/profiles?leaderboard_optin=eq.true&ratings_ovr=not.is.null&select=${ROW_COLS}${step}&order=lifetime_rating.desc&limit=${limit}`
   );
   // A failed read must not be cached (and shared) as "nobody is on the
   // board": throw, and the cache serves its last good copy or the
@@ -323,8 +327,9 @@ function personaliseRows(sharedRows, me, callerId) {
     categories: fresh.categories,
     prestige: fresh.prestige,
     ratingsComputedAt: fresh.ratingsComputedAt,
-    // Same snapshot baseline, today's OVR.
-    climb: old.climb == null ? null : old.climb + (fresh.ovr - old.ovr),
+    // Same snapshot baseline, today's OVR, measured on from the shared copy
+    // the same way as from a snapshot.
+    climb: old.climb == null ? null : old.climb + climbSince(fresh.ovr, old.ovr, me.prestiged_at, old.ratingsComputedAt, me.step),
   };
   return { rows, callerInTop: rows[idx] };
 }
@@ -358,7 +363,7 @@ async function buildGlobalBoard({ supabaseUrl, serviceKey, callerId, timeframe, 
       // Weekly: rank = 1 + count of opted-in users with strictly higher
       // climb. We don't have a column for climb — approximate by counting
       // board rows that beat caller's climb.
-      const callerClimb = climbSince(me.ratings_ovr, callerSnap?.ovr, me.prestiged_at, callerSnap?.at);
+      const callerClimb = climbSince(me.ratings_ovr, callerSnap?.ovr, me.prestiged_at, callerSnap?.at, me.step);
       if (callerClimb != null) {
         callerRank = 1 + rows.filter(r => r.climb != null && r.climb > callerClimb).length;
       }
@@ -418,7 +423,8 @@ exports.handler = async (event) => {
   // Stale-self: refresh the caller's ratings if >24h old or missing,
   // before the board so their row reflects today (then re-read it).
   const readMe = async () => {
-    const r = await sb(supabaseUrl, serviceKey, `/rest/v1/profiles?id=eq.${callerId}&select=${ME_COLS}`);
+    const step = await stepColumn({ supabaseUrl, serviceKey });
+    const r = await sb(supabaseUrl, serviceKey, `/rest/v1/profiles?id=eq.${callerId}&select=${ME_COLS}${step}`);
     return r.ok ? ((await r.json())[0] || null) : null;
   };
   let me = null;
@@ -427,7 +433,7 @@ exports.handler = async (event) => {
     const stale = !me?.ratings_computed_at ||
       (Date.now() - new Date(me.ratings_computed_at).getTime()) > STALE_MS;
     if (stale) {
-      const done = await recomputeUser(callerId, { supabaseUrl, serviceKey }, { createdAt: caller?.created_at || null })
+      const done = await recomputeUser(callerId, { supabaseUrl, serviceKey }, { createdAt: caller?.created_at || null, own: true })
         .catch(() => null);
       if (done && scope === 'global') me = (await readMe()) || me;
     }

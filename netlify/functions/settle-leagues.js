@@ -43,6 +43,7 @@ const {
   sb, fetchBaselines, memberScore, groupScore, rankGroups, weekStart, COIN_AWARD, DIVISIONS,
 } = require('../lib/leagues');
 const { pageAll, inChunks } = require('../lib/pgPage');
+const { stepColumn } = require('../lib/ratingStep');
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
 const DAY_MS = 86_400_000;
@@ -128,8 +129,11 @@ exports.handler = async (event) => {
   if (ids.length) {
     let profiles;
     try {
+      // `step`: what an account's OVR moved by when the rules changed, which
+      // is taken off its week (ratingsEpoch.js). Not knowing stops the run.
+      const step = await stepColumn(env, { strict: true });
       profiles = await inChunks(ids, (csv, offset, limit) => sb(env.supabaseUrl, env.serviceKey,
-        `/rest/v1/profiles?id=in.(${csv})&select=id,ratings_ovr,prestiged_at&order=id&limit=${limit}&offset=${offset}`),
+        `/rest/v1/profiles?id=in.(${csv})&select=id,ratings_ovr,prestiged_at${step}&order=id&limit=${limit}&offset=${offset}`),
       { what: 'settle profiles' });
     } catch {
       return readFailed('profiles');
