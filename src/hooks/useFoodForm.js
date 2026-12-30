@@ -9,10 +9,15 @@
  * `initialMeal`: the meal an entry is saved under when nothing chose one.
  * The short form shows no meal (the new design's page never does) and
  * passes the one the time of day suggests; classic shows the chips.
+ *
+ * `entry`: a row already in the log, being corrected. The form opens on
+ * its numbers and Save changes that row where it stands (lib/diet/
+ * editEntry.js) in place of adding one.
  */
 import { useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { contributionProblem, toContribution } from '../lib/diet/contribute';
+import { formFrom, editProblem, entryPatch } from '../lib/diet/editEntry';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -73,7 +78,13 @@ function withLiquidDefault(prefill) {
   return prefill;
 }
 
-export function useFoodForm({ userId, logDate, onClose, onSaved, prefill, onSaveMeal, initialMeal = null }) {
+/** A stalled request must not leave the button on "Saving…" for good. */
+const inTime = request => Promise.race([
+  request, new Promise((_, reject) => { setTimeout(() => reject(new Error('timeout')), 12000); }),
+]);
+
+export function useFoodForm({ userId, logDate, onClose, onSaved, prefill: given, onSaveMeal, initialMeal = null, entry = null }) {
+  const prefill = entry ? formFrom(entry) : given;
   const [form, setForm] = useState(() => {
     const p = withLiquidDefault(sanitisePrefill(prefill));
     const base = initialMeal ? { ...EMPTY_FORM, meal_type: initialMeal } : EMPTY_FORM;
@@ -92,9 +103,11 @@ export function useFoodForm({ userId, logDate, onClose, onSaved, prefill, onSave
     const initial = prefill ? { ...EMPTY_FORM, ...sanitisePrefill(prefill) } : EMPTY_FORM;
     const serving = parseFloat(initial.serving_g) || 100;
     const map = {};
+    // a recipe is logged by the serving, with no weight to scale from
+    const weighed = !entry || Number(entry.serving_g) > 0;
     for (const k of NUTRIENT_KEYS) {
       const v = parseFloat(initial[k]);
-      map[k] = Number.isFinite(v) && serving > 0 ? v / serving : null;
+      map[k] = weighed && Number.isFinite(v) && serving > 0 ? v / serving : null;
     }
     return map;
   })());
@@ -154,7 +167,29 @@ export function useFoodForm({ userId, logDate, onClose, onSaved, prefill, onSave
     try { await supabase.from('food_contributions').insert(row); } catch { /* already there, or not set up */ }
   }
 
+  /** Correct the row in place. Asked for back, so a row that wasn't there to change is a failure said out loud. */
+  async function saveEntry() {
+    const problem = editProblem(entry, form);
+    if (problem) { setError(problem); return; }
+    const patch = entryPatch(entry, form);
+    if (!Object.keys(patch).length) { onClose(); return; }
+    setSaving(true);
+    setError('');
+    try {
+      const { data, error: err } = await inTime(
+        supabase.from('nutrition_log').update(patch).eq('id', entry.id).eq('user_id', userId).select('id'));
+      if (err || !data?.length) { setError('Couldn’t save that. The entry is as it was. Check your connection and try again.'); return; }
+      onSaved?.(entry);
+      onClose();
+    } catch {
+      setError('Couldn’t save that. Check your connection and try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleSave() {
+    if (entry) { await saveEntry(); return; }
     // `?? ''` throughout: the guard above used to be the only thing
     // standing between a null field and a TypeError thrown AFTER
     // setSaving(true) — which left the button pinned on "Saving…"
@@ -189,10 +224,7 @@ export function useFoodForm({ userId, logDate, onClose, onSaved, prefill, onSave
     // error and no way to retry.
     let err;
     try {
-      const insert = supabase.from('nutrition_log').insert(row);
-      const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('timeout')), 12000));
-      const res = await Promise.race([insert, timeout]);
+      const res = await inTime(supabase.from('nutrition_log').insert(row));
       err = res?.error;
     } catch {
       err = { message: 'timeout' };

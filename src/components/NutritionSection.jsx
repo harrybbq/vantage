@@ -313,6 +313,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   const [showFoodSearch, setShowFoodSearch] = useState(false);
   const [knownFood, setKnownFood] = useState(null);   // a food with its own numbers, for the host's short add (addView)
   const [foodPrefill, setFoodPrefill] = useState(null);
+  const [editing, setEditing] = useState(null);       // a logged row being corrected, in the same form
   const [goalsOpen, setGoalsOpen] = useState(false);
   const goalHitRef = useRef({});
   const desktop = useDesktop();
@@ -540,6 +541,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
           valueOf={m => getMacroValue(summary, m)}
           onLogFood={() => setShowFoodSearch(true)}
           onQuickAdd={quickAdd}
+          onEditEntry={entry => { setEditing(entry); setShowFoodSheet(true); }}
           onRemoveEntry={removeEntry}
           onRestoreEntry={restoreEntry}
           onDate={onDate}
@@ -731,9 +733,15 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
           userId={userId}
           logDate={date}
           prefill={foodPrefill}
+          entry={editing}
           onSaveMeal={saveMeal}
-          onClose={() => { setShowFoodSheet(false); setFoodPrefill(null); }}
-          onSaved={() => { recalcSummary(date); reload(); }}
+          onClose={() => { setShowFoodSheet(false); setFoodPrefill(null); setEditing(null); }}
+          onSaved={async changed => {
+            // A corrected row is worked out before the day is read again; the
+            // totals come from the rows, so it is counted once whatever it was.
+            if (changed) { await recalcSummary(changed.log_date); freq.refresh(); } else recalcSummary(date);
+            reload();
+          }}
         />
       )}
     </div>
