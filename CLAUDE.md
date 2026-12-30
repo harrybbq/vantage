@@ -196,6 +196,12 @@ and its number goes up. `docs/RANKING_SYSTEM.md` is the reference.
 - Nothing decays, everything counts from the last prestige, and nobody's
   number fell on the day it changed. Honours and self-checks no longer
   feed it. Finance still reads 1 (below).
+- **A day is judged by what was asked that day.** Changing a tracker's
+  target or auto-fill keeps the old one on `tracker.earlier`; removing one
+  leaves a nameless record in `S.removedTrackers` (`lib/trackers/past.js`).
+  Every place that edits or removes a tracker goes through `editTracker`,
+  `withRule` and `removeTracker`; a day saved from a form goes through
+  `saveDay`, which keeps the ticks the form doesn't show.
 - Everything a person's own state makes the server do is capped in
   `rules.js`: one account must never be able to stall the nightly job.
 

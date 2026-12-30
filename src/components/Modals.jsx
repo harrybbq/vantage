@@ -1439,7 +1439,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
 
   async function handleDelete() {
     if (!habitId) return;
-    if (!(await ask({ title: 'Delete this habit?', body: 'This can’t be undone.', yes: 'Delete the habit', danger: true, classic: 'Delete this habit? This cannot be undone.' }))) return;
+    if (!(await ask({ title: 'Delete this habit?', body: 'This can’t be undone, and its clean days stop counting toward your Health number.', yes: 'Delete the habit', danger: true, classic: 'Delete this habit? This cannot be undone.' }))) return;
     onDelete(habitId);
     onClose(openId);
   }
