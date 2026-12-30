@@ -27,7 +27,7 @@ import { KINDS, consentChanges } from './consent';
 
 /** Which consent wording the person saw. Bump when the copy in
  *  components/consent/consentCopy.js changes meaning. */
-export const CONSENT_COPY_VERSION = '2026-10-20';
+export const CONSENT_COPY_VERSION = '2026-12-30';
 
 const RETRY_MS = 30_000;
 const SETTLE_TIMEOUT_MS = 4000;

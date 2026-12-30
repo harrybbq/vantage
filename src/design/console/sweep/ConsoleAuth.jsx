@@ -167,7 +167,7 @@ export default function ConsoleAuth({ onOpenLegal, webInviteOnly = false }) {
           {legalBtn('terms', 'Terms')}
           {legalBtn('support', 'Support')}
           {legalBtn('delete-account', 'Delete account')}
-          <span className="cx-muted">Data stored in the EU</span>
+          <span className="cx-muted">Data stored in Switzerland</span>
         </footer>
       </div>
     </div>

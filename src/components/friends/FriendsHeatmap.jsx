@@ -31,9 +31,10 @@ function toWeekCols(days) {
   return cols;
 }
 
-/** One label per column; blank unless the month changed since previous col. */
+/** One label per column; blank unless the month changed since previous col.
+ *  A first month with a single week left has no room for its name. */
 function getMonthLabels(weekCols) {
-  return weekCols.map((col, i) => {
+  const labels = weekCols.map((col, i) => {
     const first = col[0]?.ymd;
     if (!first) return '';
     const m = new Date(first + 'T00:00:00').getMonth();
@@ -43,6 +44,8 @@ function getMonthLabels(weekCols) {
     const prevM = new Date(prev + 'T00:00:00').getMonth();
     return m !== prevM ? MONTHS[m] : '';
   });
+  if (labels[1]) labels[0] = '';
+  return labels;
 }
 
 export default function FriendsHeatmap({ days = [] }) {

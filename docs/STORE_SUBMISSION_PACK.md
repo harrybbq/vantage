@@ -633,7 +633,7 @@ THEMES
 Two full themes, Cream and Dark OS, both free.
 
 VANTAGE PRO
-Pro lifts the free limits (habits, trackers, goals, trips, friends, widgets,
+Pro lifts the free limits (habits, trackers, goals, trips, widgets,
 wish-list items and AI food scans), adds accent colours and your full history,
 and unlocks the AI coach: a short daily brief and a weekly review. Pro is an
 auto-renewing subscription, monthly or yearly, at the price shown in the app
@@ -655,8 +655,7 @@ Use (EULA) in the metadata as well as in the app. Alternatively, paste the Terms
 into App Store Connect's custom EULA field.
 
 Before using the claims above, check each against the code at submission time.
-The free caps are in `src/hooks/useTierLimits.js:15-23` and
-`src/lib/friends/queries.js:24`. The AI scan allowance is in
+The free caps are in `src/hooks/useTierLimits.js:15-23`; friends have none. The AI scan allowance is in
 `netlify/lib/freeAllowance.js`. The renewal wording comes from
 `src/lib/billing/renewalWording.js`.
 

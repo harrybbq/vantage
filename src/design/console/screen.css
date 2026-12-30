@@ -121,10 +121,7 @@ html[data-design="console"] { --cx-ui: 1; --cx-zoom: var(--cx-ui); }
 
   /* Narrow readable columns keep their measure at the larger type. */
   html[data-design="console"] .cx-sweep-tabs { max-width: calc(560px * var(--cx-ui)); }
-  html[data-design="console"] .cx-sweep-stack { max-width: calc(760px * var(--cx-ui)); }
-  html[data-design="console"] .cx-sweep-rail { max-width: calc(720px * var(--cx-ui)); }
   html[data-design="console"] .cx-sweep-lb-body { max-width: calc(1080px * var(--cx-ui)); }
-  html[data-design="console"] .cx-sweep-classic-settings .settings-panel { max-width: calc(760px * var(--cx-ui)); }
 }
 
 /* ── Content drawn in fixed pixels: .cx-uizoom ────────────────────────

@@ -21,6 +21,7 @@ import GroupCrest from './GroupCrest';
 import ReportBlockButton from '../friends/ReportBlockButton';
 import { ask } from '../../lib/ask';
 import { ratingName } from '../../lib/ratings/names';
+import { zoneNote } from '../../lib/league/moves';
 
 const CATS = [
   { id: 'fitness', label: ratingName('fitness'), color: '#1a7a4a' },
@@ -41,18 +42,9 @@ const ordinal = n =>
   n == null ? '—' : n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 const ZONE = {
-  promoted: {
-    tone: 'up', glyph: '▲', title: 'In the promotion places',
-    note: up => `Hold a top-three finish and the group moves up to ${up}.`,
-  },
-  relegated: {
-    tone: 'down', glyph: '▼', title: 'In the relegation places',
-    note: down => `The bottom three drop to ${down} when the week closes.`,
-  },
-  held: {
-    tone: 'flat', glyph: '●', title: 'Safe — but not climbing',
-    note: () => 'Nothing moves from here. Third place is what changes that.',
-  },
+  promoted: { tone: 'up', glyph: '▲', title: 'In the promotion places' },
+  relegated: { tone: 'down', glyph: '▼', title: 'In the relegation places' },
+  held: { tone: 'flat', glyph: '●', title: 'Safe — but not climbing' },
 };
 
 export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKick, onSetCrest, onRemoveCrest, busy }) {
@@ -71,9 +63,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
   const divisions = data.divisions || [];
   const nameOf = num => divisions.find(d => d.num === num)?.name || 'Iron';
   const zone = ZONE[group.zone] || ZONE.held;
-  const zoneNote = group.zone === 'promoted' ? zone.note(nameOf(group.division - 1))
-    : group.zone === 'relegated' ? zone.note(nameOf(group.division + 1))
-    : zone.note();
+  const note = zoneNote({ zone: group.zone, division: group.division, groups: group.of, up: nameOf(group.division - 1), down: nameOf(group.division + 1) });
 
   return (
     <>
@@ -121,7 +111,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             <span className="grp-zone-glyph" aria-hidden="true">{zone.glyph}</span>
             <div className="grp-zone-body">
               <div className="grp-zone-title">{zone.title}</div>
-              <div className="grp-zone-note">{zoneNote}</div>
+              <div className="grp-zone-note">{note}</div>
             </div>
             <div className="grp-zone-pos">
               <div className="grp-zone-posnum">{ordinal(group.position)}</div>

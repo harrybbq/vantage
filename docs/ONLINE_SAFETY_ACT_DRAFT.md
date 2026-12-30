@@ -201,8 +201,11 @@ Other relevant facts:
   video DMs, or end-to-end encryption.** Messages are stored readable on
   the server (`src/components/LegalPage.jsx`, Privacy §2 says this), so a
   report can carry the messages as evidence.
-- **Free accounts are capped at 5 accepted friends**; Pro is unlimited
-  (`supabase/social_schema.sql`, `check_friend_cap`).
+- **There is no limit on accepted friends** (since 2026-12-30, once
+  `supabase/friends_uncapped_2026_12.sql` is run; Free stopped at 5
+  before). **This is a review trigger (§ 9.2): kinds 2a and 11 below still
+  count the cap as a control and must be redone.** What is left on
+  requests: 20 an hour, one pending row per pair, friends-only DMs, blocks.
 - **The "social" rating rewards friend count up to 20 friends**
   (`docs/RANKING_SYSTEM.md`, socialPoints). That is a mild incentive to
   accept requests from strangers, which is a risk factor for grooming.
@@ -310,7 +313,7 @@ or higher-risk services.
 | Posting or sharing location | No | |
 | Recommender / content feed | No | |
 | Leaderboard / rankings | **Yes** | Not an Ofcom-named factor, but relevant to bullying and to discovery |
-| Business model | Freemium subscription | No ads. The Pro tier lifts the 5-friend cap, which widens who can be reached. |
+| Business model | Freemium subscription | No ads. Friends are free and unlimited on every plan (2026-12-30). |
 
 ### 4.2 Step 2: assessment of each kind of priority illegal harm
 
@@ -383,7 +386,8 @@ What reduces the risk:
 3. Messages are not end-to-end encrypted, so reported conversations can
    be reviewed.
 4. Defaults for new accounts are off for search, leaderboard and streak.
-5. The free tier is capped at 5 friends.
+5. ~~The free tier is capped at 5 friends.~~ Not since 2026-12-30: this
+   section needs redoing before the change goes live (§ 9.2).
 6. Blocking is binding.
 7. Reports carry the last 10 messages as evidence.
 

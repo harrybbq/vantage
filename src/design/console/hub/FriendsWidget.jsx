@@ -319,7 +319,7 @@ export function FriendTakeover({ hub }) {
 
 /* ── Overlays (both widths) ────────────────────────────────────────── */
 
-export function FriendsOverlays({ hub, isMobile, onUpgrade }) {
+export function FriendsOverlays({ hub, isMobile }) {
   return (
     <>
       {isMobile && hub.selected && !hub.thread && (
@@ -340,13 +340,11 @@ export function FriendsOverlays({ hub, isMobile, onUpgrade }) {
       )}
       <AddFriendModal
         open={hub.addOpen}
-        atCap={hub.friends.atCap}
         pendingIds={hub.pendingIds}
         friendIds={hub.friendIds}
         onSearch={hub.friends.search}
         onSend={async to => { await hub.friends.send(to); }}
         onClose={hub.closeAdd}
-        onUpgrade={onUpgrade}
       />
       <ReportFriendModal
         open={!!hub.reportTarget}
