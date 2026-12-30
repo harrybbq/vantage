@@ -6,6 +6,7 @@
 // league pays for the change. The SQL that cuts the evidence out of the real
 // database has its own test (scripts/rating-facts/test.mjs, needs Postgres).
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { adoptRating } from '../../src/lib/ratings/adopt.js';
 import { RULES_MARK as MARK, addDays, dayOf, cleanClimb } from '../../src/lib/ratings/rules.js';
@@ -318,6 +319,21 @@ for (const hand of [{ hand: true }, { computedAt: 'x' }]) {
   out = await run();
   eq([db.weeks[0].score, db.grants.map(g => [g.user_id, g.amount])], [3, [['owner', 300]]], 'and what was climbed on top still counts');
   NOW = keep;
+}
+
+// ── How the functions are bundled ──
+{
+  eq(Rc.RULES_MARK, MARK, 'the mark is the same on both sides');
+  // A CommonJS function that works a rating out must be bundled with esbuild,
+  // or Lambda cannot load the rules file (netlify.toml says why). Nothing
+  // else would say so before the first person's rating failed.
+  const dir = new URL('../functions/', import.meta.url), toml = readFileSync(new URL('../../netlify.toml', import.meta.url), 'utf8');
+  const need = readdirSync(dir).filter(f => f.endsWith('.js') && /require\('\.\.\/lib\/recompute'\)/.test(readFileSync(new URL(f, dir), 'utf8'))).map(f => f.slice(0, -3));
+  eq(need.sort(), ['prestige-up', 'recompute-ratings', 'snapshot-ratings']);
+  for (const f of need) {
+    const block = (toml.split(`[functions."${f}"]`)[1] || '').split(/^\[/m)[0];
+    ok(/^\s*node_bundler\s*=\s*"esbuild"/m.test(block), `netlify.toml: [functions."${f}"] needs node_bundler = "esbuild"`);
+  }
 }
 
 Date.now = realNow; globalThis.fetch = realFetch;

@@ -33,6 +33,7 @@ import { PRESTIGE_MAX } from '../lib/ratings/prestige';
 import RatingsDonut from './ratings/RatingsDonut';
 import { RATING_COLOURS, ratingShares } from '../lib/ratings/palette';
 import { useDarkSurface } from '../hooks/useDarkSurface';
+import { useDesign } from '../hooks/useDesign';
 import PrestigeRewardsButton from './PrestigeRewardsButton';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/authFetch';
@@ -81,6 +82,9 @@ const SELF_CHECKS = {
   },
 };
 
+/** The overall number's word: "OVR" in classic and the console, "rating" in the climb. */
+const useOverallWord = () => (useDesign().isClimb ? 'rating' : 'OVR');
+
 /**
  * Three-tier scale to match the Ledger mockup's right-side label.
  * Boundaries: 1-39 Starting, 40-79 Mid, 80-99 Elite. Colours chosen
@@ -100,6 +104,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
      to tell which of the two numbers was the lie. So the ledger says
      nothing until it can say something true. */
   const settling = !!S?.__slim;
+  const overall = useOverallWord();
   const r = S?.ratings || {};
   const ovr = r.ovr || 1;
   // OVR glow band (Bronze…Ruby) — distinct from the prestige LEVEL
@@ -130,7 +135,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
   async function handlePrestigeUp() {
     if (prestiging) return;
     if (!window.confirm(
-      `Prestige up? Your OVR resets to climb again from the floor${climbOf(S) ? ', starting tomorrow,' : ''} and you earn the P${prestigeLevel + 1} badge. ` +
+      `Prestige up? Your ${overall} resets to climb again from the floor${climbOf(S) ? ', starting tomorrow,' : ''} and you earn the P${prestigeLevel + 1} badge. ` +
       'Goals, logs, coins and honours all stay. This is permanent.'
     )) return;
     setPrestiging(true);
@@ -380,6 +385,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
 function BreakdownModal({ S, category, onClose, onTakeCheck }) {
   const meta = CATEGORIES.find(c => c.id === category) || { label: category, icon: '·' };
   const score = (S?.ratings || {})[category] || 1;
+  const overall = useOverallWord();
   const t = tier(score);
   // By the rules in force, with what the server counted with, so the rows add up to the number shown.
   const climb = climbOf(S);
@@ -459,7 +465,7 @@ function BreakdownModal({ S, category, onClose, onTakeCheck }) {
           marginTop: 14, lineHeight: 1.65, letterSpacing: 0.4,
         }}>
           {climb && <>Each number grows on the days you use that part of the app, and a day off never lowers it. </>}
-          Points in any of the three raise your OVR. Your best number counts in full, the next half, the last a third.
+          Points in any of the three raise your {overall}. Your best number counts in full, the next half, the last a third.
           Friends see a copy worked out on our server, so editing your local data won't change what they see.
         </p>
 
