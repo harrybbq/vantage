@@ -33,6 +33,9 @@ import {
   ConsolePaywall, ConsoleAuth,
 } from './design/console/sweep';
 import { ownCounts } from './design/console/sweep/paywallCopy';
+// The climb (src/design/climb/README.md): its own screens, where drawn. null = the console's.
+import { ClimbHub, ClimbSettings, ClimbPaywall, ClimbShell, ClimbOnboarding, ClimbOverlay } from './design/climb';
+import { useTryLook } from './lib/design/tryLook';
 // Console chrome (SHELL): sidebar, top bar, phone app bar, tab bar, More.
 // Lazy, so classic never downloads it.
 const ConsoleShell = lazy(() => import('./design/console/shell/ConsoleShell'));
@@ -252,14 +255,19 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // cut-over on default to console (lib/account/cohort.js); for earlier
   // accounts it stays an owner preview until the launch flip. Sets <html data-design> + the console accent vars; provided
   // to the tree below via <DesignProvider>. Must stay above any early return.
+  const trying = useTryLook();   // a look worn until midnight (climb only; a note on this device, never in S)
   const design = useApplyDesign(S, {
     isOwner,
     accent: currentAccentHex(S),
+    trying: SCHEMES.find(s => s.id === trying?.id)?.em || null,
     theme: resolveEffectiveTheme(S.theme || 'cream-pro'),
     createdAt: userCreatedAt,
   });
   // ── end design switch ──
   const isConsole = isConsoleFamily(design);
+  const isClimb = design === 'climb';
+  const Shell = (isClimb && ClimbShell) || ConsoleShell;
+  const Welcome = (isClimb && ClimbOnboarding) || Onboarding;
   const reduceMotion = useReducedMotion();
   const pm = !isConsole ? pageMotion : (reduceMotion ? consoleMotionStill : consoleMotion);
   // Passive WHOOP sync — refreshes vitals/burn whenever the app opens or
@@ -1031,7 +1039,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
           <div className="cx-bg-photo-dim" aria-hidden="true" style={{ background: `rgba(0,0,0,${(bgFx.dim / 100).toFixed(3)})` }} />
         )}
         <Suspense fallback={null}>
-          <ConsoleShell
+          <Shell
             {...sectionProps}
             background={currentBg || null}
             bgFx={bgFx}
@@ -1135,7 +1143,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         {activeSection === 'hub' && (
           <motion.div key="hub" {...pm}>
             <WidgetBoundary variant="section" name="hub">
-            <DesignSlot use={ConsoleHub} props={sectionProps}>
+            <DesignSlot use={ConsoleHub} climb={ClimbHub} props={sectionProps}>
             {isMobile ? (
               <MobileHubSection
                 S={S}
@@ -1232,7 +1240,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         {activeSection === 'settings' && (
           <motion.div key="settings" {...pm}>
             <WidgetBoundary variant="section" name="settings">
-            <DesignSlot use={ConsoleSettings} props={sectionProps}>
+            <DesignSlot use={ConsoleSettings} climb={ClimbSettings} props={sectionProps}>
             <SettingsSection S={S} update={update} active userId={userId} userEmail={userEmail} onSignOut={handleExplicitSignOut} requestedTab={settingsTab} onOpenLegal={setLegalPage} onOpenPalette={() => setPaletteOpen(true)} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenVisions={() => setVisionsOpen(true)} onOpenSchedule={isOwner ? () => navigate('upgrade') : null} />
             </DesignSlot>
             </WidgetBoundary>
@@ -1301,7 +1309,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         onNavigate={navigate}
       />
 
-      <DesignSlot use={ConsolePaywall} props={{
+      <DesignSlot use={ConsolePaywall} climb={ClimbPaywall} props={{
         openId: openModal,
         // How many of the capped thing exist now, so the console sheet can
         // say "5 of 5". Read-only; null for ids that are not a counted cap.
@@ -1428,7 +1436,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
           Shows once for new accounts (the old tours' flag, so nobody who
           finished one sees it), replayable from Settings. Same component
           in both designs. */}
-      <Onboarding
+      <Suspense fallback={null}>
+      <Welcome
         S={S}
         update={update}
         visible={!S.tutorialCompleted}
@@ -1436,7 +1445,16 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         paused={!!openModal}
         onGo={onboardingGo}
         onDo={id => onboardingDo(id, 'overlay')}
+        {...(isClimb ? { navigate, onShowCoinToast: showCoinToast, createdAt: userCreatedAt } : null)}
       />
+      </Suspense>
+      {/* The climb's own overlays: the bar while a look is being tried, and what opens from it. */}
+      {isClimb && ClimbOverlay && (
+        <Suspense fallback={null}>
+          <ClimbOverlay S={S} update={update} userId={userId} hasPro={hasPro} isMobile={isMobile} navigate={navigate}
+            activeSection={activeSection} busy={!!openModal} onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenLegal={setLegalPage} />
+        </Suspense>
+      )}
       {/* "Blocked" + who to talk to, after any block (item 113). */}
       <BlockedNoticeHost />
     </MutesProvider>

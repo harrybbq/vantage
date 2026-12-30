@@ -72,20 +72,21 @@ export function applyDesign(design, { accent = null, theme = 'cream-pro' } = {})
  *   accent   the user's accent hex (SettingsSection currentAccentHex(S))
  *   theme    the effective theme id (resolveEffectiveTheme(S.theme))
  *   createdAt  the account's creation time (session.user.created_at)
+ *   trying   the accent hex of a look being tried until midnight (climb only)
  * Passed in rather than imported, so this module never imports
  * SettingsSection: screen components import useDesign, and SettingsSection
  * imports screen components. Returns the design, or 'wait' for the moment
  * the climb's styles take to arrive. On unmount (sign-out)
  * <html> goes back to the no-session design.
  */
-export function useApplyDesign(S, { isOwner = false, accent = null, theme = 'cream-pro', createdAt = null } = {}) {
+export function useApplyDesign(S, { isOwner = false, accent = null, theme = 'cream-pro', createdAt = null, trying = null } = {}) {
   // `createdAt` (the session's user.created_at): accounts from the Nov 2026
   // cut-over on default to the console; earlier ones are as they were.
   const wanted = resolveDesign(S, { allowConsole: !!isOwner, defaultDesign: defaultDesignFor(createdAt) });
   // The climb's stylesheet is its own chunk: 'wait' while it is fetched
   // (App shows its loading screen), and the console if it cannot be.
   const design = useClimbStyles(wanted);
-  const acc = isConsoleFamily(wanted) ? accent : null;
+  const acc = isConsoleFamily(wanted) ? (wanted === 'climb' && trying) || accent : null;
   useLayoutEffect(() => {
     applyDesign(design === 'wait' ? 'console' : design, { accent: acc, theme });
   }, [design, acc, theme]);
