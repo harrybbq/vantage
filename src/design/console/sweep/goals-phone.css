@@ -75,6 +75,7 @@ html[data-design="console"] .cx-gl-tags { display: flex; flex-wrap: wrap; gap: 6
 html[data-design="console"] .cx-gl-tag { font: 500 var(--cx-fs-12)/1 var(--cx-sans); padding: 6px 9px; border-radius: 20px; border: 1px solid var(--cx-line-strong); color: var(--cx-mid); }
 html[data-design="console"] .cx-gl-tag.is-active { color: var(--cx-accent); border-color: var(--cx-accent); }
 html[data-design="console"] .cx-gl-tag.is-completed, html[data-design="console"] .cx-gl-tag.is-coins { color: var(--cx-gold); border-color: var(--cx-gold); }
+html[data-design="console"] .cx-gl-by { margin: 0; font-size: var(--cx-fs-13); line-height: var(--cx-lh-13); color: var(--cx-mid); }
 html[data-design="console"] .cx-gl-desc { margin: 0; font-size: var(--cx-fs-15); line-height: var(--cx-lh-15); color: var(--cx-mid); overflow-wrap: anywhere; }
 html[data-design="console"] .cx-gl-trailbox { border: 1px solid var(--cx-line); border-radius: var(--cx-r-panel); background: var(--cx-s2); padding: var(--cx-sp-12) var(--cx-sp-8) var(--cx-sp-8); }
 html[data-design="console"] .cx-gl-trail-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--cx-sp-8); margin: 0 var(--cx-sp-4) var(--cx-sp-4); font: 600 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-text); }

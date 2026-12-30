@@ -7,6 +7,8 @@ import PathPlayer from './achievements/PathPlayer';
 import LinkProgress from './achievements/LinkProgress';
 import { linkProgressMap } from '../lib/achievements/trackerLink';
 import { wouldCycle } from '../lib/achievements/pathPlayer';
+import { wantByText } from '../lib/achievements/wantBy';
+import { getTodayStr } from '../utils/helpers';
 import { useIsMobile } from '../hooks/useIsMobile';
 // Money is the owner's only (lib/money/gate.js): loaded lazily, absent from a store build.
 import { SavingsBoard, SubscriptionsManager } from './savings/lazy';
@@ -342,6 +344,7 @@ function AchNode({
   // nodes show fraction-of-parents-complete so progress is meaningful
   // before they themselves are unlocked.
   const parentIds = parents.map(([f]) => f);
+  const by = wantByText(ach, getTodayStr());
   const progressPct = ach.completed
     ? 100
     : parentIds.length === 0
@@ -378,6 +381,7 @@ function AchNode({
             </div>
             <div className="ach-name">{ach.name}</div>
             {ach.desc && <div className="ach-desc">{ach.desc}</div>}
+            {by && <div className="ach-desc ach-by">{by}</div>}
             {ach.coins > 0 && (
               <div className="ach-coin-badge">⬡ {ach.coins}</div>
             )}
@@ -437,7 +441,7 @@ function AchNode({
 
 // ── Main section ─────────────────────────────────────────────────────
 
-export default function AchievementsSection({ S, update, active, onOpenModal, onShowCoinToast, onOpenVisions, tab = null, hideTabs = false, phoneGoals: PhoneGoals = null }) {
+export default function AchievementsSection({ S, update, active, onOpenModal, onShowCoinToast, onOpenVisions, tab = null, hideTabs = false, phoneGoals: PhoneGoals = null, onView = null }) {
   const achievements = S.achievements || [];
   const visionsUnlocked = Object.keys(S.visions || {}).length;
   // Rating credit, shown rather than hidden — see achievementCreditState.
@@ -625,6 +629,8 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
   const moneyOn = useMoney();
   const wanted = tab === 'goals' || tab === 'savings' ? tab : ownTab;
   const activeTab = wanted === 'savings' && !moneyOn ? 'goals' : wanted;
+  // Tell App which one is open: a page's own background follows it (lib/backgrounds/pages.js).
+  useEffect(() => { onView?.(activeTab); }, [activeTab, onView]);
   // Tracks the live position of a node currently being dragged so the
   // SVG connections re-render without committing to global state on
   // every mousemove. AchNode commits position on mouseup; in between

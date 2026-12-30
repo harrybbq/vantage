@@ -14,6 +14,9 @@
  * design. The state and every write are classic's own form's
  * (hooks/useFoodForm.js): the same row, "Save as a meal", and "Add to
  * the shared food database", unticked.
+ *
+ * The same form corrects an entry already in the day (`entry`): it opens
+ * on that row's numbers, and changing the amount moves them with it.
  */
 import { useId, useState } from 'react';
 import { Sheet, Button } from '../ui';
@@ -38,14 +41,14 @@ function Field({ id, label, unit, children }) {
   );
 }
 
-export default function FoodForm({ userId, logDate, onClose, onSaved, prefill, onSaveMeal }) {
+export default function FoodForm({ userId, logDate, onClose, onSaved, prefill, onSaveMeal, entry = null }) {
   const now = new Date();
   const fm = useFoodForm({
-    userId, logDate, onClose, onSaved, prefill, onSaveMeal,
+    userId, logDate, onClose, onSaved, prefill, onSaveMeal, entry,
     initialMeal: mealForTime(now.getHours(), now.getMinutes()),
   });
   const { form, set } = fm;
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(!!entry);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const id = k => `cx-fq-${uid}-${k}`;
   const filledMore = MORE.filter(m => parseFloat(form[m.key]) > 0).length + (String(form.brand || '').trim() ? 1 : 0);
@@ -55,17 +58,18 @@ export default function FoodForm({ userId, logDate, onClose, onSaved, prefill, o
   );
 
   return (
-    <Sheet title={prefill?.food_name ? 'Check the details' : 'Type it in'} placement="bottom" onClose={onClose} testId="food-form"
-           initialFocus={prefill?.food_name ? null : `#${id('name')}`}
+    <Sheet title={entry ? 'Change this entry' : prefill?.food_name ? 'Check the details' : 'Type it in'} placement="bottom" onClose={onClose} testId="food-form"
+           initialFocus={entry || prefill?.food_name ? null : `#${id('name')}`}
            footer={(
              <div className="cx-fq-foot">
                {fm.error && <p className="cx-ff-error" role="alert">{fm.error}</p>}
                <Button variant="primary" block onClick={fm.handleSave} disabled={fm.saving} data-testid="food-form-add">
-                 {fm.saving ? 'Adding…' : 'Add to the day'}
+                 {entry ? (fm.saving ? 'Saving…' : 'Save') : (fm.saving ? 'Adding…' : 'Add to the day')}
                </Button>
              </div>
            )}>
       <div className="cx-fq">
+        {entry && <p className="cx-fd-note">It keeps its place in the day.{Number(entry.serving_g) > 0 ? ' Change the amount and the numbers follow it.' : ''}</p>}
         <Field id={id('name')} label="What it is">
           <input id={id('name')} type="text" value={form.food_name} onChange={e => set('food_name', e.target.value)}
                  placeholder="e.g. Chicken breast" autoComplete="off" data-testid="food-form-name" />
@@ -99,7 +103,7 @@ export default function FoodForm({ userId, logDate, onClose, onSaved, prefill, o
             <div className="cx-fq-grid">
               {MORE.map(m => <Field key={m.key} id={id(m.key)} label={m.label} unit={m.unit}>{num(m.key, m.step)}</Field>)}
             </div>
-            {userId && !fm.shareProblem && (
+            {userId && !entry && !fm.shareProblem && (
               <label className="cx-fq-share">
                 <input type="checkbox" checked={fm.share} onChange={e => fm.setShare(e.target.checked)} />
                 <span><b>Add it to the food search</b>Other people searching for it will find it. Your name is not attached.</span>
@@ -108,7 +112,7 @@ export default function FoodForm({ userId, logDate, onClose, onSaved, prefill, o
           </div>
         )}
 
-        {onSaveMeal && (
+        {onSaveMeal && !entry && (
           <button type="button" className="cx-fd-link cx-fq-meal" onClick={fm.handleSaveMeal} data-testid="food-form-savemeal">
             {fm.savedMeal ? 'Saved to your meals' : 'Save as a meal for next time'}
           </button>

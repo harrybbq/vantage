@@ -74,7 +74,7 @@ export function countWeekLogs(logs, trackerId, dateStr, tracker) {
   const targetWeek = getWeekKey(dateStr);
   return Object.entries(logs).filter(([key, dayLog]) => {
     if (getWeekKey(key) !== targetWeek) return false;
-    return tracker ? trackerDone(tracker, dayLog[trackerId]) : !!dayLog[trackerId];
+    return tracker ? trackerDone(tracker, dayLog[trackerId], key) : !!dayLog[trackerId];
   }).length;
 }
 

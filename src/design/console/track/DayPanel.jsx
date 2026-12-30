@@ -67,7 +67,7 @@ function TrackerRow({ S, t, iso, onSet, award = null }) {
   const mark = () => { setJust(true); setTimeout(() => setJust(false), 900); };
   const paid = award && award.id === t.id ? award : null;
   const v = ((S.logs || {})[iso] || {})[t.id];
-  const done = trackerDone(t, v);
+  const done = trackerDone(t, v, iso);
   const auto = isAutoFilled(S, iso, t.id) ? autoProvenance(S, iso, t.id) : null;
   const week = t.weeklyTarget ? countWeekLogs(S.logs || {}, t.id, iso, t) : null;
   const colour = t.color || 'var(--cx-accent)';
@@ -82,14 +82,14 @@ function TrackerRow({ S, t, iso, onSet, award = null }) {
     );
   }
   const num = typeof v === 'number' ? v : 0;
-  const goal = dailyGoalOf(t);
+  const goal = dailyGoalOf(t, iso);
   const step = trackerStep(t, sourceById(t.auto?.source)?.step);
   return (
     <div className={`cx-track-tr is-num${editing ? ' is-editing' : ''}${paid ? ' is-paid' : ''}`} data-tracker={t.id}>
       <button type="button" className="cx-track-ring" onClick={() => onSet(t, tapValue(t, v, step))}
               aria-label={`${t.name}: add ${fmtTrackerValue(step)}${t.unit ? ' ' + t.unit : ''}`}>
         {done ? <span className="cx-track-ring-done" style={{ background: colour }}><TIcon name="check" size={13} strokeWidth={2.5} /></span>
-          : <Ring pct={trackerProgress(t, num)} colour={colour} />}
+          : <Ring pct={trackerProgress(t, num, iso)} colour={colour} />}
       </button>
       <span className="cx-track-tr-n">{t.name}</span>
       {auto && <span className="cx-track-auto" title={`${auto.text}. Change it and it stays yours.`}>Auto</span>}

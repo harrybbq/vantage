@@ -358,7 +358,7 @@ const trackerBlocks = {
       let hits = 0;
       for (let d = new Date(monday); d <= new Date(now); d.setDate(d.getDate() + 1)) {
         const v = logs[ymd(d)]?.[t.id];
-        if (trackerDone(t, v)) hits++;
+        if (trackerDone(t, v, ymd(d))) hits++;
       }
       const target = Number(t.weeklyTarget) || 1;
       return [`${t.name} · ${target}×`, pct(hits, target), potColor(t, i), `${hits} / ${target}`];
@@ -389,7 +389,7 @@ const trackerBlocks = {
       const v = logs[ymd(d)]?.[t.id];
       if (t.type === 'boolean') return v ? 2 : 0;
       if (!(Number(v) || 0)) return 0;
-      return trackerDone(t, v) ? 2 : 1;
+      return trackerDone(t, v, ymd(d)) ? 2 : 1;
     };
     const rows = list.map(t => ({ n: t.name || 'Tracker', cells: week.map(d => heatCell(cellFor(t, d))) }));
     const perfect = week.filter(d => d <= today && list.every(t => cellFor(t, d) === 2));

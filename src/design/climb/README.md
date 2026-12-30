@@ -17,6 +17,12 @@ from the mock-ups of the day before. An owner preview until `CLIMB_FROM` in
 - `useDesign().isClimb` for the rare shared component that must differ;
   `isConsole` stays true for the climb.
 - The styles are one lazy chunk, fetched only by someone who has chosen it.
+- `pages.css` is for the pages not drawn yet: today's console screens, with
+  every colour that was written into them handed to the look. Redraw a page
+  and its part of that file goes.
+- A picture behind a page belongs to that page (`lib/backgrounds/pages.js`).
+  A new shell passes App's `bgInfo` on to `BackgroundSheet` as `info`, and a
+  new Appearance page shows `design/BackgroundLine.jsx`.
 
 **The rules of the design** (from the mock-ups' notes)
 1. One flight of steps a page, drawn big, with your face on the step you are

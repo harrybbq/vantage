@@ -42,7 +42,7 @@ const KEYS = [
 /* Per-user stores, suffixed with the user id: the state, the pictures,
  * the unsaved edit. Only the signing-out user's are removed — another
  * account on this device keeps its own recovery copies. */
-const USER_PREFIXES = ['vb4_backup:', 'vb4_visuals:', 'vb4_pending:'];
+const USER_PREFIXES = ['vb4_backup:', 'vb4_visuals:', 'vb4_pending:', 'vb4_pending_lite:'];
 /* Per-item caches that aren't keyed by user. */
 const PREFIXES = [
   'vb4_appPreview:',                                 // scraped previews of the user's links

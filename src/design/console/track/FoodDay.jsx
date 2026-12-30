@@ -23,7 +23,8 @@
  *   again     the foods logged most often, one tap each
  *   the day   entries logged within 20 minutes of each other share a
  *             block with its time and total (groupByTime). Names in
- *             full. Tap one for its sheet: Log again, Remove (with Undo
+ *             full. Tap one for its sheet: Log again, Change it (the
+ *             amount or its numbers, keeping its time), Remove (with Undo
  *             in place of the browser's confirm box).
  *   week      said in words first ("5 of 7 days on target"), then seven
  *             columns marked under, on or over with a protein mark
@@ -81,7 +82,7 @@ function Met({ on }) {
   return <span className={`cx-fd-met${fresh ? ' is-fresh' : ''}`} aria-label="met"><Icon name="check" size={10} strokeWidth={3.4} /></span>;
 }
 
-function EntrySheet({ entry, onClose, onAgain, onRemove }) {
+function EntrySheet({ entry, onClose, onAgain, onEdit, onRemove }) {
   const bits = [['Protein', entry.protein_g, 'g'], ['Carbs', entry.carbs_g, 'g'], ['Fat', entry.fat_g, 'g'], ['Fibre', entry.fibre_g, 'g'], ['Sugar', entry.sugar_g, 'g'], ['Sodium', entry.sodium_mg, 'mg']]
     .filter(([, v]) => num(v) > 0);
   return (
@@ -94,7 +95,10 @@ function EntrySheet({ entry, onClose, onAgain, onRemove }) {
             {bits.map(([l, v, u]) => <div key={l}><dt>{l}</dt><dd className="cx-num">{int(v)} {u}</dd></div>)}
           </dl>
         )}
-        <Button variant="danger" icon="trash-2" onClick={onRemove} data-testid="cx-fd-remove">Remove from the day</Button>
+        <div className="cx-fd-eacts">
+          {onEdit && <Button icon="pencil" onClick={onEdit} data-testid="cx-fd-edit">Change it</Button>}
+          <Button variant="danger" icon="trash-2" onClick={onRemove} data-testid="cx-fd-remove">Remove from the day</Button>
+        </div>
       </div>
     </Sheet>
   );
@@ -163,7 +167,7 @@ function TargetsSheet({ macros, valueOf, floorOf, plan, onClose, onSave, onDelet
 
 export default function FoodDay({
   S, date, today, summary, logEntries = [], macros = [], plan, burnKcal = 0, recents = [], valueOf,
-  onLogFood, onQuickAdd, onRemoveEntry, onRestoreEntry, onDate, onSaveMacro, onDeleteMacro, onMoveMacro, onAddMacro,
+  onLogFood, onQuickAdd, onEditEntry, onRemoveEntry, onRestoreEntry, onDate, onSaveMacro, onDeleteMacro, onMoveMacro, onAddMacro,
 }) {
   const wide = useWide(1024);
   const [entryId, setEntryId] = useState(null);
@@ -414,7 +418,8 @@ export default function FoodDay({
           <button type="button" onClick={undoIt}>Undo</button>
         </div>
       )}
-      {entry && <EntrySheet entry={entry} onClose={() => setEntryId(null)} onAgain={() => { setEntryId(null); again(entry); }} onRemove={() => remove(entry)} />}
+      {entry && <EntrySheet entry={entry} onClose={() => setEntryId(null)} onAgain={() => { setEntryId(null); again(entry); }}
+                         onEdit={onEditEntry ? () => { setEntryId(null); onEditEntry(entry); } : null} onRemove={() => remove(entry)} />}
       {targets && (
         <TargetsSheet macros={macros} valueOf={valueOf} floorOf={floorOf} plan={plan} onClose={() => setTargets(false)}
                       onSave={onSaveMacro} onDelete={onDeleteMacro} onMove={onMoveMacro} onAdd={() => { setTargets(false); onAddMacro?.(); }} />
