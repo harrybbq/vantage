@@ -12,6 +12,7 @@ import { STARTER_LADDER } from '../lib/habits/ladder';
 import { startFor, beginAt } from '../lib/habits/start';
 import { relapseCategory } from '../lib/coach/safety';
 import { targetFromName } from '../lib/trackers/done';
+import { readDay, wantByPatch } from '../lib/achievements/wantBy';
 import PrimePicker from './widgets/prime/PrimePicker';
 import { isSuperseded } from '../lib/hub/primeBlocks';
 import { useSubscriptionContext } from '../context/SubscriptionContext';
@@ -302,7 +303,7 @@ const PRESET_EMOJIS = [
 
 // Ranked-category options (F5 Sprint 3). Stored on each achievement
 // and tracker; powers the per-category rating in src/lib/ratings.
-const CATEGORY_OPTIONS = [
+export const CATEGORY_OPTIONS = [
   { id: 'general', label: 'General',  desc: 'Not tied to a category — won\'t count toward ratings.' },
   { id: 'brain',   label: 'Brain',    desc: 'Knowledge, cognition, learning.' },
   // Finance left the rating on 2026-12-14: offered only to an item that
@@ -451,13 +452,24 @@ function linkForSave(draft, prevLink, now = Date.now()) {
   return { ...clean, since: same && prevLink.since ? prevLink.since : now };
 }
 
+/** A day you'd like it done by. Optional, and only shown back to you (lib/achievements/wantBy.js). */
+function WantByField({ id, value, onChange }) {
+  return (
+    <div className="fg">
+      <label htmlFor={id}>I’d like it done by <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span></label>
+      <input id={id} type="date" value={value} onChange={e => onChange(e.target.value)} />
+    </div>
+  );
+}
+
 function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
-  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null, wantBy: '' });
   function submit() {
     if (!form.name) return;
     const link = linkForSave(form.link, null);
     onAdd({
       ...(link ? { link } : {}),
+      ...wantByPatch(form.wantBy),
       id: 'a' + Date.now(),
       name: form.name,
       desc: form.desc,
@@ -469,7 +481,7 @@ function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
       category: form.category || 'general',
       createdAt: Date.now(),
     });
-    setForm({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+    setForm({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null, wantBy: '' });
     onClose('addAchievementModal');
   }
   return (
@@ -499,6 +511,7 @@ function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
       <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" placeholder="e.g. 50" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per achievement.</span></div>
       <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
       <TrackerLinkFields trackers={trackers} value={form.link} onChange={link => setForm(f => ({ ...f, link }))} />
+      <WantByField id="ach-add-by" value={form.wantBy} onChange={wantBy => setForm(f => ({ ...f, wantBy }))} />
       {/* The spacing rule, stated at the moment it starts applying.
           Hiding it made the rating feel arbitrary to anyone who noticed
           their completions weren't moving it. */}
@@ -523,7 +536,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
   const achId = isOpen ? openId.split(':')[1] : null;
   const ach = achId ? (achievements || []).find(a => a.id === achId) : null;
 
-  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null, wantBy: '' });
 
   // Sync form when the target achievement changes (i.e. modal opens
   // for a new id). Don't sync on every render — that wipes user edits.
@@ -536,6 +549,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
         coins: ach.coins != null ? String(ach.coins) : '',
         category: ach.category || 'general',
         link: ach.link && ach.link.trackerId ? { ...ach.link } : null,
+        wantBy: readDay(ach.wantBy) || '',
       });
     }
   }, [achId]);
@@ -552,6 +566,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
       category: form.category || 'general',
       // null clears it — an unlinked achievement goes back to a manual tick.
       link: linkForSave(form.link, ach.link),
+      ...wantByPatch(form.wantBy, ach.wantBy),
     });
     onClose(openId);
   }
@@ -596,6 +611,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
           relinking={!(ach.link && form.link && ach.link.trackerId === form.link.trackerId && ach.link.mode === form.link.mode)}
         />
       )}
+      {!ach.completed && <WantByField id="ach-edit-by" value={form.wantBy} onChange={wantBy => setForm(f => ({ ...f, wantBy }))} />}
       {ach.completed && (
         <div style={{
           padding: '10px 12px', borderRadius: '8px', marginBottom: '12px',

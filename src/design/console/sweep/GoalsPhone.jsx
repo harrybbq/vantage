@@ -17,7 +17,8 @@
  *   Waiting   goals still locked behind another (folded)
  *   Done      finished goals, newest first (folded)
  *
- * Tap any goal for its sheet: state, description, tracker progress, its
+ * Tap any goal for its sheet: state, description, the day it is wanted by
+ * (lib/achievements/wantBy.js: said, never counted), tracker progress, its
  * whole path as a trail (tap a step to move to it), then Mark complete,
  * Edit, Link and Delete as buttons. Nothing is behind a long press.
  *
@@ -43,6 +44,8 @@ import { Button, Sheet } from '../ui';
 import TopBarActions from '../shell/TopBarActions';
 import { goalsView } from '../../../lib/achievements/goalsList';
 import { wouldCycle } from '../../../lib/achievements/pathPlayer';
+import { wantByText } from '../../../lib/achievements/wantBy';
+import { getTodayStr } from '../../../utils/helpers';
 import './goals-phone.css';
 
 const CATS = { finance: 'Finance', fitness: 'Fitness', brain: 'Brain', social: 'Social', general: 'General' };
@@ -58,13 +61,14 @@ function GoalIcon({ goal }) {
 
 /** One goal as a row: tap the row for its sheet; `action` is the control at its end. */
 function GoalRow({ goal, sub, state, prog = null, onOpen, action = null, flag = '' }) {
+  const by = wantByText(goal, getTodayStr());
   return (
     <li className={`cx-gl-row is-${state}${flag}`} data-goal={goal.id}>
       <button type="button" className="cx-gl-row-main" onClick={onOpen}>
         <GoalIcon goal={goal} />
         <span className="cx-gl-row-text">
           <span className="cx-gl-row-name">{goal.name}</span>
-          <span className="cx-gl-row-sub">{sub}{prog && !prog.missing ? ` · ${prog.done}/${prog.target}` : ''}</span>
+          <span className="cx-gl-row-sub">{by && `${by} · `}{sub}{prog && !prog.missing ? ` · ${prog.done}/${prog.target}` : ''}</span>
         </span>
         {!!goal.coins && <span className="cx-gl-coins cx-num" aria-label={`${goal.coins} coins`}>{fmt(goal.coins)}</span>}
       </button>
@@ -110,6 +114,7 @@ function GoalSheet({ goal, view, prog, onClose, onGo, onComplete, onEdit, onLink
           {!!goal.coins && <span className="cx-gl-tag is-coins cx-num">{fmt(goal.coins)} coins</span>}
         </div>
         {goal.desc && <p className="cx-gl-desc">{goal.desc}</p>}
+        {wantByText(goal, getTodayStr()) && <p className="cx-gl-by" data-testid="cx-gl-by">{wantByText(goal, getTodayStr())}</p>}
         {!goal.completed && prog && <LinkProgress prog={prog} claim="tap Mark complete to claim it" />}
         {w && (
           <div className="cx-gl-trailbox">

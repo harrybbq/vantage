@@ -36,6 +36,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LinkProgress from './LinkProgress';
 import Icon from '../Icon';
+import { wantByText } from '../../lib/achievements/wantBy';
+import { getTodayStr } from '../../utils/helpers';
 import {
   pathsOf, stepIndexFor, stateOf, parentsOf, childrenOf,
   mapLayout,
@@ -284,6 +286,7 @@ export default function PathPlayer({
             >
               <span className="ppl-name">{cur ? cur.name : 'No goals yet'}</span>
               {cur?.desc && <span className="ppl-desc">{cur.desc}</span>}
+              {wantByText(cur, getTodayStr()) && <span className="ppl-desc">{wantByText(cur, getTodayStr())}</span>}
             </button>
             {cur && !cur.completed && <LinkProgress prog={linkProg[cur.id]} claim="tap Mark complete to claim it" />}
           </div>
