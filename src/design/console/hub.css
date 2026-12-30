@@ -321,9 +321,10 @@ html[data-design="console"] .cx-hub-cell.is-picked > .cx-wf { border-color: var(
 html[data-design="console"].cx-hub-dragging,
 html[data-design="console"].cx-hub-dragging * { user-select: none !important; -webkit-user-select: none !important; }
 html[data-design="console"].cx-hub-dragging body { cursor: grabbing; }
-/* The body clips, but 12 px outside its content (inside the frame's own 14 and
-   16 px padding), so a prestige ring round a face at the edge is whole. */
-html[data-design="console"] .cx-hub-cell .cx-wf-body { overflow: hidden; margin: -12px; padding: 12px; }
+html[data-design="console"] .cx-hub-cell .cx-wf-body { overflow: hidden; }
+/* Friends has faces at the card's edge: there the body clips 12 px outside its
+   content (inside the frame's own 14 and 16 px), so a prestige ring is whole. */
+html[data-design="console"] .cx-hub-cell .cx-wf-body:has(.cx-hub-friends) { margin: -12px; padding: 12px; }
 html[data-design="console"] .cx-hub-cell.is-small .cx-wf-body { gap: var(--cx-sp-8); }
 
 /* Header actions: the move handle and the ⋯ menu. */
