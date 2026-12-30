@@ -45,13 +45,13 @@
 --                              Adding it rewrites no row.
 --   B. rating_facts(p_user)    what a rating is worked out from, in one read:
 --                              dates and ids; the AMOUNT logged on a tracker
---                              each day and the CALORIES and STEPS of an
---                              activity, because the rules ask whether a
---                              target was met or anything was burned; and
---                              counts. For vitals only that one was logged,
---                              never the reading. Never a name, a title, a
---                              note, a message, a photo or a whole state key.
---                              Only the server may ask.
+--                              each day, the TARGETS it has had, and the
+--                              CALORIES and STEPS of an activity, because the
+--                              rules ask whether a target was met or anything
+--                              was burned; and counts. For vitals only that
+--                              one was logged, never the reading. Never a
+--                              name, a title, a note, a message, a photo or a
+--                              whole state key. Only the server may ask.
 --
 -- Changes no existing row, policy, function or grant. Deletes nothing.
 --
@@ -220,6 +220,13 @@ begin
             'type', case when t ->> 'type' = 'boolean' then 'boolean' else 'number' end,
             'category', case when t ->> 'category' in ('brain', 'finance', 'fitness', 'social') then t ->> 'category' end,
             'dailyGoal', case when t ->> 'dailyGoal' ~ is_num then t -> 'dailyGoal' end,
+            -- The targets it had before, each with the last day it applied: a day keeps the one it was lived under.
+            'earlier', (select jsonb_agg(jsonb_build_object('to', q2.e -> 'to',
+                                 'dailyGoal', case when q2.e ->> 'dailyGoal' ~ is_num then q2.e -> 'dailyGoal' end)
+                               order by (q2.e ->> 'to') collate "C", q2.n)
+                          from (select c.e, c.n from jsonb_array_elements(case when jsonb_typeof(t -> 'earlier') = 'array' then t -> 'earlier' else '[]'::jsonb end) with ordinality c(e, n)
+                                 where jsonb_typeof(c.e -> 'to') = 'string' and c.e ->> 'to' ~ is_day and (c.e ->> 'to') collate "C" >= since_day
+                                 order by (c.e ->> 'to') collate "C" desc, c.n desc limit 100) q2),
             'auto', case when t #>> '{auto,source}' ~ '^[a-z]{2,20}$' then jsonb_build_object(
                       'source', t #> '{auto,source}',
                       'threshold', case when t #>> '{auto,threshold}' ~ is_num then t #> '{auto,threshold}' end) end)))

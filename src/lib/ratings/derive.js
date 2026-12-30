@@ -277,7 +277,7 @@ function trackerPoints(S, category, win = dayWindow(null)) {
       const k = ymd(new Date(today - i * DAY_MS));
       if (win.min && k < win.min) break;
       const v = logs[k]?.[t.id];
-      const truthy = trackerDone(t, v);
+      const truthy = trackerDone(t, v, k);   // by the target it had that day
       if (truthy) hits++;
     }
     // Density 0-1 × scaled cap (10 points max per tracker, achieved at

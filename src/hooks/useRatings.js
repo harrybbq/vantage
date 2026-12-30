@@ -142,7 +142,7 @@ export function useRatings(userId, S, update, friendCount = 0, hydrated = true) 
     // Under the old rules: a cheap signature of anything that affects them.
     const sig = climb ? climbSig(S, climb) : JSON.stringify({
       achs: (S.achievements || []).map(a => `${a.id}:${a.category || ''}:${a.completed ? 1 : 0}:${a.completedAt || 0}:${a.createdAt || 0}`).join('|'),
-      trks: (S.trackers || []).map(t => `${t.id}:${t.category || ''}`).join('|'),
+      trks: (S.trackers || []).map(t => `${t.id}:${t.category || ''}:${t.dailyGoal || ''}`).join('|'),
       logs: Object.keys(S.logs || {}).slice(-30).join(','),
       sav: (S.savings || []).map(g => `${g.id}:${g.target}:${g.current}`).join('|'),
       vis: Object.keys(S.visions || {}).sort().join(','),

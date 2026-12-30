@@ -31,8 +31,8 @@ function weekOf(trackers, logs, today) {
   const have = new Map(trackers.map(t => [t.id, 0]));
   let at = 0;
   const days = LABELS.map((label, i) => {
-    const log = (i <= dow && logs[isoOf(new Date(y, m - 1, d - dow + i, 12))]) || {};
-    const up = trackers.filter(t => have.get(t.id) < Number(t.weeklyTarget) && trackerDone(t, log[t.id]));
+    const day = isoOf(new Date(y, m - 1, d - dow + i, 12)), log = (i <= dow && logs[day]) || {};
+    const up = trackers.filter(t => have.get(t.id) < Number(t.weeklyTarget) && trackerDone(t, log[t.id], day));
     up.forEach(t => have.set(t.id, have.get(t.id) + 1));
     at += up.length;
     return { label, up: up.length, at, state: i === dow ? 'today' : i < dow ? 'past' : 'ahead' };

@@ -56,6 +56,12 @@ In one line: **each tab has a number; use a tab on a day and its number goes up.
 | | A settled league week with your group, if you used the app on 3 of its days | 2 | 1 a week |
 | Shared | Tick a tracker marked Health or Social | ⅔ to Track and ⅔ to that number | only if nothing better fills the day |
 
+- **A tracker with a daily target** pays on days that met the target it had
+  THEN. Changing the target keeps the old one on the tracker (`earlier`,
+  written only by `lib/trackers/edit.js`), so neither raising nor lowering it
+  touches a day already lived, here, in the old rules or in the week's coins.
+  `targets.test.mjs` joins the two. Changing "Also counts for" does re-split
+  past days, and the form says so.
 - **Nothing decays.** A day off is a day the number stands still. A number can
   only fall when something it rests on is removed: a friend or a habit
   deleted, a group left. A deleted tracker's ticks still count for Track.

@@ -89,6 +89,7 @@ export const START_CAP = 15;
  */
 export const LIMITS = Object.freeze({
   trackers: 200, cells: 200, burns: 100,               // in a day, for the last two
+  changes: 100,                                        // of one tracker's target, since the climb began
   habits: 100, useDays: 800, answers: 200, strikes: 100,   // each habit's; its runs are MAX_RUNS
   goals: 10_000, events: 20_000, spans: 5000, trips: 5000, sessions: 5000,
 });
@@ -190,6 +191,18 @@ const newest = (v, n) => v.sort((a, b) => a - b).slice(-n);
 const atMost = (o, n) => { const keys = Object.keys(o); return keys.length <= n ? o : Object.fromEntries(keys.slice(0, n).map(k => [k, o[k]])); };
 
 /**
+ * The targets a tracker had before this one, oldest first, each with the last
+ * day it applied (trackers/edit.js). Without them a new target would judge
+ * days lived under the old one: raising it took weeks of rating away, and
+ * lowering it handed out days that were never kept. Undefined when there are
+ * none, or none on or after `first`.
+ */
+export function earlierOf(t, first = '') {
+  const out = list(t?.earlier).filter(e => isObj(e) && isDay(e.to) && e.to >= first).map(e => ({ to: e.to, dailyGoal: plain(e.dailyGoal) }));
+  return out.length ? out.sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0)).slice(-LIMITS.changes) : undefined;
+}
+
+/**
  * The parts of a state that days are read from, cut to the days asked about
  * and to LIMITS, before anything walks them (the band filter below included).
  */
@@ -204,7 +217,7 @@ function windowOf(rawS, first, last) {
   const cells = v => (isObj(v) ? Object.fromEntries(Object.entries(atMost(v, LIMITS.cells)).map(([id, x]) => [id, plain(x) === undefined && x !== undefined ? '?' : x])) : null);
   return {
     trackers: some(S.trackers, LIMITS.trackers).map(t => ({
-      id: plain(t.id), type: plain(t.type), category: plain(t.category), dailyGoal: plain(t.dailyGoal),
+      id: plain(t.id), type: plain(t.type), category: plain(t.category), dailyGoal: plain(t.dailyGoal), earlier: earlierOf(t, first),
       auto: isObj(t.auto) ? { source: plain(t.auto.source), threshold: plain(t.auto.threshold) } : undefined,
     })),
     logs: days(S.logs, cells), logsAuto: days(S.logsAuto, cells),
@@ -262,7 +275,7 @@ export function daysOf(rawS, server, { first, last }) {
     const cells = S.logs[day];
     for (const id of Object.keys(cells)) {
       const t = trackers.get(id), v = cells[id];
-      if (!(t ? trackerDone(t, v) : orphanDone(v))) continue;
+      if (!(t ? trackerDone(t, v, day) : orphanDone(v))) continue;
       const own = t && (t.category === 'fitness' || t.category === 'social') ? t.category : null;
       mark(day, 'brain', own ? PAY.share : PAY.day);
       if (own) mark(day, own, PAY.share);

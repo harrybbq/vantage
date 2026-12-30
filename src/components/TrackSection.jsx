@@ -16,7 +16,7 @@ import { markManual, isAutoFilled, autoProvenance, ruleLabel, ruleChip, sourceBy
 import AutoFillModal from './track/AutoFillModal';
 import { recoveryProvider } from '../lib/vitals/recoverySource';
 import { trackerDone, trackerStep, dailyGoalOf, fmtTrackerValue } from '../lib/trackers/done';
-import { metEarlier } from '../lib/trackers/edit';
+import { metEarlier, weeklyTargetOf } from '../lib/trackers/edit';
 import { useIsOwner } from '../hooks/useIsOwner';
 import { OWNER_SURFACES_IN_BUILD } from '../lib/native/ownerSurfaces';
 import { openInDeviceCalendar } from '../lib/calendar/deviceSource';
@@ -624,22 +624,23 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
         // Capped at read time (trackerWeeklyCoins) — a value stored before
         // the 50-coin cap, or edited into state, can't pay more.
         const reward = trackerWeeklyCoins(t);
-        if (!t.weeklyTarget || !reward) return;
+        const want = weeklyTargetOf(t, key);
+        if (!want || !reward) return;
         const weekKey = getWeekKey(key);
         const awardKey = 'awarded_' + t.id + '_' + weekKey;
         const count = countWeekLogs(newLogs, t.id, key, t);
         const alreadyAwarded = !!next[awardKey];
 
-        if (count >= t.weeklyTarget && !alreadyAwarded) {
+        if (count >= want && !alreadyAwarded) {
           const coins = (next.coins || 0) + reward;
           const coinHistory = [
-            { type: 'earn', label: t.name + ' weekly goal (' + t.weeklyTarget + 'x)', amount: reward, ts: Date.now() },
+            { type: 'earn', label: t.name + ' weekly goal (' + want + 'x)', amount: reward, ts: Date.now() },
             ...(next.coinHistory || []),
           ];
           onShowCoinToast('+' + reward + ' ⬡ — ' + t.name + ' weekly goal!', true);
           fireGoal();
           next = { ...next, [awardKey]: true, coins, coinHistory };
-        } else if (count < t.weeklyTarget && alreadyAwarded && !metEarlier(t, newLogs, key)) {
+        } else if (count < want && alreadyAwarded && !metEarlier(t, newLogs, key)) {
           const coins = Math.max(0, (next.coins || 0) - reward);
           const coinHistory = [
             { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: Date.now() },

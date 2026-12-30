@@ -7,7 +7,7 @@ import { fireGoal, fireStreak7, fireStreak30 } from '../utils/confetti';
 import { haptic } from '../hooks/useCapacitor';
 import { markManual, sourceById } from '../lib/trackers/autoLog';
 import { trackerDone, trackerProgress, trackerStep, dailyGoalOf, targetFromName, fmtTrackerValue } from '../lib/trackers/done';
-import { metEarlier } from '../lib/trackers/edit';
+import { editTracker, metEarlier } from '../lib/trackers/edit';
 
 // ── Long-press hook for number steppers ──────────────────────────────────
 function useLongPress(callback, delay = 120) {
@@ -393,12 +393,10 @@ export default function QuickLog({ S, update, onNavigateTrack, onShowCoinToast }
     });
   }
 
-  // A daily target is a new key on the tracker; nothing else on it moves.
+  // Through editTracker, like the new design's form: days before today keep
+  // the target they had.
   function setTarget(trackerId, dailyGoal) {
-    update(prev => ({
-      ...prev,
-      trackers: (prev.trackers || []).map(t => (t.id === trackerId ? { ...t, dailyGoal: dailyGoal || null } : t)),
-    }));
+    update(prev => editTracker(prev, trackerId, { dailyGoal }, { today: getTodayStr() }));
   }
 
   const trackers = S.trackers || [];

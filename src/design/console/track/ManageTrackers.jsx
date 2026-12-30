@@ -69,6 +69,9 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
           </select>
         </div>
       </div>
+      {form.also !== sharesWith(t.category) && (
+        <p className="cx-track-hint" role="status" data-testid="tracker-edit-also">Days you have already logged will count this way too.</p>
+      )}
       <p className="cx-track-hint">
         Everything you have logged stays. Days before today keep the target they had.{filled ? ` It still fills in by itself: ${filled}.` : ''}
       </p>

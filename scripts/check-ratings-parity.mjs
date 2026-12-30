@@ -147,6 +147,13 @@ function* cases() {
     trackers: [{ id: 's', category: 'fitness', type: 'number', dailyGoal: 10000 }],
     logs: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [ymd(now - i * DAY), { s: i % 2 ? 6000 : 11000 }])),
   }, 0, 0];
+  // A target changed since (lib/trackers/edit.js): the days before keep the one
+  // they had. Raised, then lowered: 8,500 steps meet the first and the last.
+  yield ['a daily target changed twice', {
+    trackers: [{ id: 's', category: 'fitness', type: 'number', dailyGoal: 6000,
+      earlier: [{ to: ymd(now - 20 * DAY), dailyGoal: 8000, weeklyTarget: 5 }, { to: ymd(now - 8 * DAY), dailyGoal: 10000, weeklyTarget: 5 }] }],
+    logs: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [ymd(now - i * DAY), { s: 8500 }])),
+  }, 0, 0];
   yield ['forty trackers in one category', {
     trackers: Array.from({ length: 40 }, (_, i) => ({ id: 'b' + i, category: 'brain', type: 'boolean' })),
     logs: (() => {

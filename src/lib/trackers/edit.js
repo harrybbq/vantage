@@ -82,6 +82,21 @@ export function editTracker(prev, id, patch, { today }) {
 }
 
 /**
+ * How many days a week it asks for, in the week `day` falls in: the target it
+ * had when that week ended. For this week that is the one it has now. So a
+ * day added to an old week is paid, or not, by what that week asked, and
+ * lowering a target does not pay for weeks that missed the old one.
+ */
+export function weeklyTargetOf(t, day) {
+  if (!t) return null;
+  const [y, m, d] = String(day).split('-').map(Number);
+  const sunday = shift(day, (7 - new Date(Date.UTC(y, m - 1, d)).getUTCDay()) % 7);
+  const was = Array.isArray(t.earlier) ? t.earlier.find(e => e && sunday <= e.to) : null;
+  const n = Number(was ? was.weeklyTarget : t.weeklyTarget);
+  return n > 0 ? n : null;
+}
+
+/**
  * Was the week `day` falls in met under a target the tracker had then? The
  * week a target changed in counts under either.
  */

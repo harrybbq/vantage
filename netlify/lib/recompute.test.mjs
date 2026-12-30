@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { adoptRating } from '../../src/lib/ratings/adopt.js';
-import { RULES_MARK as MARK, addDays, dayOf, cleanClimb } from '../../src/lib/ratings/rules.js';
+import { RULES_MARK as MARK, addDays, dayOf, cleanClimb, climbNumbers } from '../../src/lib/ratings/rules.js';
 import { ratingsFromPoints, derivePoints as clientPoints } from '../../src/lib/ratings/derive.js';
 const require = createRequire(import.meta.url);
 const Rc = require('./recompute.js');
@@ -323,6 +323,31 @@ for (const hand of [{ hand: true }, { computedAt: 'x' }]) {
   await assert.rejects(ask(x)); n++;
   globalThis.fetch = real;
   eq(JSON.stringify(x.profile), before, 'nothing is written on a failed read');
+}
+
+// ── A tracker's target changed: the server and the app agree, before the move, at it and after ──
+{
+  const { editTracker } = await import('../../src/lib/trackers/edit.js');
+  const steps = { id: 's', name: 'Steps', type: 'number', category: 'fitness', dailyGoal: 8000, weeklyTarget: 5 };
+  const S = { trackers: [steps], logs: Object.fromEntries(Array.from({ length: 28 }, (_, i) => [day(i + 1), { s: 8500 }])) };
+  const change = (g, from = S) => editTracker(from, 's', { dailyGoal: g }, { today: today() });
+  for (const [what, from, to] of [['raised', S, change('10000')], ['lowered', { ...S, trackers: [{ ...steps, dailyGoal: 10000 }] }, change('8000', { ...S, trackers: [{ ...steps, dailyGoal: 10000 }] })]]) {
+    // Moved over first, then changed; and changed first, then moved over.
+    reset();
+    const x = person('walker', from), was = (await ask(x)).ratings;
+    x.S = to;
+    const now = await ask(x);
+    eq(now.ratings, was, `${what}: the number on the board does not move`);
+    const app = adoptRating({ ...to, ratings: { ovr: 1 } }, now, NOW);
+    eq(climbNumbers(app, app.ratingClimb).ovr, now.ratings.ovr, `${what}: and the app has the same`);
+    reset();
+    eq((await ask(person('walker', to))).ratings, was, `${what}: nor when it was changed before the move`);
+    // The rules that are live until the SQL is run.
+    reset(); db.installed = false;
+    const y = person('walker', from), before = (await ask(y)).ratings;
+    y.S = to;
+    eq((await ask(y)).ratings, before, `${what}: nor under the old rules`);
+  }
 }
 
 // ── One account cannot hold up the night, or a board ──

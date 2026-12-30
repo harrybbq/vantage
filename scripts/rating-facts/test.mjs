@@ -57,6 +57,11 @@ function person(n) {
   for (let i = 0; i < int(7); i++) {
     const type = pick(['boolean', 'number', undefined]);
     S.trackers.push({ id: pick(['t', 'tr-']) + i, name: `${WORDS} ${i}`, unit: WORDS, type, category: pick(cats), dailyGoal: pick([null, undefined, 5, '7', 0, 10000]), auto: pick([undefined, null, ...[null, 9000, '8000', ''].map(threshold => ({ source: 'steps', threshold })), { source: 'sleep', threshold: 7 }, { source: 'workout' }]) });
+    // Changed since it was made: the targets it had, some of them nothing a form would write.
+    if (chance(0.5)) S.trackers[i].earlier = pick([[], 'x', null, Array.from({ length: 1 + int(5) }, () => pick([
+      ...Array(5).fill(0).map(() => ({ to: day(int(life + 30)), dailyGoal: pick([null, 1, 3, 5, '6', 8000, 20000]), weeklyTarget: 3 })),
+      ...Array(4).fill(0).map(() => ({ to: day(5 + 10 * int(3)), dailyGoal: pick([null, 2, 5, 9000]) })),   // two of the same day
+      { to: '2026-02-31', dailyGoal: 1 }, { to: 20260101, dailyGoal: 1 }, { dailyGoal: 2 }, null, WORDS, { to: day(int(life)), dailyGoal: WORDS, note: WORDS }]))]);
   }
   const ids = [...S.trackers.map(t => t.id), 'gone-1'];
   for (let i = 0; i < life + 20; i++) {
@@ -100,7 +105,7 @@ const people = Array.from({ length: N }, (_, i) => person(i + 1));
    to the rules' own limits, in good time, whatever was saved. */
 const many = (k, f) => Array.from({ length: k }, (_, i) => f(i));
 const hostile = { id: uuid(800001), S: {
-  trackers: many(5000, i => ({ id: 't' + i, type: 'number' })),
+  trackers: many(5000, i => ({ id: 't' + i, type: 'number', earlier: i ? [{ to: TODAY, dailyGoal: 2 }] : many(9000, k => ({ to: addDays(TODAY, -(k % 90)), dailyGoal: k })) })),
   logs: Object.fromEntries(many(3000, i => [addDays(TODAY, 1000 - i), i < 1010 ? Object.fromEntries(many(300, k => ['t' + k, 1])) : { t0: 1 }])),
   burnLog: { [TODAY]: many(5000, i => ({ id: 'b' + i, kcal: 1 })) },
   habits: many(3000, i => ({ id: 'h' + i, kind: 'cut', budgetSince: '1990-01-01', startTime: 1, addedAt: 1, budget: { max: 1, per: 'week' }, useDays: i ? [] : many(9000, k => addDays(TODAY, -(k % 700))), runs: i ? [] : many(9000, k => ({ start: NOW - 9e8 - k, end: NOW - k })), strikeTimes: i ? [] : many(9000, k => NOW - k) })),
@@ -205,8 +210,8 @@ try {
     const f = JSON.parse(must(psql('t', ['-c', "select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false)", '-c', `select public.rating_facts('${hostile.id}')`])).trim().split('\n').pop());
     const took = Date.now() - t0, st = f.state, most = o => Math.max(...Object.values(o).map(v => Object.keys(v).length));
     ok(took < 5000, `the hostile state took ${took} ms`);
-    assert.deepEqual([st.trackers.length, most(st.logs), most(st.burnLog), st.habits.length, st.habits[0].runs.length, st.habits[0].strikeTimes.length, st.achievements.length, st.calendarEvents.added.length],
-      [LIMITS.trackers, LIMITS.cells, LIMITS.burns, LIMITS.habits, 60, LIMITS.strikes, LIMITS.goals, LIMITS.events], 'the same limits as the rules'); checks++;
+    assert.deepEqual([st.trackers.length, st.trackers[0].earlier.length, most(st.logs), most(st.burnLog), st.habits.length, st.habits[0].runs.length, st.habits[0].strikeTimes.length, st.achievements.length, st.calendarEvents.added.length],
+      [LIMITS.trackers, LIMITS.changes, LIMITS.cells, LIMITS.burns, LIMITS.habits, 60, LIMITS.strikes, LIMITS.goals, LIMITS.events], 'the same limits as the rules'); checks++;
     ok(st.habits[0].useDays.length <= LIMITS.useDays && !Object.keys(st.logs).some(d => d > addDays(TODAY, 2)), 'and no day from the future');
     console.log(`  a hostile state of ${Math.round(JSON.stringify(hostile.S).length / 1e6)} MB: ${took} ms`);
   }
