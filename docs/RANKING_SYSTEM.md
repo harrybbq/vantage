@@ -56,9 +56,26 @@ In one line: **each tab has a number; use a tab on a day and its number goes up.
 | | A settled league week with your group, if you used the app on 3 of its days | 2 | 1 a week |
 | Shared | Tick a tracker marked Health or Social | ⅔ to Track and ⅔ to that number | only if nothing better fills the day |
 
+- **A day is judged by what was asked THEN.** Changing any of these leaves
+  every day behind it alone, because the old answer is written down first, by
+  one function each; `targets.test.mjs` joins them to the rating and fails if
+  anything writes one another way.
+
+  | Change | Kept as | Written by |
+  |---|---|---|
+  | A tracker's daily target or days a week | `tracker.earlier` | `editTracker` |
+  | Its auto-fill rule or bar | `tracker.earlier[].auto` | `setAutoRule` |
+  | Removing it | `S.removedTrackers[id]`, no name | `removeTracker` |
+  | A habit's budget, or Quit to Cut down and back | `habit.earlier` | `setBudget`, `toCut`, `toQuit` |
+  | An event made several days, or one again | its own `createdAt` | `bornWith` |
+
+  The old rules follow the first two on both sides. Changing "Also counts for"
+  does re-split past days, and the form says so.
 - **Nothing decays.** A day off is a day the number stands still. A number can
   only fall when something it rests on is removed: a friend or a habit
-  deleted, a group left. A deleted tracker's ticks still count for Track.
+  deleted, a goal or an event deleted, a group left. A removed tracker's days
+  stay as they were (one removed before 30 December 2026 left no record, and
+  its ticks count for Track at any amount).
 - **Everything counts from the last prestige**, and from the account's
   creation before the first one.
 - **WHOOP and Oura readings never count** (item 124): `shareableView` takes

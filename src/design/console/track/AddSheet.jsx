@@ -21,7 +21,7 @@ import { useMemo, useRef, useState, Suspense } from 'react';
 import { Sheet, Button, Segmented } from '../ui';
 import SuggestInput from '../../../components/calendar/SuggestInput';
 import { emptyHolidayForm } from '../../../components/holiday/HolidayFormTabs';
-import { EVENT_COLOURS, addEvent, cleanPatch, eventColour, isTime, makeEvent, removeEvent, updateEvent } from '../../../lib/calendar/events';
+import { EVENT_COLOURS, addEvent, bornWith, cleanPatch, eventColour, isTime, makeEvent, removeEvent, updateEvent } from '../../../lib/calendar/events';
 import { MAX_SPAN_DAYS, addDays, addSpan, findSpan, isRealDate, makeSpan, rangeLabel, removeSpan, spanLength, updateSpan } from '../../../lib/calendar/spans';
 import { completion, describe, fillPlan, keepLength, learnEvents, locationCompletion, suggest, suggestLocations } from '../../../lib/calendar/eventMemory';
 import { useTierLimits } from '../../../hooks/useTierLimits';
@@ -145,7 +145,8 @@ export default function AddSheet({ S, update, date, kind: initialKindIn = 'event
       const fresh = spanId ? null : makeSpan({ ...fields, note: event?.note || '' });
       update(prev => {
         if (spanId) return updateSpan(prev, spanId, fields);
-        const added = addSpan(prev, fresh);
+        const was = editing && (prev.calendarEvents?.[date] || []).find(e => e && e.id === event.id);
+        const added = addSpan(prev, bornWith(fresh, was));
         if (added === prev) return prev;
         return editing ? removeEvent(added, date, event.id) : added;
       });
@@ -157,7 +158,7 @@ export default function AddSheet({ S, update, date, kind: initialKindIn = 'event
       // Multi-day → one day, in one update.
       const single = makeEvent({ ...fields, note: span?.note || '' });
       update(prev => {
-        const added = addEvent(prev, day, single);
+        const added = addEvent(prev, day, bornWith(single, findSpan(prev, spanId)));
         if (added === prev) return prev;
         return removeSpan(added, spanId);
       });

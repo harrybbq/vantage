@@ -38,6 +38,7 @@
  * Pure. No React, no network.
  */
 import { ruleFor, MANUAL } from '../trackers/autoLog.js';
+import { fillRuleOn } from '../trackers/past.js';
 
 /** Auto-fill sources that only a band can produce. */
 export const BAND_ONLY_SOURCES = new Set(['workout', 'strain', 'recovery', 'burn']);
@@ -92,7 +93,8 @@ export function cellFromBand(S, day, tracker, phoneCount = () => phoneSteps(S, d
     // gone and the source cannot be shown, which is treated the same.
     if (phone == null) return true;
     if (tracker.type === 'boolean') {
-      const rule = ruleFor(tracker);
+      // By the bar that ticked it, not one set since.
+      const rule = ruleFor({ auto: fillRuleOn(tracker, day, 'steps') || tracker.auto });
       const bar = rule && rule.threshold != null ? rule.threshold : 0;
       return !(phone >= bar);
     }

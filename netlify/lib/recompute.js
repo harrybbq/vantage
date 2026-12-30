@@ -173,11 +173,13 @@ function achievementPoints(state, category) {
 }
 
 // Mirror of src/lib/trackers/done.js: a number tracker with a daily
-// target (`dailyGoal`) is done at or above it, otherwise at any amount.
-function trackerDone(t, v) {
+// target (`dailyGoal`) is done at or above it, otherwise at any amount. A day
+// before the target was changed keeps the one it had (`earlier`).
+function trackerDone(t, v, day) {
   if (t.type === 'boolean') return !!v;
   const n = Number(v) || 0;
-  const g = Number(t.dailyGoal);
+  const was = Array.isArray(t.earlier) ? t.earlier.find(e => e && day <= e.to) : null;
+  const g = Number(was ? was.dailyGoal : t.dailyGoal);
   return g > 0 ? n >= g : n > 0;
 }
 
@@ -193,7 +195,7 @@ function trackerPoints(state, category, win) {
       const k = ymd(today - i * DAY_MS);
       if (win.min && k < win.min) break;
       const v = logs[k]?.[t.id];
-      if (trackerDone(t, v)) hits++;
+      if (trackerDone(t, v, k)) hits++;
     }
     total += (hits / TRACKER_HISTORY_DAYS) * 10;
   }
@@ -434,8 +436,9 @@ const RATING_STATE_KEYS = [
   'brainScore', 'financeScore', 'fitnessScore', 'socialScore',
   'vitalsLog', 'burnLog',
   // Read by wearableShare to tell an auto-tick from a band apart from
-  // one the user made. Small: { day: { trackerId: source } }.
-  'logsAuto',
+  // one the user made. Small: { day: { trackerId: source } }, and what is
+  // kept of a tracker that was removed (src/lib/trackers/past.js).
+  'logsAuto', 'removedTrackers',
 ];
 const RATING_STATE_SELECT = RATING_STATE_KEYS.map(k => `${k}:state->${k}`).join(',');
 
@@ -463,7 +466,7 @@ async function fetchCreatedAt(userId, { supabaseUrl, serviceKey }) {
    anybody has. Without this one account could keep the nightly job busy until
    Netlify stopped it, for everybody. The new rules hold themselves to the
    same (LIMITS in rules.js). */
-const OLD_LIMITS = { days: 4000, trackers: 200, cells: 200, burns: 100, list: 10_000 };
+const OLD_LIMITS = { days: 4000, trackers: 200, cells: 200, burns: 100, changes: 100, list: 10_000 };
 const objects = (v, n) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object').slice(0, n) : v);
 function boundedState(state) {
   const out = { ...state };
@@ -476,6 +479,9 @@ function boundedState(state) {
       : all[d] && typeof all[d] === 'object' ? firstKeys(all[d], OLD_LIMITS.cells) : all[d]]));
   }
   out.trackers = objects(state.trackers, OLD_LIMITS.trackers);
+  if (Array.isArray(out.trackers)) out.trackers = out.trackers.map(t => (Array.isArray(t.earlier) && t.earlier.length > OLD_LIMITS.changes ? { ...t, earlier: t.earlier.slice(-OLD_LIMITS.changes) } : t));
+  const gone = state.removedTrackers;
+  if (gone && typeof gone === 'object') out.removedTrackers = Object.fromEntries(Object.entries(gone).filter(([, r]) => r && typeof r === 'object').slice(-OLD_LIMITS.trackers).map(([id, r]) => [id, Array.isArray(r.earlier) ? { ...r, earlier: r.earlier.slice(-OLD_LIMITS.changes) } : r]));
   out.achievements = objects(state.achievements, OLD_LIMITS.list);
   out.savings = objects(state.savings, OLD_LIMITS.list);
   for (const k of ['trackers', 'achievements', 'savings']) if (out[k] === undefined) delete out[k];
@@ -609,7 +615,7 @@ const timeOf = v => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(
 
 /**
  * Everything the new rules are worked out from, in ONE request: dates, ids,
- * tracker amounts, an activity's calories and steps, and counts
+ * tracker amounts and targets, an activity's calories and steps, and counts
  * (supabase/rating_climb_2026_12.sql). Null when the database has
  * no such function yet, and only then: that keeps the old rules on, for the
  * app and the boards alike. Any other failure throws, so a bad minute at the

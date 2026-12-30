@@ -211,6 +211,17 @@ for (const [key, value] of Object.entries(alone)) {
   ok(!hasMeaningfulData(e), 'an empty span list does not');
 }
 
+{
+  // What is kept of a tracker that was removed (lib/trackers/past.js) is
+  // covered by the generic rule too, here and in SQL: nobody but the person
+  // ever causes one, by removing a tracker that has days on it, and the days
+  // are evidence beside it. Nothing writes it on a fresh or an emptied state.
+  const s = seed(); s.removedTrackers = {};
+  ok(!hasMeaningfulData(s), 'an empty record says nothing');
+  s.removedTrackers = { t9: { type: 'number', dailyGoal: 5, at: 1 } };
+  ok(hasMeaningfulData(s) && !MEANINGFUL_IGNORE.includes('removedTrackers'), 'a real one does');
+}
+
 // ── Heavy user ──────────────────────────────────────────────────────
 {
   const h = heavyUser();

@@ -29,7 +29,7 @@
  * awarded_* keys — the keys classic's tick already writes.
  */
 import { markManual } from './autoLog.js';
-import { metEarlier } from './edit.js';
+import { metEarlier, weeklyTargetOf } from './edit.js';
 import { recalcStreaks } from '../../utils/streaks.js';
 import { countWeekLogs, getWeekKey, trackerWeeklyCoins } from '../../utils/helpers.js';
 
@@ -65,20 +65,21 @@ export function applyTick(prev, { day, trackerId, value, today, now = Date.now()
   // 4. Weekly coin challenge — symmetric award/refund.
   (prev.trackers || []).forEach(t => {
     const reward = trackerWeeklyCoins(t);
-    if (!t.weeklyTarget || !reward) return;
+    const want = weeklyTargetOf(t, day);
+    if (!want || !reward) return;
     const weekKey = getWeekKey(day);
     const awardKey = 'awarded_' + t.id + '_' + weekKey;
     const count = countWeekLogs(newLogs, t.id, day, t);
     const alreadyAwarded = !!next[awardKey];
-    if (count >= t.weeklyTarget && !alreadyAwarded) {
+    if (count >= want && !alreadyAwarded) {
       const coins = (next.coins || 0) + reward;
       const coinHistory = [
-        { type: 'earn', label: t.name + ' weekly goal (' + t.weeklyTarget + 'x)', amount: reward, ts: now },
+        { type: 'earn', label: t.name + ' weekly goal (' + want + 'x)', amount: reward, ts: now },
         ...(next.coinHistory || []),
       ];
       effects.push({ type: 'award', tracker: t, amount: reward });
       next = { ...next, [awardKey]: true, coins, coinHistory };
-    } else if (count < t.weeklyTarget && alreadyAwarded && !metEarlier(t, newLogs, day)) {
+    } else if (count < want && alreadyAwarded && !metEarlier(t, newLogs, day)) {
       const coins = Math.max(0, (next.coins || 0) - reward);
       const coinHistory = [
         { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: now },

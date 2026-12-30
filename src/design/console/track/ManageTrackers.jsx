@@ -4,8 +4,8 @@
  * Same actions as the classic Trackers list on Track: "Add tracker"
  * opens the app's add-tracker modal through onOpenModal (so App's
  * free-tier cap still applies), auto-fill opens the classic
- * AutoFillModal (the caller mounts it), and remove is the classic
- * filter on S.trackers, after a confirm.
+ * AutoFillModal (the caller mounts it), and remove is classic's own
+ * (lib/trackers/past.js removeTracker), after a confirm.
  *
  * Changing one opens its form in the row: the name, unit, daily amount,
  * days a week and what else it counts for, and Remove (it was a bin on the row; two
@@ -17,6 +17,7 @@ import { Sheet, Button } from '../ui';
 import { ruleChip, ruleLabel } from '../../../lib/trackers/autoLog';
 import { recoveryProvider } from '../../../lib/vitals/recoverySource';
 import { editTracker } from '../../../lib/trackers/edit';
+import { removeTracker } from '../../../lib/trackers/past';
 import { trackerWeeklyCoins, getTodayStr } from '../../../utils/helpers';
 import { ratingName } from '../../../lib/ratings/names';
 import TIcon from './icons';
@@ -69,6 +70,9 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
           </select>
         </div>
       </div>
+      {form.also !== sharesWith(t.category) && (
+        <p className="cx-track-hint" role="status" data-testid="tracker-edit-also">Days you have already logged will count this way too.</p>
+      )}
       <p className="cx-track-hint">
         Everything you have logged stays. Days before today keep the target they had.{filled ? ` It still fills in by itself: ${filled}.` : ''}
       </p>
@@ -88,7 +92,7 @@ export default function ManageTrackers({ S, update, onClose, onOpenModal, onAuto
   const [editing, setEditing] = useState(null);     // tracker id
   async function remove(t) {
     if (!(await ask({ title: `Remove “${t.name}”?`, body: 'Its past ticks stay in your history.', yes: 'Remove', danger: true }))) return;
-    update(prev => ({ ...prev, trackers: prev.trackers.filter(x => x.id !== t.id) }));
+    update(prev => removeTracker(prev, t.id));
   }
   return (
     <Sheet title="Manage trackers" eyebrow={`${trackers.length} tracker${trackers.length === 1 ? '' : 's'}`} onClose={onClose}

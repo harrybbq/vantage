@@ -43,7 +43,7 @@ import { goalsView } from '../achievements/goalsList.js';
 import { linkProgress } from '../achievements/trackerLink.js';
 import { activeHabits } from '../habits/finished.js';
 import { RATING_NAMES } from './names.js';
-import { GOALS_A_WEEK, GOAL_AGE_DAYS, PAY, addDays, climbOf, daysOf, goalDays, isDay, mondayOf, plain } from './rules.js';
+import { GOALS_A_WEEK, GOAL_AGE_DAYS, PAY, addDays, climbOf, daysOf, earlierOf, goalDays, isDay, mondayOf, plain } from './rules.js';
 
 /** The objects in a list; anything else that got into a state is not there. */
 const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : []);
@@ -57,7 +57,8 @@ const flat = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => p
 function tidy(S, today) {
   const cells = S && S.logs && S.logs[today];
   return {
-    trackers: list(S && S.trackers).filter(t => plain(t.id) != null).map(t => ({ ...flat(t), auto: t.auto && typeof t.auto === 'object' ? flat(t.auto) : undefined })),
+    today,
+    trackers: list(S && S.trackers).filter(t => plain(t.id) != null).map(t => ({ ...flat(t), earlier: earlierOf(t), auto: t.auto && typeof t.auto === 'object' ? flat(t.auto) : undefined })),
     ticked: flat(cells && typeof cells === 'object' ? cells : {}),
     goals: list(S && S.achievements).filter(g => plain(g.id) != null).map(g => ({ ...flat(g), link: g.link && typeof g.link === 'object' ? flat(g.link) : undefined })),
     links: (S && Array.isArray(S.connections) ? S.connections : []).filter(c => Array.isArray(c) && c.length >= 2 && c.every(id => plain(id) != null)),
@@ -70,7 +71,7 @@ const quote = name => `“${String(name || '').trim()}”`;
 
 /** Trackers still to tick today, the ones a person ticks before the ones that fill themselves in. */
 function openTrackers(T) {
-  const open = T.trackers.filter(t => !trackerDone(t, T.ticked[t.id]));
+  const open = T.trackers.filter(t => !trackerDone(t, T.ticked[t.id], T.today));
   return [...open.filter(t => !(t.auto && t.auto.source)), ...open.filter(t => t.auto && t.auto.source)];
 }
 const kindOf = t => (t.category === 'fitness' || t.category === 'social' ? t.category : 'brain');
@@ -104,7 +105,7 @@ export function todayLines({ S, today, friends = null, unread = 0, ate, group } 
     const whole = openOf('brain'), any = whole || open[0], goal = readyGoal(S, T, today);
     const next = paid.brain < PAY.day && whole ? tickLine(whole)
       : goal ? { line: `Finish ${quote(goal.name)}. Worth three days`, action: { kind: 'goal', goalId: goal.id } } : null;
-    if (paid.brain > 0) brain = say('brain', T.trackers.some(t => trackerDone(t, T.ticked[t.id])) ? 'Ticked for today' : 'Added to your calendar today', true, null, next);
+    if (paid.brain > 0) brain = say('brain', T.trackers.some(t => trackerDone(t, T.ticked[t.id], today)) ? 'Ticked for today' : 'Added to your calendar today', true, null, next);
     else if (any) { const t = tickLine(any); brain = say('brain', t.line, false, t.action); }
     else brain = say('brain', 'Add a tracker', false, { kind: 'add-tracker' });
   }

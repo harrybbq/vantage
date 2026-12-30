@@ -49,7 +49,7 @@ export function weekClimb(S, today, { stepOf = () => null } = {}) {
   if (!trackers.length || !today) return null;
   const logs = (S && S.logs) || {};
   const { dow, keys } = weekDays(today);
-  const done = (t, i) => trackerDone(t, (logs[keys[i]] || {})[t.id]);
+  const done = (t, i) => trackerDone(t, (logs[keys[i]] || {})[t.id], keys[i]);   // by that day's target
   const have = new Map(), later = new Map();
   for (const t of trackers) {
     let n = 0, l = 0;

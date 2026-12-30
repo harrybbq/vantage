@@ -43,6 +43,7 @@ import { pickById, areasOf, picksOf, isDone } from './onboarding.js';
 import { addDays, noonOf, firstDayNumber } from '../account/dayOne.js';
 import { applyTick } from '../trackers/tick.js';
 import { trackerDone } from '../trackers/done.js';
+import { removeTracker } from '../trackers/past.js';
 import { countWeekLogs, trackerWeeklyCoins } from '../../utils/helpers.js';
 
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -179,7 +180,7 @@ export function takeBack(prev, id, today) {
   if (!onDay(prev, today, id)) return prev;
   const { next } = applyTick(prev, { day: today, trackerId: id, value: false, today });
   const used = Object.values(next.logs || {}).some(day => day && Object.prototype.hasOwnProperty.call(day, id));
-  return STARTER.test(id) && !used ? { ...next, trackers: next.trackers.filter(t => t.id !== id) } : next;
+  return STARTER.test(id) && !used ? removeTracker(next, id) : next;
 }
 
 // ── The evening ──────────────────────────────────────────────────────

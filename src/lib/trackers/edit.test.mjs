@@ -47,7 +47,7 @@ const S = {
 { // a day already lived keeps the target it was lived under
   const T = editTracker(S, 't9', { dailyGoal: '10000' }, { today });
   const t = get(T, 't9');
-  eq(t.earlier, [{ to: day(29), dailyGoal: 8000, weeklyTarget: 2 }]);
+  eq(t.earlier, [{ to: day(29), dailyGoal: 8000, weeklyTarget: 2, auto: { source: 'steps', threshold: null } }]);
   ok(trackerDone(t, 8500, day(20)), 'yesterday and before: 8,000');
   ok(!trackerDone(t, 8500, today) && !trackerDone(t, 8500), 'today: 10,000');
   eq([dailyGoalOf(t, day(29)), dailyGoalOf(t, today), dailyGoalOf(t)], [8000, 10000, 10000]);

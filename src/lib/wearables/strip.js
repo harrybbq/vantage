@@ -48,6 +48,7 @@ import {
   BAND_VITAL_KEYS, rowTouchedByBand, cellFromBand, phoneSteps,
 } from '../coach/wearableProvenance.js';
 import { MANUAL, hasVantageWorkout } from '../trackers/autoLog.js';
+import { removedTrackers } from '../trackers/past.js';
 import { recalcStreaks } from '../../utils/streaks.js';
 
 const BAND_ID = /^(whoop|oura)-/i;
@@ -119,7 +120,7 @@ function walk(S, { sharedVitals = true, keepVantageWorkouts = false } = {}) {
   const aIn = S.logsAuto && typeof S.logsAuto === 'object' ? S.logsAuto : null;
   const lIn = S.logs && typeof S.logs === 'object' ? S.logs : {};
   if (aIn) {
-    const trackers = new Map(((S.trackers) || []).filter(Boolean).map(t => [t.id, t]));
+    const trackers = new Map([...((S.trackers) || []).filter(Boolean), ...removedTrackers(S)].map(t => [t.id, t]));
     for (const day of Object.keys(aIn)) {
       const marks = aIn[day];
       if (!marks || typeof marks !== 'object') continue;
@@ -131,8 +132,9 @@ function walk(S, { sharedVitals = true, keepVantageWorkouts = false } = {}) {
       for (const id of Object.keys(marks)) {
         const src = marks[id];
         if (!src || src === MANUAL) continue;
-        // A cell of a deleted tracker still shows on the heatmap and in
-        // the active-day count, so it is classified too, by its source.
+        // A cell of a removed tracker still shows on the heatmap and in
+        // the active-day count, so it is classified too: by the record of
+        // the tracker, or by its source for one removed before those.
         const tracker = trackers.get(id) || { id };
         if (!cellFromBand(S, day, tracker, phoneCount)) continue;
         if (keepVantageWorkouts && src === 'workout' && hasVantageWorkout(S, day)) continue;
