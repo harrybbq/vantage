@@ -151,6 +151,7 @@ html[data-design="console"][data-look] body {
   .cx-sweep-tile-glyph, .cx-sweep-tile.is-on .cx-sweep-tile-glyph { border: 0; background: var(--cx-s2); color: var(--cx-muted); }
   .cx-sweep-tile.is-on .cx-sweep-tile-glyph { background: var(--cx-step); color: #fff; }
   .cx-sweep-tile .cx-sweep-tile-mark { color: var(--cx-mid); }
+  .cx-sweep-honours-sum .cx-gold { color: var(--cx-text); }
 
   /* ── The goal board on a desktop: solid cards; done sits back, open is lit, waiting is quiet ── */
   .cx-sweep-achievements {
@@ -184,6 +185,7 @@ html[data-design="console"][data-look] body {
   .cx-track-band.has-photo::before { background: rgba(10, 10, 12, .66); }
   .cx-track-cover-ov { background: linear-gradient(180deg, rgba(8, 8, 10, .1) 20%, rgba(8, 8, 10, .8) 66%); }
   .cx-track-trs .cx-track-ring-done { background: var(--cx-good-fill) !important; }
+  .cx-track-ring svg circle[stroke-dasharray] { stroke: var(--cx-climb); }
 
   /* ── Faces and letters: white on any of their colours ── */
   .cx-av:not(:has(img)), .cx-pp-av > span, .lb-avatar, .grp-mav, .grp-crest:not(:has(img)) { background-image: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .34)) !important; }
@@ -217,6 +219,9 @@ html[data-design="console"][data-look] body {
   .grp-split-bar { background: var(--cx-track); }
   .grp-crest { box-shadow: none; }
 
+  /* a goal's percentage on the Hub was written in the goal's own colour */
+  .gw-item-pct { color: var(--cx-text) !important; }
+
   /* ── Search: the look's own page, in its type (the box writes its colours inline) ── */
   [cmdk-root] { background: var(--cx-bg) !important; border: 0 !important; box-shadow: none !important; color: var(--cx-text); }
   [cmdk-root] > div:first-of-type { border-bottom-color: var(--cx-rule) !important; }
@@ -245,7 +250,7 @@ html[data-design="console"][data-look] body {
   .tp-level.is-active { background: var(--cx-s3) !important; box-shadow: inset 0 0 0 2px var(--cx-line-strong); }
   .vitals-ah-btn-danger { border-color: var(--cx-danger); color: var(--cx-danger); }
   .m-vitals-label { color: var(--cx-muted) !important; opacity: 1; }
-  .safe-lines-title { color: var(--cx-text); }
+  .safe-lines-title { color: var(--cx-text); } .safe-lines li { color: var(--cx-mid); }
   .modal .fg label span[style*="opacity"] { opacity: 1 !important; }
   /* an honour not earned yet: quiet, and still readable */
   .modal li[style*="opacity: 0.55"] { opacity: 1 !important; color: var(--cx-muted); }
@@ -262,6 +267,7 @@ html[data-design="console"][data-look] body {
   .lh-day { background: var(--cx-bg); }          /* its session's colour has to read on it */
   .wm-changes :is(li, .wm-chg) { opacity: 1; color: var(--cx-muted); }
   .lh-search input { background: none; }
+  .lh-delta { color: var(--cx-good); }
 
   /* ── Money (the owner's) ── */
   .sb-subtab.is-active, .sb-seg-btn.is-active { background: var(--cx-go) !important; color: var(--cx-on-go) !important; box-shadow: none; }
@@ -292,3 +298,4 @@ html[data-design="console"][data-look][data-cx-photo] body {
 }
 /* their words in a conversation, on Light: the page's own panel, so the bubble can be seen */
 html[data-design="console"][data-look][data-theme="cream-pro"] body .msg-modal.dm .msg-row:not(.mine) .msg-bubble { background: var(--cx-s1); }
+html[data-design="console"][data-look][data-theme="cream-pro"] body .lh-day { background: var(--cx-s1); }

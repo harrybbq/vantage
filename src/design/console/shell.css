@@ -462,19 +462,21 @@ html[data-design="console"][data-cx-photo] :is(
   .hb-roster-head, .ach-toolbar-title-wrap, .ach-toolbar, .ach-tabs-row, .ppl-steps,
   .shop-titleblock, .shop-filters, .shop-controls, .shop-category-label,
   .cx-gl-sum, .cx-gl-head, .cx-gl-fold, .cx-gl-credit, .cx-gl-quiet, .cx-rw-lab, .cx-rw-note, .cx-rw-quiet, .cx-rw > .cx-rw-link, .cx-fd-dayswitch, .cx-fd-empty,
-  .cx-vt-h, .cx-vt-note, .cx-vt-empty, .cx-lg-h, .cx-sweep-quiet, .cx-track-foot, .cx-track-empty
+  .cx-vt-h, .cx-vt-note, .cx-vt-empty, .cx-lg-h, .cx-sweep-quiet, .cx-track-foot, .cx-track-empty,
+  .lh-pager, .lh-week > .lf-eyebrow, .lh-lifts-head > .lf-eyebrow
 ) {
   background: var(--cx-photo-plate);
   box-shadow: 0 0 0 8px var(--cx-photo-plate);
   border-radius: 8px;
 }
-html[data-design="console"][data-cx-photo] :is(.cx-sweep-head-titles, .shop-category-label, .cx-gl-head, .cx-rw-lab, .cx-vt-h, .cx-lg-h) { width: fit-content; max-width: 100%; }
+html[data-design="console"][data-cx-photo] :is(.cx-sweep-head-titles, .shop-category-label, .cx-gl-head, .cx-rw-lab, .cx-vt-h, .cx-lg-h, .lh-week > .lf-eyebrow, .lh-lifts-head > .lf-eyebrow) { width: fit-content; max-width: 100%; }
 /* Buttons and chosen chips are see-through on the page: over a photo they take a panel's ground. */
 html[data-design="console"][data-cx-photo] .cx-page .cx-btn:not(.cx-btn--primary) { background-color: var(--cx-s1); }
+html[data-design="console"][data-cx-photo] .lh-tabsrow .lf-btn { background-color: var(--cx-s1); }
 html[data-design="console"][data-cx-photo] .cx-page .cx-chip { background-color: var(--cx-s1); }
 html[data-design="console"][data-cx-photo] .cx-page .cx-chip[aria-pressed="true"] { background-color: var(--cx-s2); }
 /* A heading right above its list keeps its plate off the list. */
-html[data-design="console"][data-cx-photo] :is(.cx-gl-head, .cx-rw-lab, .cx-vt-h, .cx-lg-h, .cx-rw > .cx-rw-link) { box-shadow: 0 0 0 4px var(--cx-photo-plate); }
+html[data-design="console"][data-cx-photo] :is(.cx-gl-head, .cx-rw-lab, .cx-vt-h, .cx-lg-h, .cx-rw > .cx-rw-link, .lh-week > .lf-eyebrow, .lh-lifts-head > .lf-eyebrow) { box-shadow: 0 0 0 4px var(--cx-photo-plate); }
 /* What already sits on a panel needs no plate of its own. */
 html[data-design="console"][data-cx-photo] :is(.cx-panel, .cx-vt-card, .cx-fd-card, .cx-sheet, .cx-rw-list, .cx-rw-bal, .cx-track-day) :is(.cx-vt-h, .cx-vt-note, .cx-sweep-quiet, .cx-track-foot, .cx-track-empty, .cx-track-legend, .cx-rw-lab, .cx-rw-note, .cx-rw-quiet) { background: none; box-shadow: none; }
 
