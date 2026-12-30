@@ -66,7 +66,7 @@ export default function ConsoleHub(props) {
     onOpenPaywall, onShowCoinToast, onOpenVisions,
   } = props;
   const { grid, commit, presetIds } = useHubGrid(S, update, { isOwner });
-  const hub = useFriendsHub({ userId, hasPro });
+  const hub = useFriendsHub({ userId });
   const [ratingsOpen, setRatingsOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
@@ -86,10 +86,10 @@ export default function ConsoleHub(props) {
     else if (item.type === 'league') meta = leagueMeta(hub);
     else if (item.type === 'friends') meta = friendsMeta(hub);
     else if (item.type === 'upnext') meta = 'Calendar';
-    else if (item.type === 'coins') meta = 'Shop';
+    else if (item.type === 'coins') meta = isMobile ? null : 'Rewards';   // a phone's small card has room for its own name only
     else if (item.type === 'untilpay') meta = untilPayMeta(S);
     return { ...m, meta };
-  }, [S, hub]);
+  }, [S, hub, isMobile]);
 
   // Read when a button is pressed, so the handler (and every card it is handed to) stays the same object.
   const habitsRef = useRef(S.habits);
@@ -218,15 +218,18 @@ export default function ConsoleHub(props) {
 
       {cardOpen && (
         <Sheet title="Your rating" onClose={() => setCardOpen(false)} className="cx-hub-cardsheet" testId="cx-hub-card-sheet" width={480}>
-          <PlayerCard S={S} visionState={visionState} hub={hub} navigate={navigate}
-                      onOpenVisions={() => { setCardOpen(false); onOpenVisions?.(); }}
-                      onOpenRatings={() => { setCardOpen(false); openRatings(); }}
-                      onOpenRewards={() => { setCardOpen(false); openRewards(); }} />
+          {/* Zoomed whole by the screen scale, so the ring grows with the figure inside it. */}
+          <div className="cx-uizoom">
+            <PlayerCard S={S} visionState={visionState} hub={hub} navigate={navigate}
+                        onOpenVisions={() => { setCardOpen(false); onOpenVisions?.(); }}
+                        onOpenRatings={() => { setCardOpen(false); openRatings(); }}
+                        onOpenRewards={() => { setCardOpen(false); openRewards(); }} />
+          </div>
         </Sheet>
       )}
       {ratingsOpen && (
         <Sheet title="Ratings" onClose={() => setRatingsOpen(false)} className="cx-hub-ratings" testId="cx-hub-ratings-sheet" width={520}>
-          <RatingsPanel S={S} update={update} />
+          <div className="cx-uizoom"><RatingsPanel S={S} update={update} /></div>
         </Sheet>
       )}
       {rewardsOpen && (
@@ -273,7 +276,7 @@ export default function ConsoleHub(props) {
           }}
         />
       )}
-      <FriendsOverlays hub={hub} isMobile={isMobile} onUpgrade={() => onOpenPaywall?.('friends')} />
+      <FriendsOverlays hub={hub} isMobile={isMobile} />
     </section>
   );
 }

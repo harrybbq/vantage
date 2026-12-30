@@ -14,7 +14,6 @@ import PrestigeBadge from '../PrestigeBadge';
  *
  * Props:
  *   open
- *   atCap            — disables the Send button + shows upsell copy
  *   pendingIds       — Set of user IDs we've already requested or
  *                      who've requested us; their button reads "Pending"
  *   friendIds        — Set of user IDs we're already friends with;
@@ -22,11 +21,10 @@ import PrestigeBadge from '../PrestigeBadge';
  *   onSearch(q)      — async (string) => Profile[]
  *   onSend(toUserId) — async; resolves on successful insert
  *   onClose
- *   onUpgrade        — optional; opens the paywall when at cap
  */
 export default function AddFriendModal({
-  open, atCap, pendingIds, friendIds,
-  onSearch, onSend, onClose, onUpgrade,
+  open, pendingIds, friendIds,
+  onSearch, onSend, onClose,
 }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
@@ -68,7 +66,6 @@ export default function AddFriendModal({
   }, [q, open, onSearch]);
 
   async function handleSend(profile) {
-    if (atCap) { onUpgrade?.(); return; }
     setSendingFor(profile.id);
     setError(null);
     try {
@@ -115,15 +112,6 @@ export default function AddFriendModal({
             <InviteLinkSection open={open} />
 
             <div className="inv-divider">Or search by handle</div>
-
-            {atCap && (
-              <div className="add-friend-cap-banner">
-                You've reached your free-tier friend cap.{' '}
-                <button className="link-btn" type="button" onClick={onUpgrade}>
-                  Upgrade to Pro
-                </button>{' '}for unlimited friends.
-              </div>
-            )}
 
             <div className="handle-claim-input-wrap">
               <span className="handle-claim-prefix">@</span>

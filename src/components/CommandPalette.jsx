@@ -26,8 +26,8 @@ function Cmd({ label, hint, onSelect }) {
       style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '9px 14px', cursor: 'pointer', borderRadius: '9px',
-        fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--text)',
-        gap: '10px',
+        fontFamily: 'var(--mono)', fontSize: '12px',
+        gap: '10px',   // no colour here: the box is dark in both themes, so the ink is index.css's, not --text
       }}
     >
       <span>{label}</span>

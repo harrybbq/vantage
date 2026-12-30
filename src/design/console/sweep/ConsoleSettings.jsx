@@ -3,7 +3,7 @@
  *
  * The tabs become one segmented control. Appearance is rebuilt (it is
  * where the look is chosen, so it has to speak console): the two themes
- * as "Paper" and "Dark OS", both free; the accent schemes with exactly
+ * as "Cream" and "Dark OS", both free; the accent schemes with exactly
  * classic's gating (three free, six earned by prestige, six Pro, plus a
  * Pro custom colour — the rule is accentAccess() in lib/ratings/
  * prestigeRewards.js, shared with classic); the hub card style (a
@@ -43,10 +43,9 @@ const TABS = [
 ];
 const TAB_IDS = TABS.map(t => t.value);
 
-// Console names for the two themes. THEMES[].name stays as it is, so
-// classic Settings still reads "Cream" (README §2).
-const THEME_LABEL = { 'cream-pro': 'Paper', 'dark-os': 'Dark OS' };
-const THEME_NOTE = { 'cream-pro': 'Light, neutral paper', 'dark-os': 'Warm near-black' };
+// What each theme looks like here (tokens.css, since 2026-12-08). Classic
+// draws them differently and keeps its own taglines (THEMES[].tagline).
+const THEME_NOTE = { 'cream-pro': 'The logo’s cream, with green text', 'dark-os': 'Green-black, with cream text' };
 
 /** Same rule as classic initialTab(): a WHOOP/Oura redirect lands on Tools. */
 function firstTab(requested) {
@@ -89,7 +88,7 @@ function Appearance({ S, update, userId, hasPro }) {
               <button key={t.id} type="button" role="radio" aria-checked={on} className={`cx-sweep-theme${on ? ' is-on' : ''}`} onClick={() => pickTheme(t.id)}>
                 <span className={`cx-sweep-swatch is-${t.id}`} aria-hidden="true"><i /><i /></span>
                 <span className="cx-sweep-theme-name">
-                  {THEME_LABEL[t.id] || t.name}
+                  {t.name}
                   {on && <Icon name="check" size={16} strokeWidth={2.25} />}
                 </span>
                 <span className="cx-t12 cx-muted">{THEME_NOTE[t.id] || t.tagline}</span>

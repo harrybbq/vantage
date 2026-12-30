@@ -22,6 +22,7 @@ import { useGroups } from '../../../hooks/useGroups';
 // The division rail + HUB's shared DivisionTable (hub/DivisionTable.jsx),
 // behind classic DivisionBoard's props (data, division, onPickDivision).
 import DivisionBoard from './DivisionBoard';
+import { MOVES_RULE, movesLine } from '../../../lib/league/moves';
 import Icon from '../../../components/Icon';
 import './people.css';
 import PageHead from './PageHead';
@@ -60,12 +61,15 @@ function DivisionView() {
 export default function ConsoleLeaderboard({ userId, navigate }) {
   const [individual, setIndividual] = useState(false);
   const clock = useWeekClock();
+  // Your own division's size decides how many move (the request is shared with the board below).
+  const { data } = useGroups();
+  const groups = data?.group?.of ?? null;
 
   return (
     <section className="section active cx-page cx-sweep-page cx-sweep-leaderboard">
       <PageHead
         title="League"
-        meta="Settles every Monday. The top three groups go up, the bottom three go down."
+        meta={`Settles every Monday. ${movesLine(groups)}`}
         actions={(
           <div className={`cx-sweep-clock${clock.urgent ? ' is-urgent' : ''}`}>
             <span className="cx-t12 cx-muted">Week closes in</span>
@@ -85,7 +89,7 @@ export default function ConsoleLeaderboard({ userId, navigate }) {
         <details className="cx-lg-how">
           <summary>How groups work <Icon name="chevron-down" size={16} /></summary>
           <p>A group shares one weekly score: the sum of how much everyone&rsquo;s rating grew since Monday, not the sum of their ratings. So a group cannot win by recruiting one person with a big number, and a member having a quiet month costs the group nothing.</p>
-          <p>Each Monday the top three groups in a division go up and the bottom three go down, and the three biggest climbers in every group are paid in coins. Groups are by invitation: someone inside has the code.</p>
+          <p>Each Monday {MOVES_RULE}. The three biggest climbers in every group are paid in coins. Groups are by invitation: someone inside has the code.</p>
         </details>
         <div>
           <h2 className="cx-lg-h">Division</h2>

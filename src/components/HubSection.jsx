@@ -1808,7 +1808,7 @@ export default function HubSection({ S, update, active, onOpenModal, onOpenPaywa
             Animation + width handled in CSS so widgetCanvas keeps its
             existing flex behaviour and isn't pushed around. */}
         <aside className="hub-right-col">
-          <FriendsRail userId={userId} onUpgrade={onUpgrade} />
+          <FriendsRail userId={userId} />
         </aside>
       </div>
       <AiCoachWidget S={S} update={update} onOpenPaywall={onOpenPaywall} onCoachAct={onCoachAct} />

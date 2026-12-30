@@ -116,6 +116,10 @@ html[data-design="console"] .cx-hub-foot-row {
   border: 0; background: none; cursor: pointer; text-align: left;
   font: 400 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-sans); color: var(--cx-muted);
 }
+html[data-design="console"] .cx-hub-foot-l { flex: none; margin-right: auto; }
+html[data-design="console"] .cx-hub-foot-row.is-two { flex-wrap: wrap; row-gap: 0; }   /* a small card: the label, then the name and its price */
+html[data-design="console"] .cx-hub-foot-row.is-two > .cx-hub-foot-l { flex: 1 0 100%; margin: 0; }
+html[data-design="console"] .cx-hub-foot-row.is-two > .cx-hub-ell { flex: 1 1 0; }
 html[data-design="console"] .cx-hub-kpi-wrap { display: flex; flex-direction: column; gap: var(--cx-sp-8); flex: 1 1 auto; min-height: 0; }
 html[data-design="console"] .cx-hub-kpi { display: flex; flex-direction: column; gap: 2px; }
 html[data-design="console"] .cx-hub-kpi-v { font-size: var(--cx-fs-22); line-height: var(--cx-lh-22); color: var(--cx-text); }
@@ -253,7 +257,7 @@ html[data-design="console"] .cx-hub-pc-lvl {
 }
 html[data-design="console"] .cx-hub-pc-t { font: 600 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); color: var(--cx-text); white-space: nowrap; }
 html[data-design="console"] .cx-hub-pc-cats {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   padding: 12px 0 0; border: 0; border-top: 1px solid var(--cx-line); background: none;
   color: inherit; text-align: left; cursor: pointer; font: inherit;
 }
@@ -318,6 +322,9 @@ html[data-design="console"].cx-hub-dragging,
 html[data-design="console"].cx-hub-dragging * { user-select: none !important; -webkit-user-select: none !important; }
 html[data-design="console"].cx-hub-dragging body { cursor: grabbing; }
 html[data-design="console"] .cx-hub-cell .cx-wf-body { overflow: hidden; }
+/* Friends has faces at the card's edge: there the body clips 12 px outside its
+   content (inside the frame's own 14 and 16 px), so a prestige ring is whole. */
+html[data-design="console"] .cx-hub-cell .cx-wf-body:has(.cx-hub-friends) { margin: -12px; padding: 12px; }
 html[data-design="console"] .cx-hub-cell.is-small .cx-wf-body { gap: var(--cx-sp-8); }
 
 /* Header actions: the move handle and the ⋯ menu. */

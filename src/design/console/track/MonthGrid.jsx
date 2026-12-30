@@ -16,7 +16,7 @@
 import { useMemo } from 'react';
 import { eventColour, isDerivedId } from '../../../lib/calendar/events';
 import { isBarEvent } from '../../../lib/calendar/spans';
-import { monthMatrix, eventsForDays, rowBands, billsInRange, trackerCompletion, MONTHS, DOW } from './model';
+import { monthMatrix, eventsForDays, rowBands, lanesOn, billsInRange, trackerCompletion, MONTHS, DOW } from './model';
 import { photoOf } from './trips';
 import TIcon from './icons';
 import { payDaysBetween } from '../../../lib/money/payday';
@@ -66,10 +66,10 @@ export default function MonthGrid({ S, year, month, today, selected, onSelect, o
       </div>
       {weeks.map((days, wi) => {
         const bands = rowBands(days, layout).filter(b => b.lane < maxLanes);
-        const lanes = bands.reduce((n, b) => Math.max(n, b.lane + 1), 0);
         return (
-          <div key={wi} className="cx-track-wk" role="row" style={{ '--lanes': lanes }}>
+          <div key={wi} className="cx-track-wk" role="row">
             {days.map(d => {
+              const lanes = lanesOn(bands, d.col);
               const dayEvents = d.inMonth ? (events[d.iso] || []) : [];
               const dayLanes = d.inMonth ? ((layout[d.iso] && layout[d.iso].lanes) || []) : [];
               const hiddenBars = dayLanes.filter((l, i) => l && i >= maxLanes).length;
@@ -89,7 +89,7 @@ export default function MonthGrid({ S, year, month, today, selected, onSelect, o
               const count = singles.length + dayBills.length + dayEvents.filter(isBarEvent).length;
               const cls = ['cx-track-cell', d.inMonth ? '' : 'is-out', isToday ? 'is-today' : '', selected === d.iso ? 'is-sel' : ''].filter(Boolean).join(' ');
               return (
-                <button key={d.iso} type="button" role="gridcell" className={cls}
+                <button key={d.iso} type="button" role="gridcell" className={cls} style={lanes ? { '--lanes': lanes } : undefined}
                         aria-selected={selected === d.iso}
                         aria-current={isToday ? 'date' : undefined}
                         aria-label={`${fullDate(d.iso)}${payDays.has(d.iso) ? ', pay day' : ''}${count ? `, ${count} item${count === 1 ? '' : 's'}` : ''}${comp && comp.total ? `, ${comp.done} of ${comp.total} trackers` : ''}`}
