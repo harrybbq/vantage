@@ -47,7 +47,7 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
   const prestige = ovrTier(row.ovr || 1);
   return (
     <Overlay>
-    <div className="modal-overlay open" {...backdropClose(() => onClose())}>
+    <div className="modal-overlay open cx-sweep-scope" {...backdropClose(() => onClose())}>
       <div className="modal" style={{ maxWidth: 420 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           {row.avatarUrl

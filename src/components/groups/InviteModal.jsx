@@ -42,7 +42,7 @@ export default function InviteModal({ group, seatsLeft, onRotate, onClose }) {
 
   return (
     <Overlay>
-    <div className="modal-overlay open" {...backdropClose(onClose)}>
+    <div className="modal-overlay open cx-sweep-scope" {...backdropClose(onClose)}>
       <div className="modal grp-invite" style={{ maxWidth: 460 }}>
         <div className="grp-invite-eyebrow">Invite only</div>
         <h3 className="grp-invite-title">Add to {group.name}</h3>
