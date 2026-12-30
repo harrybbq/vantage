@@ -27,6 +27,13 @@ html[data-design="console"][data-look] body {
   .cx-td :is(.cx-check, .cx-hub-step) { position: relative; } .cx-td .cx-hub-step::after { content: ''; position: absolute; inset: -8px; }
   .cx-td.is-done .cx-hub-step.is-met { transition: background 160ms; }
 
+  /* a thumb's 44 px round the smaller buttons, and a ring you can see on any ground */
+  .is-phone :is(.cx-hub-more-btn, .cx-hub-mini, .cx-hub-link, .cx-hub-more, .cx-nu-add, .cx-dt-who, .cx-wf-title, .cx-td-nm) { position: relative; }
+  .is-phone :is(.cx-hub-more-btn, .cx-hub-mini, .cx-hub-link, .cx-hub-more, .cx-nu-add, .cx-dt-who)::after { content: ''; position: absolute; inset: -7px -3px; }
+  .is-phone :is(.cx-wf-title, .cx-td-nm)::after { content: ''; position: absolute; inset: -12px 0; } .is-phone .cx-td .cx-td-nm { overflow: visible; }
+  .is-phone .cx-td-foot button { height: 44px; }
+  .cx-hub-page :is(.cx-wc-cell, .cx-wc-next .cx-btn, .cx-td-nm, .cx-hub-step, .cx-vb button, .cx-gc button, .cx-tp, .cx-nu-n, .cx-cb-next, .cx-hub-habit-main, .cx-hub-addbar):focus-visible { outline: 2px solid var(--cx-text); outline-offset: 2px; } .cx-wc .cx-btn:focus-visible { outline-color: var(--cxd-text); }
+
   /* ── a section card with more on it than the climb's own part ── */
   .cx-hub-more-blocks { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .cx-hub-more-blocks > .prime-fit { margin: 0 calc(-12px * var(--cx-ui, 1)); width: auto; }
 
@@ -66,7 +73,7 @@ html[data-design="console"][data-look] body {
 
   /* beside the conversation: one panel, so its boxes are plain */
   .cx-hub-take > * + * { border-left: 0; }
-  .cx-hub-take-thread .msg-modal.dm { background: none; border: 0; }
+  .cx-hub-take-thread .msg-modal.dm, .cx-hub-take-thread .msg-modal.dm :is(.dm-composer-wrap, .msg-composer) { background: none; border: 0; }
   .cx-hub-take-card { padding: 14px 16px 12px 0; overflow: hidden; } .cx-hub-take-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; }
   .cx-fs.is-side :is(.cx-fs-box, .cx-fs-three > div) { background: none; } .cx-fs.is-side .cx-fs-heat { max-width: 100%; }
   .cx-hub-take-list .cx-hub-list > li + li { border-top: 0; } .cx-hub-take-list .cx-hub-fr { width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; border-radius: 12px; } .cx-hub-take-list > .cx-hub-list { margin: 0 -8px; padding: 0 8px; }
@@ -81,6 +88,9 @@ html[data-design="console"][data-look] body {
   .cx-pick-list button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 8px 2px; border: 0; background: none; color: var(--cx-text); text-align: left; cursor: pointer; font: 500 16px/22px var(--cx-sans); }
   .cx-pick-list i { flex: none; width: 26px; height: 26px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--cx-line-strong); display: grid; place-items: center; } .cx-pick-list .is-on i { background: var(--cx-good-fill); box-shadow: none; color: var(--cx-on-good); }
   .cx-pick-list span { display: flex; flex-direction: column; min-width: 0; } .cx-pick-list b { font-weight: 500; } .cx-pick-list small { font: 400 14px/19px var(--cx-sans); color: var(--cx-muted); } .cx-pick-list button:disabled { cursor: default; color: var(--cx-muted); }
+
+  /* ── the full ratings: a version tag means nothing to the person reading it ── */
+  .cx-hub-ratings .ratings-ledger-tag { display: none !important; }
 
   /* ── the rating card at 99: you stand inside the last step ── */
   .cx-rc-flight .is-in .cx-wc-me { bottom: 12px; }

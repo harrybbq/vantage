@@ -21,7 +21,8 @@ import { fmtMetric, metricLabel, resolvePicks } from '../../../lib/vitals/metric
 import { recoveryProvider, recoveryShort } from '../../../lib/vitals/recoverySource';
 import { usualRange, standingOf } from '../../../lib/vitals/usual';
 import { flightOn } from '../../../lib/holiday/flights';
-import { rewardGroups } from '../../../lib/shop/rewards';
+import { tripBudgets } from '../../../lib/holiday/savings';
+import { rewardGroups, nextReward } from '../../../lib/shop/rewards';
 import { logSlip } from '../../../lib/habits/landing';
 import { habitStep, toStep } from '../../../lib/habits/step';
 import { habitView } from '../../../lib/habits/view';
@@ -102,6 +103,9 @@ const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 const placeOf = t => String(t.dest || t.name || t.destination || 'your trip').split(',')[0].trim();
 const nightsOf = t => (t.to && t.to > t.from ? Math.round((noon(t.to) - noon(t.from)) / 86400000) : 0);
 
+/** "£900 budget", or as it was typed when it is not in pounds. */
+const budgetOfTrip = t => { const [b] = tripBudgets([t]); return b ? `${b.pounds ? `£${int(b.amount)}` : b.text} budget` : ''; };
+
 /** Trips still to come or under way, soonest first; ones with no date yet last. */
 export function tripsAhead(S, today) {
   return (S.holidays || []).filter(h => h && h.status !== 'completed' && (!h.from || (h.to || h.from) >= today))
@@ -121,7 +125,7 @@ export function TripBody({ S, navigate }) {
     return { k, label: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }), items: (i ? [...items, fly] : [fly, ...items]).filter(Boolean) };
   });
   const img = /^(https?:|data:image\/)/i.test(t.imageUrl || '') ? t.imageUrl : null;
-  const facts = [t.from && noon(t.from).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), nights > 0 && `${nights} ${nights === 1 ? 'night' : 'nights'}`, t.budget && `${t.budget} budget`].filter(Boolean).join(', ');
+  const facts = [t.from && noon(t.from).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), nights > 0 && `${nights} ${nights === 1 ? 'night' : 'nights'}`, budgetOfTrip(t)].filter(Boolean).join(', ');
   return (
     <button type="button" className="cx-tp" onClick={open}>
       <span className={`cx-tp-h${img ? ' has-img' : ''}`} style={img ? { backgroundImage: `linear-gradient(0deg, rgba(6,14,10,.88), rgba(6,14,10,.62) 46%, rgba(6,14,10,.06)), url("${img.replace(/"/g, '%22')}")` } : undefined}>
@@ -231,16 +235,15 @@ export function GoalClimbs({ S, picks, navigate, isMobile, hasPro }) {
 export function CoinsBody({ S, navigate }) {
   const coins = S.coins || 0, from = Date.now() - 7 * 86400000;
   const week = (Array.isArray(S.coinHistory) ? S.coinHistory : []).reduce((a, h) => a + (h && (h.ts || 0) >= from && h.amount > 0 && h.type !== 'spend' ? h.amount : 0), 0);
-  const { now, saving } = rewardGroups(S.shopItems, coins, { sort: 'coins' });
-  const next = saving[0], ready = now.filter(x => x.cost > 0).length;
+  const next = nextReward(S.shopItems, coins), ready = rewardGroups(S.shopItems, coins).now.filter(x => x.cost > 0).length;
   return (
     <div className="cx-cb">
       <p className="cx-cb-n"><Icon name="coin" size={20} strokeWidth={1.75} /><b>{int(coins)}</b></p>
       <p className="cx-cb-s">{week > 0 ? <><span className="cx-good">+{int(week)}</span> in the last 7 days</> : 'None earned in the last 7 days'}</p>
-      {next && (
+      {next && next.cost > coins && (
         <button type="button" className="cx-cb-next" onClick={() => navigate?.('shop')}>
           <Strip p={next.share} />
-          <span><b>{next.item.name}</b><small>{int(next.toGo)} to go</small></span>
+          <span><b>{next.item.name}</b><small>{int(next.cost - coins)} to go</small></span>
         </button>
       )}
       {ready > 0 && <button type="button" className="cx-hub-more" onClick={() => navigate?.('shop')}>{ready} you can get now <Icon name="chevron-right" size={14} /></button>}

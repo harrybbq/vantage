@@ -131,11 +131,11 @@ export function FriendTakeover({ hub }) {
 }
 
 /** The friend as a sheet on a phone; the rest is the console's own overlays. */
-export function FriendsOverlays({ hub, isMobile, onUpgrade }) {
+export function FriendsOverlays({ hub, isMobile }) {
   return (
     <>
       {isMobile && hub.selected && !hub.thread && <FriendSheet f={hub.selected} hub={hub} self={selfCats(hub)} />}
-      <ConsoleOverlays hub={hub} isMobile={false} onUpgrade={onUpgrade} />
+      <ConsoleOverlays hub={hub} isMobile={false} />
     </>
   );
 }

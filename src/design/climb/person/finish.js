@@ -20,6 +20,7 @@
  * Pure: no React, no DOM. step.test.mjs.
  */
 import { REWARDS } from '../../../lib/ratings/prestigeRewards.js';
+import { LOOKS } from '../../../lib/design/looks.js';
 
 const at = id => REWARDS.find(r => r.id === id).at;
 export const SECOND_STEP_AT = at('double');
@@ -37,10 +38,6 @@ const STEP = {
   segmented: { name: 'Cut gold', desc: 'Your step in two golds, split from corner to corner.' },
   halo:      { name: 'Light lid', desc: 'The light edge along the top that only the last step of a flight wears.' },
 };
-const LOOK = {
-  purple: 'Aubergine and azure', orange: 'Cocoa and harbour blue', pink: 'Rosewood and slate blue',
-  moss: 'Moss and plum', lagoon: 'Deep water and rose', ultramarine: 'Ultramarine and rose',
-};
 const CARD = {
   rule: 'A line in the climb colour along the top of every hub card.',
   ticks: 'Small marks at the corners of your hub cards.',
@@ -51,7 +48,7 @@ const CARD = {
 /** The ladder as the climb says it: the same prizes at the same prestiges, an accent as the whole look it now is. */
 export const CLIMB_REWARDS = Object.freeze(REWARDS.map(r => Object.freeze(
   STEP[r.id] && (r.kind === 'frame' || r.kind === 'badge') ? { at: r.at, id: r.id, kind: 'step', ...STEP[r.id] }
-    : r.kind === 'accent' ? { at: r.at, id: r.id, kind: 'look', name: `${r.name.replace(/ accent$/, '')} look`, desc: `${LOOK[r.id] || 'Its own two colours'}, over the whole app.` }
+    : r.kind === 'accent' ? { at: r.at, id: r.id, kind: 'look', name: `${r.name.replace(/ accent$/, '')} look`, desc: `${LOOKS[r.id]?.pair || 'Its own two colours'}, over the whole app.` }
       : { at: r.at, id: r.id, kind: 'card', name: r.name, desc: CARD[r.id] || r.desc },
 )));
 export const STEP_WORD = 'Your step';

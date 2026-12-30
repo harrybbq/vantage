@@ -13,7 +13,7 @@ html[data-design="console"][data-look] .cx-pstep.has-foot::before { content: '';
 html[data-design="console"][data-look] .cx-pstep.has-foot:not(.is-on) { margin-left: var(--fw); }
 html[data-design="console"][data-look] .cx-pstep.has-edge { box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .05)) var(--gold-edge); }
 html[data-design="console"][data-look] .cx-pstep.is-cut { background: linear-gradient(135deg, var(--gold) 50%, var(--gold-lo) 50%); }
-html[data-design="console"][data-look] .cx-pstep.has-lid { box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .05)) var(--gold-edge), inset 0 max(3px, calc(var(--s) * .16)) 0 var(--gold-lid); }
+html[data-design="console"][data-look] .cx-pstep.has-lid { padding-top: calc(var(--s) * .08); box-shadow: inset 0 0 0 max(1px, calc(var(--s) * .05)) var(--gold-edge), inset 0 max(3px, calc(var(--s) * .16)) 0 var(--gold-lid); }
 
 html[data-design="console"][data-look] .cx-face { position: relative; flex: none; display: inline-block; vertical-align: middle; }
 html[data-design="console"][data-look] .cx-face-pic { width: var(--f); height: var(--f); border-radius: 50%; overflow: hidden; background: var(--cx-s3); display: block; }

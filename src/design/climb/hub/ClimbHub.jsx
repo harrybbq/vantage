@@ -69,7 +69,7 @@ const NEW_RATING_RULES = false;
 export default function ClimbHub(props) {
   const { S, update, userId, isMobile, isOwner, hasPro, visionState, navigate, createdAt = null, onOpenModal, onOpenPaywall, onShowCoinToast, onOpenVisions } = props;
   const { grid, commit, presetIds } = useHubGrid(S, update, { isOwner });
-  const base = useFriendsHub({ userId, hasPro });
+  const base = useFriendsHub({ userId });
   const [sheet, setSheet] = useState(null);           // 'card' | 'ratings' | 'rewards' | 'add' | null
   const [editId, setEditId] = useState(null);         // the item whose blocks or picks are open
   const [foodMenu, setFoodMenu] = useState(null);     // { rect } | null
@@ -238,7 +238,7 @@ export default function ClimbHub(props) {
 
       {sheet === 'card' && (
         <Sheet title="Your rating" onClose={close} className="cx-hub-cardsheet" testId="cx-hub-card-sheet" width={480}>
-          <div className={isMobile ? undefined : 'cx-uizoom'}>
+          <div className="cx-uizoom">
             <RatingCard S={S} visionState={visionState} hub={hub} newRules={NEW_RATING_RULES}
                         lines={ratingLines({ S, today, friends: hub.loading ? null : hub.rows, unread: hub.unreadTotal, ate })}
                         next={week?.next || null} open={week?.open || 0} onTick={tick} navigate={navigate}
@@ -248,7 +248,7 @@ export default function ClimbHub(props) {
       )}
       {sheet === 'ratings' && (
         <Sheet title="Ratings" onClose={close} className="cx-hub-ratings" testId="cx-hub-ratings-sheet" width={520}>
-          <RatingsPanel S={S} update={update} />
+          <div className="cx-uizoom"><RatingsPanel S={S} update={update} /></div>
         </Sheet>
       )}
       {sheet === 'rewards' && <PrestigeRewardsSheet S={S} update={update} onClose={close} onOpenRatings={openRatings} />}
@@ -281,7 +281,7 @@ export default function ClimbHub(props) {
           }}
         />
       )}
-      <FriendsOverlays hub={hub} isMobile={isMobile} onUpgrade={() => onOpenPaywall?.('friends')} />
+      <FriendsOverlays hub={hub} isMobile={isMobile} />
     </section>
   );
 }

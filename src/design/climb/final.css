@@ -1,4 +1,4 @@
-/* ════ Final: one hand over all of it. Comes after climb.css; pages that load their own sheet are met by weight, not by order. ════ */
+/* ════ Over climb.css, and heavier than it: pages that load their own sheet are met by weight, not by order. ════ */
 html[data-design="console"][data-look] body {
   /* ── the week's flight ── */
   .cx-wc-u { font: 500 14px/20px var(--cx-sans); } .cx-wc-paid { display: inline-flex; align-items: center; gap: 4px; } .cx-wc-paid svg { flex: none; } .cx-wc-paid em { font: inherit; font-style: normal; }
@@ -20,21 +20,12 @@ html[data-design="console"][data-look] body {
 }
 html[data-design="console"][data-look] body { .cx-hub-take-card .cx-hub-fc { border: 0; padding: 8px 0 0; background: none; }
 }
-html[data-design="console"][data-look] body {
-  /* ── the calendar's day, as a flight ── */
-  /* its trackers, on the Hub's row */
-}
-/* the step on your own face stands at the page's right margin, never past it */
-html[data-design="console"][data-look] body .cx-shell-avatar .cx-pstep { right: -4px; bottom: -4px; } html[data-design="console"][data-look] body .cx-shell-avatar:has(.cx-pstep) { margin-right: 4px; } html[data-design="console"][data-look] body .cx-pk-mr .cx-pstep { right: -4px; bottom: -4px; }
+html[data-design="console"][data-look] body .cx-pk-mr .cx-pstep { right: -4px; bottom: -4px; }
 html[data-design="console"][data-look] body {
   .cx-rc-pt { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 15px; }
-  /* ── League: the top of the ten is the second colour, the next one wears the light edge ── */
   /* the next one is the one to aim for: halfway to a climbed step, under the full lid. What lies beyond it is quiet. */
   /* the group's foot: what it added up to, then, under a rule, the two things you rarely need, one at each side */
   .cx-dt-order { margin: 0 0 -4px; font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-muted); }
-}
-html[data-design="console"][data-look] body {
-  /* ── Vitals on a phone: three readings at a readable size, and the row slides ── */
 }
 html[data-design="console"][data-look] body {
   /* ── trying a look: a strip, not a card ── */
