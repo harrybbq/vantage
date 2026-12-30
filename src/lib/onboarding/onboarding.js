@@ -26,6 +26,9 @@
  *                         for accounts created from the cut-over on) and
  *                         `added` ([id]: areas added later from "Add an
  *                         area"). See ./areas.js.
+ *                         Since Dec 2026 also `day1` ('YYYY-MM-DD', the
+ *                         day the account was made), written once and only
+ *                         by the climb's first evening (./firstWeek.js).
  * Nothing here deletes or rewrites anything else in S.
  */
 
@@ -171,11 +174,14 @@ const ob = prev => (prev && prev.onboarding && typeof prev.onboarding === 'objec
  * Nov 2026 cut-over on): the navigation follows these picks. "Show me
  * everything" (no picks) turns that off again. Without it the key is
  * never written, so an earlier account's onboarding is as it was.
+ * `opts.day1` (the climb's first evening only): the day the account was
+ * made, kept the first time and never changed after.
  */
 export function setPicks(prev, picks, now = Date.now(), opts = {}) {
   const clean = PICK_IDS.filter(id => (picks || []).includes(id));
   const next = { ...ob(prev), picks: clean, pickedAt: now, hidden: false };
   if (opts && opts.scoped === true) next.scoped = clean.length > 0;
+  if (opts && opts.day1 && !next.day1) next.day1 = opts.day1;
   return { ...prev, onboarding: next };
 }
 

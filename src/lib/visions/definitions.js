@@ -46,17 +46,23 @@ function completedAchievementCount(S) {
   return (S.achievements || []).filter(a => a.completed).length;
 }
 
+// The device's calendar day, `i` days before `today`: the key a tick is
+// saved under. (toISOString() is UTC, so east of Greenwich, and in Britain
+// all summer, local midnight is still the day before: an honour for seven
+// days in a row landed a day late.)
+const localKey = (today, i) => {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 // Walk backward from today, count consecutive days with at least one
 // truthy log entry. Caps at 365 to bound runtime.
 function consecutiveLogDays(S) {
   const logs = S.logs || {};
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
   let streak = 0;
   for (let i = 0; i < 365; i++) {
-    const d = new Date(today.getTime() - i * DAY_MS);
-    const ymd = d.toISOString().slice(0, 10);
-    const day = logs[ymd];
+    const day = logs[localKey(today, i)];
     if (!day) break;
     const hasLog = Object.values(day).some(v => v !== false && v !== 0 && v != null && v !== '');
     if (!hasLog) break;
@@ -73,12 +79,8 @@ function hadPerfectTrackerWeek(S) {
   if (trackers.length === 0) return false;
   const logs = S.logs || {};
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
   const days = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today.getTime() - i * DAY_MS);
-    days.push(logs[d.toISOString().slice(0, 10)] || {});
-  }
+  for (let i = 0; i < 7; i++) days.push(logs[localKey(today, i)] || {});
   return trackers.every(t => {
     const total = days.reduce((sum, day) => {
       const v = day[t.id];

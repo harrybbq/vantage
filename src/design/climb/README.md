@@ -35,6 +35,12 @@ from the mock-ups of the day before. An owner preview until `CLIMB_FROM` in
 9. One word a thing: Rewards, Trips, Tick, Next step, rating, Dark and Light.
    No "OVR", "Shop", "Holidays".
 
+**The first evening and week** (`first/`): `FirstEvening.jsx` is the climb's
+onboarding, `FirstWeek.jsx` the Hub's lead until day eight; `Flight.jsx` draws
+the steps for both and `lib/onboarding/firstWeek.js` holds the rules. The two
+example trackers are left out by a view (`lib/trackers/examples.js`): read
+trackers from the `S` a screen is handed, and never write that `S` back.
+
 Looks come from `lib/design/looks.js`; `looks.test.mjs` holds every word to
 4.5 to 1 on every ground, in all fifteen, in both themes.
 

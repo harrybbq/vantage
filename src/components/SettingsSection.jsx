@@ -23,6 +23,7 @@ import { privacyOn, privacyToggle } from '../lib/friends/privacy';
 import StayingSafeCard from './settings/StayingSafeCard';
 import { SETTINGS_FOCUS } from '../lib/support';
 import { replay as replayOnboarding } from '../lib/onboarding/onboarding';
+import { useDesign } from '../hooks/useDesign';
 
 // Owner-only Apple Health Shortcut panel — compiled out of native builds
 // (lib/native/ownerSurfaces.js); null there, so the branch below drops.
@@ -535,6 +536,14 @@ const SETTINGS_TABS = [
 function initialTab() {
   if (typeof window === 'undefined') return 'appearance';
   return /[?&](whoop|oura)=/.test(window.location.search) ? 'tools' : 'appearance';
+}
+
+/** What replaying does: in the climb it is a rehearsal of the first evening (design/climb/first). */
+function ReplayWords() {
+  const { isClimb } = useDesign();
+  return isClimb
+    ? 'See what a new account sees on its first evening. It is a rehearsal: it says at the top what it saves, and nothing you tick in it is kept.'
+    : 'Change what you use Vantage for, and do the first thing for anything new. Your hub and everything you\'ve added stay as they are.';
 }
 
 export default function SettingsSection({ S, update, active, userId, userEmail, onSignOut, requestedTab, onOpenLegal, onOpenPalette, onOpenShortcuts, onOpenVisions, onOpenSchedule }) {
@@ -1127,7 +1136,7 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
         {/* Welcome (onboarding replay) */}
         <SettingsGroup
           title="Welcome"
-          desc="Change what you use Vantage for, and do the first thing for anything new. Your hub and everything you've added stay as they are."
+          desc={<ReplayWords />}
         >
           <button
             type="button"

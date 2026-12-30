@@ -18,5 +18,6 @@ export const ClimbHub = lazy(() => import('./hub/ClimbHub'));
 export const ClimbSettings = lazy(() => import('./looks/ClimbSettings'));
 export const ClimbPaywall = lazy(() => import('./looks/ProSheet'));
 export const ClimbShell = lazy(() => import('./shell/ClimbShell'));
-export const ClimbOnboarding = null;
+// It has no page of its own to fall back to: if its file cannot be fetched, the Hub shows and it asks next time.
+export const ClimbOnboarding = lazy(() => import('./first/FirstEvening').catch(() => ({ default: () => null })));
 export const ClimbOverlay = lazy(() => import('./looks/ClimbOverlay'));
