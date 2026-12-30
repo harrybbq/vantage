@@ -121,13 +121,33 @@ export function numbersFrom(points, extra = 0) {
 /* ── Days ───────────────────────────────────────────────────────────── */
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/* A day is a label ('2026-12-30') everywhere outside and a count of days in
+   here. Turning one into the other is most of the work of a rating, and it is
+   the same few hundred days every time, so both ways are remembered. */
+const LABELS = new Map(), COUNTS = new Map();
+function label(n) {
+  let s = LABELS.get(n);
+  if (!s) { s = new Date(n * DAY).toISOString().slice(0, 10); if (LABELS.size < 20_000) LABELS.set(n, s); }
+  return s;
+}
+/** The day's number, or NaN when it is not a real date. */
+function count(day) {
+  if (typeof day !== 'string') return NaN;
+  let n = COUNTS.get(day);
+  if (n === undefined) {
+    if (!DAY_RE.test(day)) return NaN;
+    n = Date.parse(`${day}T00:00:00Z`) / DAY;
+    if (Number.isFinite(n) && label(n) !== day) n = NaN;
+    if (COUNTS.size < 20_000) COUNTS.set(day, n);
+  }
+  return n;
+}
 /** The UTC day of an instant. */
-export const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
-const noonUtc = day => Date.parse(`${day}T12:00:00Z`);
-export const addDays = (day, n) => dayOf(noonUtc(day) + n * DAY);
-export const isDay = d => typeof d === 'string' && DAY_RE.test(d) && Number.isFinite(noonUtc(d)) && dayOf(noonUtc(d)) === d;
+export const dayOf = ms => label(Math.floor(ms / DAY));
+export const isDay = d => Number.isFinite(count(d));
+export const addDays = (day, n) => label(count(day) + n);
 /** The Monday of a day's week. 1970-01-01 was a Thursday. */
-export const mondayOf = day => addDays(day, -((Math.floor(noonUtc(day) / DAY) + 3) % 7));
+export const mondayOf = day => { const n = count(day); return label(n - ((n + 3) % 7)); };
 /** cutdown.js reads "today" off the local clock; this instant is `day` in any time zone. */
 function localNoon(day) {
   const [y, m, d] = day.split('-').map(Number);
@@ -172,10 +192,13 @@ export function daysOf(rawS, server, { first, last }) {
   const markMs = (v, id, pay) => { const ms = msOf(v); if (ms != null) mark(dayOf(ms), id, pay); };
 
   const trackers = new Map(list(S.trackers).filter(t => t && t.id != null).map(t => [String(t.id), t]));
-  for (const [day, cells] of Object.entries(mapOf(S.logs))) {
-    if (day < first || day > last) continue;
-    for (const [id, v] of Object.entries(mapOf(cells))) {
-      const t = trackers.get(id);
+  // Years of days, of which this climb needs a hundred: skipped by the key alone.
+  const within = o => Object.keys(o).filter(day => day >= first && day <= last);
+  const logs = mapOf(S.logs), vitals = mapOf(S.vitalsLog), burned = mapOf(S.burnLog);
+  for (const day of within(logs)) {
+    const cells = mapOf(logs[day]);
+    for (const id of Object.keys(cells)) {
+      const t = trackers.get(id), v = cells[id];
       if (!(t ? trackerDone(t, v) : orphanDone(v))) continue;
       const own = t && (t.category === 'fitness' || t.category === 'social') ? t.category : null;
       mark(day, 'brain', own ? PAY.share : PAY.day);
@@ -186,8 +209,8 @@ export function daysOf(rawS, server, { first, last }) {
   for (const e of list(S.calendarSpans)) if (e) markMs(typeof e.createdAt === 'number' ? e.createdAt : null, 'brain', PAY.day);
   for (const h of list(S.holidays)) if (h) markMs(tripMs(h.id), 'brain', PAY.day);
 
-  for (const [day, v] of Object.entries(mapOf(S.vitalsLog))) if (v && (v.weight != null || v.sleep != null || v.rhr != null)) mark(day, 'fitness', PAY.day);
-  for (const [day, l] of Object.entries(mapOf(S.burnLog))) if (list(l).some(a => Number(a?.kcal) > 0)) mark(day, 'fitness', PAY.day);
+  for (const day of within(vitals)) { const v = vitals[day]; if (v && (v.weight != null || v.sleep != null || v.rhr != null)) mark(day, 'fitness', PAY.day); }
+  for (const day of within(burned)) if (list(burned[day]).some(a => Number(a?.kcal) > 0)) mark(day, 'fitness', PAY.day);
   for (const s of list(mapOf(S.lifts).sessions)) if (s) mark(s.date, 'fitness', PAY.day);
   for (const day of list(server?.food)) mark(day, 'fitness', PAY.day);
 

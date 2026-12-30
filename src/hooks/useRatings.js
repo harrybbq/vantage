@@ -47,7 +47,7 @@ const WROTE_GAP_MS = 2 * 60_000;
 const MACRO_DAYS_TTL_MS = 5 * 60_000;
 
 /** What the rating rests on under the new rules: the points themselves (a pass
- *  over this climb's days, a fraction of a millisecond). A save that moves no
+ *  over this climb's days, a millisecond or two). A save that moves no
  *  point asks nobody anything, and none that does can be missed because a
  *  list somewhere forgot to name its source. */
 const climbSig = (S, climb) => JSON.stringify([climb.from, climb.extra, climbPoints(S, climb)]);
