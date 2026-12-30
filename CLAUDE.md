@@ -87,6 +87,41 @@ under "Onboarding". If it should, update the onboarding in the same PR.
 - Copy follows the house voice: plain, short, no claims the code doesn't
   back (check that a "counts toward your rating" line is true first).
 
+**The climb has its own first evening (owner, 2026-12-30).** "A new account
+ticks one thing it has already done, in place of October's tour. It hides
+the rating's number for the first seven days, and drops the two example
+trackers." Classic and the console keep October's (`Onboarding.jsx` and the
+Getting started card), so a change to a pick is a change in BOTH:
+- **The evening** (`design/climb/first/FirstEvening.jsx`, rules in
+  `lib/onboarding/firstWeek.js`): the same `PICKS`, then "What have you
+  already done today?", one tap, and it is a real tracker, ticked
+  (`tickThing`, on `lib/trackers/tick.js`). Which page it is on is read from
+  the state (`eveningAt`), so a refresh or a second tab lands right. The
+  picks and the end go through `setPicks` / `finishOverlay` as before, so
+  the menu (`areas.js`) follows them the same way. A pick's own first thing
+  is no longer a stop: it waits on the Hub under "What's next" (`toSetUp`).
+- **The first week** (`FirstWeek.jsx`, `firstWeek(S, today)`): seven steps
+  from the day the account was made, a quiet day is a flat step, and day
+  eight is the ordinary week with nothing written. `comingUp` only promises
+  what `tick.js` and `lib/visions` really pay; change a rule there and check
+  its lines.
+- **One new key, `S.onboarding.day1`** ('YYYY-MM-DD'), written once by that
+  evening. It starts the week and marks who came in that way.
+- **The example trackers are hidden, never removed**
+  (`lib/trackers/examples.js` `withoutExamples`, a view App hands the climb;
+  writes still go to S): only for an account with `day1`, and only while an
+  example is exactly as seeded and nothing has ever used it. Deleting them
+  could lose a tick made on another device (the test shows it).
+- **The rating's number** waits for the same seven days
+  (`lib/ratings/quietWeek.js` `ratingIsQuiet`): your own, in the climb only.
+- **Replay** (Settings) is a rehearsal in the climb: `S.tutorialCompleted`
+  is `false` there and missing on a new account, which is how the two are
+  told apart, so never seed that key. It runs on a copy (`rehearsalOf`) and
+  writes its end, plus the picks for an account whose menu follows them.
+- A new pick also needs a `STARTERS` entry (something to tick, six words or
+  fewer), a `SETUP` line, a drawing in `PickPics.jsx` and a `LINE` in
+  `FirstEvening.jsx`; `firstWeek.test.mjs` fails without the first two.
+
 ## Direction: fewer tabs, one clear purpose (owner, restated 2026-11-23)
 The owner's standing goal for the product, above any single feature:
 **shrink the number of tabs and give the app a clearer purpose.** Today it
@@ -153,7 +188,8 @@ two things; every earlier account is left exactly as it was.
   "Show me everything" in the onboarding means everything.
 - Not done yet, on purpose: the seeded Gym and Protein trackers and the
   running goals still arrive for everyone (the money examples stopped
-  on 2026-12-10, see Money below; existing accounts keep theirs). Diet
+  on 2026-12-10, see Money below; existing accounts keep theirs). The climb
+  hides the two trackers until one is used (Onboarding, above). Diet
   and Vitals tabs inside Track are not scoped either.
 
 ## Startup / store readiness

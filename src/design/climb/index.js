@@ -12,9 +12,12 @@
  *
  * All lazy, so nobody else downloads them.
  */
+import { lazy } from 'react';
+
 export const ClimbHub = null;
 export const ClimbSettings = null;
 export const ClimbPaywall = null;
 export const ClimbShell = null;
-export const ClimbOnboarding = null;
+// It has no page of its own to fall back to: if its file cannot be fetched, the Hub shows and it asks next time.
+export const ClimbOnboarding = lazy(() => import('./first/FirstEvening').catch(() => ({ default: () => null })));
 export const ClimbOverlay = null;

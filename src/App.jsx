@@ -70,7 +70,8 @@ import { meaningfulEvidence } from './lib/state/meaningful';
 import Onboarding from './components/onboarding/Onboarding';
 import { pickById, markInvited } from './lib/onboarding/onboarding';
 import { shareInvite } from './lib/onboarding/shareInvite';
-import { ONBOARDING_DO_EVENT } from './lib/onboarding/bus';
+import { ONBOARDING_DO_EVENT, ADD_TRACKER } from './lib/onboarding/bus';
+import { withoutExamples } from './lib/trackers/examples';
 import { OPEN_PAYWALL_EVENT } from './lib/paywallBus';
 import { useDeviceCalendar } from './hooks/useDeviceCalendar';
 import { withDeviceEvents } from './lib/calendar/device';
@@ -248,7 +249,6 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // extra events cannot be saved — see lib/calendar/device.js. `S`
   // itself, and every write, stays exactly as it was.
   const deviceEvents = useDeviceCalendar(hasPro);
-  const calendarS = useMemo(() => withDeviceEvents(S, deviceEvents), [S, deviceEvents]);
   const { isOwner, checked: ownerChecked } = useIsOwner(userId);
   // ── Design switch (console redesign foundation; src/design/console/README.md) ──
   // 'classic' | 'console' from S.design. Accounts created from the Nov 2026
@@ -266,6 +266,12 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // ── end design switch ──
   const isConsole = isConsoleFamily(design);
   const isClimb = design === 'climb';
+  // The climb leaves out the two example trackers an account was made with
+  // and never used (lib/trackers/examples.js). A view, like the calendar's
+  // above: S keeps them, every write goes to S, and every other design
+  // shows them.
+  const viewS = useMemo(() => (isClimb ? withoutExamples(S) : S), [isClimb, S]);
+  const calendarS = useMemo(() => withDeviceEvents(viewS, deviceEvents), [viewS, deviceEvents]);
   const Shell = (isClimb && ClimbShell) || ConsoleShell;
   const Welcome = (isClimb && ClimbOnboarding) || Onboarding;
   const reduceMotion = useReducedMotion();
@@ -499,7 +505,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     if (isConsole) return;
     showCoinToast(msg, isEarn, duration, { label: 'See all', onClick: () => setVisionsOpen(true) });
   };
-  const visionState = useVisions(S, update, showVisionToast, id => {
+  const visionState = useVisions(viewS, update, showVisionToast, id => {
     if (isConsole) {
       haptic('HEAVY');
       setHonourIds(prev => (prev.includes(id) ? prev : [...prev, id]));
@@ -621,7 +627,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     // open the paywall modal instead of the add modal.
     const baseId = typeof id === 'string' ? id.split(':')[0] : id;
     const cap = MODAL_CAPS[baseId];
-    if (cap && atLimit(cap.key, cap.count(S))) {
+    if (cap && atLimit(cap.key, cap.count(viewS))) {
       setOpenModal(`paywall:${cap.key}`);
       return;
     }
@@ -638,6 +644,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // (handleOpenModal, so free-tier caps still apply). Friends shares the
   // invite link instead and returns shareInvite's result.
   function onboardingDo(id, from) {
+    if (id === ADD_TRACKER) { handleOpenModal('addTrackerModal'); return undefined; }
     const p = pickById(id);
     if (!p) return undefined;
     onboardingGo(p.first.section, p.first.sub);
@@ -1299,7 +1306,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* Modals */}
       <Modals
         openModal={openModal}
-        S={S}
+        S={viewS}
         update={update}
         onClose={handleCloseModal}
         onOpen={handleOpenModal}
@@ -1313,9 +1320,9 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         openId: openModal,
         // How many of the capped thing exist now, so the console sheet can
         // say "5 of 5". Read-only; null for ids that are not a counted cap.
-        count: paywallCount(openModal, S),
+        count: paywallCount(openModal, viewS),
         // The person's own counts for the top of the sheet. Read-only.
-        mine: typeof openModal === 'string' && openModal.startsWith('paywall:') ? ownCounts(S, openModal.slice('paywall:'.length)) : null,
+        mine: typeof openModal === 'string' && openModal.startsWith('paywall:') ? ownCounts(viewS, openModal.slice('paywall:'.length)) : null,
         onClose: handleCloseModal,
         onManage: () => { handleCloseModal(); navigate('settings'); },
         onShowToast: showCoinToast,
@@ -1372,7 +1379,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <CookieBanner onOpenLegal={setLegalPage} />
-      <InstallPrompt engaged={hydrated && hasLoggedSomething(meaningfulEvidence(S))} />
+      {/* It asks once per browser. In the climb the first tick is made on the first evening's own page, which covers it: wait for the Hub. */}
+      <InstallPrompt engaged={hydrated && (!isClimb || !!S.tutorialCompleted) && hasLoggedSomething(meaningfulEvidence(S))} />
       {AdminEditModal && isOwner && (
         <Suspense fallback={null}>
           <AdminEditModal
@@ -1435,8 +1443,10 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* Onboarding — "pick what it's for, then do the first thing".
           Shows once for new accounts (the old tours' flag, so nobody who
           finished one sees it), replayable from Settings. Same component
-          in both designs. */}
-      <Suspense fallback={null}>
+          in both designs; the climb has its own (design/climb/first), and
+          until its file is here a plain page stands in, so nobody's first
+          sight of Vantage is a Hub that is then covered up. */}
+      <Suspense fallback={isClimb && S.tutorialCompleted == null ? <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 9500, background: 'var(--cx-bg)' }} /> : null}>
       <Welcome
         S={S}
         update={update}

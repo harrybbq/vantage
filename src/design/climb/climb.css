@@ -48,6 +48,7 @@ html[data-design="console"][data-look] {
   .cx-shell-word { opacity: 0; transition: opacity 120ms; }
   .cx-shell-side:is(:hover, :has(:focus-visible)) .cx-shell-word { opacity: 1; }
   .cx-shell-ni:hover { background: var(--cxd-s2); }
+  .cx-shell-side .cx-shell-add { color: var(--cxd-mid); }
   .cx-shell-ni.is-on { background: var(--cxd-step); color: #fff; }
   .cx-shell-ni.is-on svg { color: #fff; }
   .cx-shell-ni.is-on .cx-shell-badge { background: #fff; color: var(--cxd-step); }
@@ -247,6 +248,9 @@ html[data-design="console"][data-look] {
   .cx-hub-cardsheet.cx-sheet, .cx-hub-cardsheet .cx-sheet, .cx-sheet { background: var(--cx-bg); border: 0 !important; }
   .cx-sheet-title { font-size: 20px; }
   .cx-sheet-foot { background: var(--cx-bg); border-top: 0; }
+  /* a moment stands on the logo's own ground, the opposite of the page's: its words are written for that */
+  .cx-moment .cx-sheet { background: var(--cx-s1); }
+  .cx-moment .cx-sheet-foot { background: transparent; }
   .cx-rc { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; }
   .cx-rc button { font-family: var(--cx-sans); }
   .cx-rc-hero { position: relative; border-radius: 18px; overflow: hidden; height: clamp(214px, 62cqw, 320px); }
