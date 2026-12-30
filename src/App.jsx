@@ -763,7 +763,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const bgRoute = isConsole && activeSection === 'holiday' && !S.backgrounds?.holiday ? 'track' : activeSection;
   const bgPage = pageKey(bgRoute, bgRoute === activeSection ? (isConsole ? subTab : classicView)[bgRoute] : null);
   const behind = pictureOn(S.backgrounds, bgPage);
-  const bgOpts = { isOwner };
+  // Until we have heard whether this is the owner, a write treats Money as a page someone can see.
+  const bgOpts = { isOwner: isOwner || !ownerChecked };
   // What the background sheet says about it, in words: whose picture it
   // is, and whether there is room for another.
   const bgInfo = useMemo(() => (!isConsole ? null : {
