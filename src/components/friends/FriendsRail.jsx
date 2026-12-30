@@ -24,6 +24,7 @@ import ConversationList, { FriendsTabs } from './ConversationList';
 import Overlay from '../ui/Overlay';
 import './friends-dm.css';
 import { ask } from '../../lib/ask';
+import { useOpenSoon } from '../../lib/openSoon';
 
 /** Remembered per viewer: which tab the rail opens on. */
 const TAB_KEY = 'vantage.friends.tab';
@@ -223,6 +224,9 @@ export default function FriendsRail({ userId, panelSlot = null, layout = 'rail',
   function handleSelect(id) {
     setSelectedId(prev => (prev === id ? null : id));
   }
+
+  // A friend picked in search: their card, once they are on the list.
+  useOpenSoon('friend', !friends.loading, id => { if (friends.friends.some(f => f.id === id)) setSelectedId(id); });
 
   // "Message this friend" — on the hub the friend panel already holds the
   // conversation, so it opens that; elsewhere it opens the conversation

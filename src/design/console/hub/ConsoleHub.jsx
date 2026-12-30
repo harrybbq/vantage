@@ -52,6 +52,7 @@ import { leagueMeta } from './LeagueWidget';
 import { todayMeta } from './TodayWidget';
 import { untilPayMeta } from './UntilPayWidget';
 import GettingStartedCard from '../../../components/onboarding/GettingStartedCard';
+import { useOpenSoon } from '../../../lib/openSoon';
 
 /** Where a widget's title goes. */
 const TITLE_ROUTE = {
@@ -70,6 +71,7 @@ export default function ConsoleHub(props) {
   const [ratingsOpen, setRatingsOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
+  useOpenSoon('rating', true, () => setCardOpen(true));   // "Your rating", from search
   const [addOpen, setAddOpen] = useState(false);
   const [primeEdit, setPrimeEdit] = useState(null);   // item id
   const [foodMenu, setFoodMenu] = useState(null);     // { rect } | null

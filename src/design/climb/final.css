@@ -97,6 +97,11 @@ html[data-design="console"][data-look] body {
   .modal-overlay .modal .btn { font: 600 15px/20px var(--cx-sans) !important; border-radius: 12px !important; min-height: 46px; letter-spacing: 0 !important; text-transform: none !important; }
   .modal-overlay .modal :is(.habit-kind-seg button, .habit-opt-sec) { background: var(--cx-s1); border: 0; border-radius: 12px; } .modal-overlay .modal .habit-kind-seg button.is-on { background: var(--cx-s3); box-shadow: inset 0 0 0 2px var(--cx-text); }
   .modal-overlay .modal :is(p, span, div, small, b, button) { font-family: var(--cx-sans); }
+  /* chosen, and there to be chosen: classic wrote white on its accent, and a grey, and both are too faint on a look's own colours */
+  .modal-overlay .modal .hol-modal-tab { color: var(--cx-mid); border: 0; background: var(--cx-s1); border-radius: 10px; min-height: 44px; }
+  .modal-overlay .modal .hol-modal-tab.is-active { background: var(--cx-s3); color: var(--cx-text); box-shadow: inset 0 0 0 2px var(--cx-text); }
+  .modal-overlay .modal .report-reason-chip { background: var(--cx-s2); border-color: transparent; color: var(--cx-text); border-radius: 10px; min-height: 40px; }
+  .modal-overlay .modal .report-reason-chip.selected { background: var(--cx-s3); color: var(--cx-text); border-color: var(--cx-text); }
 }
 
 /* ── the full ratings, in the page's own type and one colour: the ring is gone, the card above it already draws the climb ── */

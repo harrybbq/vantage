@@ -71,7 +71,7 @@ export function pickResult(row, { joinedAt = null, now = new Date() } = {}) {
 }
 
 /** The sheet's words. `groupName` and `groups` (how many were ranked) are optional. */
-export function resultCopy(result, { groupName = '', groups = 0 } = {}) {
+export function resultCopy(result, { groupName = '', groups = 0, overall = 'OVR' } = {}) {
   const from = divisionName(result.division);
   const to = result.outcome === 'promoted' ? divisionName(result.division - 1)
     : result.outcome === 'relegated' ? divisionName(result.division + 1) : from;
@@ -86,6 +86,6 @@ export function resultCopy(result, { groupName = '', groups = 0 } = {}) {
     title,
     line: `${who} finished ${place}. ${why}`,
     tone: result.outcome === 'promoted' ? 'up' : result.outcome === 'relegated' ? 'down' : 'held',
-    climbed: `${result.score > 0 ? '+' : ''}${result.score} OVR`,
+    climbed: `${result.score > 0 ? '+' : ''}${result.score}${overall ? ` ${overall}` : ''}`,
   };
 }

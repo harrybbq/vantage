@@ -88,6 +88,21 @@ function readyGoal(S, T, today) {
   return open.find(met) || open.find(g => !(g.link && g.link.trackerId)) || null;
 }
 
+/**
+ * What a tick on this tracker raises today, as the name of the number, or
+ * null when it raises nothing: the day of a prestige (it belongs to the
+ * climb that ended), or a number that has moved as far as a tick takes it.
+ * For a line beside the tick, so it can't disagree with the three below it.
+ */
+export function tickRaises(t, lines, S, today) {
+  const climb = climbOf(S);
+  if (!t || !lines || (climb && today <= climb.from)) return null;
+  const at = lines[kindOf(t)];
+  if (!at) return null;
+  const again = at.more && at.more.action && at.more.action.kind === 'tick' && at.more.action.trackerId === t.id;
+  return !at.done || again ? at.name : null;
+}
+
 export function todayLines({ S, today, friends = null, unread = 0, ate, group } = {}) {
   const say = (id, line, done, action = null, more = null) => ({ id, name: RATING_NAMES[id], line, done, action, more });
   const climb = climbOf(S);

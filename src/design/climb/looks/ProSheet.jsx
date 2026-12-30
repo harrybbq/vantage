@@ -87,10 +87,10 @@ export default function ProSheet(props) {
   return isPaywallId(props.openId) ? <Body {...props} /> : null;
 }
 
-function Body({ openId, onClose, onManage, onShowToast, onOpenLegal, count = null, S, update }) {
+function Body({ openId, onClose, onManage, onShowToast, onOpenLegal, count = null, S, update, createdAt = null }) {
   const { proIsLive, hasPro } = useSubscriptionContext();
   const { trying, wear } = useLooks(S, update);
-  const facts = usePreview(S), wide = useWide();
+  const facts = usePreview(S, createdAt), wide = useWide();
   const theme = resolveEffectiveTheme(S.theme || 'cream-pro');
   const asked = lookAsked(openId), wanted = PRO_LOOKS.includes(asked) ? asked : null;
   const [look, setLook] = useState(wanted || (trying && PRO_LOOKS.includes(trying.id) ? trying.id : 'crimson'));

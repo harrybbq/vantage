@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Overlay from '../ui/Overlay';
 import InviteLinkSection from './InviteLinkSection';
 import PrestigeBadge from '../PrestigeBadge';
+import { useOverallWord } from '../../hooks/useOverallWord';
 
 /**
  * Invite link first (InviteLinkSection — the way a new user with no
@@ -26,6 +27,7 @@ export default function AddFriendModal({
   open, pendingIds, friendIds,
   onSearch, onSend, onClose,
 }) {
+  const overall = useOverallWord(true);
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -145,7 +147,7 @@ export default function AddFriendModal({
                         {profile.prestige > 0 && <> <PrestigeBadge prestige={profile.prestige} size="sm" /></>}
                       </div>
                       <div className="add-friend-result-meta">
-                        @{profile.handle} · OVR {profile.ratings_ovr || 1}
+                        @{profile.handle} · {overall} {profile.ratings_ovr || 1}
                       </div>
                     </div>
                     {status ? (

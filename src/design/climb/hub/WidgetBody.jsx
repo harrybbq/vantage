@@ -53,7 +53,7 @@ export function renderBody(item, ctx) {
   }
   switch (item.type) {
     case 'today':    return zoomed(<TodayWidget S={S} update={update} navigate={navigate} size={size} isMobile={isMobile} onShowCoinToast={onShowCoinToast} nextId={ctx.nextId} eventShown={ctx.eventShown} />);
-    case 'league':   return zoomed(<LeagueWidget navigate={navigate} size={size} isMobile={isMobile} friendsHub={friendsHub} quiet={ratingIsQuiet({ S, today: getTodayStr() })} />);
+    case 'league':   return zoomed(<LeagueWidget navigate={navigate} size={size} isMobile={isMobile} friendsHub={friendsHub} quiet={ratingIsQuiet({ S, createdAt: ctx.createdAt, today: getTodayStr() })} />);
     case 'friends':  return zoomed(<FriendsWidget hub={friendsHub} size={size} isMobile={isMobile} navigate={navigate} />);
     case 'upnext':   return zoomed(<UpNextWidget S={S} navigate={navigate} size={size} tripShown={ctx.tripShown} />);
     case 'coins':    return zoomed(<CoinsBody S={S} navigate={navigate} />);

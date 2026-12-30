@@ -31,7 +31,7 @@ function firstTab(requested) {
 
 export default function ClimbSettings({
   S, savedS = S, update, userId, userEmail, isOwner, isMobile, navigate, onSignOut, onOpenLegal, onOpenPalette, onOpenShortcuts, onOpenPaywall,
-  requestedSettingsTab,
+  requestedSettingsTab, createdAt = null,
 }) {
   // Tools → Honours opens the trophy case, not the classic list.
   const [honours, setHonours] = useState(false);
@@ -73,7 +73,7 @@ export default function ClimbSettings({
       )}
       <Segmented label="Settings" options={TABS} value={tab} onChange={choose} className="cx-sweep-tabs is-scroll" />
       {tab === 'appearance' ? (
-        <AppearancePage S={S} update={update} userId={userId} isMobile={isMobile} />
+        <AppearancePage S={S} update={update} userId={userId} isMobile={isMobile} createdAt={createdAt} />
       ) : (
         <div className="cx-sweep-scope cx-sweep-classic-settings">
           {/* The saved state, not the view that leaves the unused examples out: the data download has to hold everything. */}

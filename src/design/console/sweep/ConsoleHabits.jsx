@@ -34,6 +34,7 @@ import useHabitAwards from '../../../components/habits/useHabitAwards';
 import { Button } from '../ui';
 import PageHead from './PageHead';
 import HabitLane from './HabitTrack';
+import { useOpenSoon } from '../../../lib/openSoon';
 
 const OPEN_KEY = 'vb_habits_open';
 
@@ -96,6 +97,11 @@ export default function ConsoleHabits({ S, update, isMobile, onOpenModal, onShow
     setOpen(next);
     try { if (next) localStorage.setItem(OPEN_KEY, next); else localStorage.removeItem(OPEN_KEY); } catch { /* private mode */ }
   };
+  // A habit picked in search: its lane, open.
+  useOpenSoon('habit', true, id => {
+    if (open !== id) toggle(id);
+    requestAnimationFrame(() => document.querySelector(`[data-habit="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }));
+  });
   const add = () => onOpenModal('addHabitModal');
 
   // The slip bar. `last` holds the habit as it was the moment before the

@@ -29,7 +29,7 @@ import DesignSlot from './design/DesignSlot';
 import { ConsoleHub } from './design/console/hub';
 import { ConsoleTrack, ConsoleHoliday } from './design/console/track';
 import {
-  ConsoleHabits, ConsoleSettings, ConsoleAchievements, ConsoleShop, ConsoleLeaderboard, ConsoleFriends,
+  ConsoleHabits, ConsoleSettings, ConsoleAchievements, ConsoleShop, ConsoleLeaderboard, ConsoleFriends, ConsoleHonours,
   ConsolePaywall, ConsoleAuth,
 } from './design/console/sweep';
 import { ownCounts } from './design/console/sweep/paywallCopy';
@@ -1363,7 +1363,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         onManage: () => { handleCloseModal(); navigate('settings'); },
         onShowToast: showCoinToast,
         onOpenLegal: setLegalPage,
-        ...(isClimb ? { S, update } : null),   // the climb's sheet draws their own Hub in the look
+        ...(isClimb ? { S, update, createdAt: userCreatedAt } : null),   // the climb's sheet draws their own Hub in the look
       }}>
       <PaywallModal
         openId={openModal}
@@ -1412,6 +1412,8 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         navigate={navigate}
         openModal={handleOpenModal}
         S={S}
+        userId={userId}
+        onOpenHonours={() => setVisionsOpen(true)}
         sections={isConsole}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
@@ -1430,11 +1432,12 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
           />
         </Suspense>
       )}
-      <VisionsModal
-        open={visionsOpen}
-        S={S}
-        onClose={() => setVisionsOpen(false)}
-      />
+      {/* The honours, one catalogue a design: from the rating card, search, a notice and Recent alike. */}
+      {visionsOpen && (
+        <DesignSlot use={ConsoleHonours} props={{ S, onClose: () => setVisionsOpen(false) }}>
+          <VisionsModal open S={S} onClose={() => setVisionsOpen(false)} />
+        </DesignSlot>
+      )}
       {cropTarget && (
         <BackgroundCropModal
           src={cropTarget.src}
@@ -1498,7 +1501,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* The climb's own overlays: the bar while a look is being tried, and what opens from it. */}
       {isClimb && ClimbOverlay && (
         <Suspense fallback={null}>
-          <ClimbOverlay S={S} update={update} userId={userId} hasPro={hasPro} isMobile={isMobile} navigate={navigate}
+          <ClimbOverlay S={S} update={update} userId={userId} createdAt={userCreatedAt} hasPro={hasPro} isMobile={isMobile} navigate={navigate}
             activeSection={activeSection} busy={!!openModal} onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenLegal={setLegalPage} />
         </Suspense>
       )}

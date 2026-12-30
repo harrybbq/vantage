@@ -46,7 +46,7 @@ function weekOf(trackers, logs, today) {
   };
 }
 
-export function lookPreview(S, today, now) {
+export function lookPreview(S, today, now, createdAt = null) {
   const logs = (S && S.logs) || {}, todayLog = logs[today] || {};
   const trackers = list(S && S.trackers).filter(t => t.id), weekly = trackers.filter(t => Number(t.weeklyTarget) > 0);
   const open = trackers.filter(t => !trackerDone(t, todayLog[t.id]));
@@ -68,7 +68,7 @@ export function lookPreview(S, today, now) {
     event && { n: event.time, l: String(event.title || '') },
     habits.length > 0 && { n: String(habits.length), l: habits.length === 1 ? 'habit' : 'habits' },
     goals.length > 0 && { n: String(done), l: done === 1 ? 'goal done' : 'goals done' },
-    ovr > 1 && !ratingIsQuiet({ S, today }) && { n: String(ovr), l: 'rating' },
+    ovr > 1 && !ratingIsQuiet({ S, createdAt, today }) && { n: String(ovr), l: 'rating' },
     { n: Math.round(Number(S && S.coins) || 0).toLocaleString('en-GB'), l: 'coins' },
   ].filter(Boolean).slice(0, 4);
 

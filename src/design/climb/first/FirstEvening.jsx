@@ -162,7 +162,7 @@ export default function FirstEvening({ S: real, update: write, visible, scoped =
         {where === 'hub' && (
           <div className="cf-hub">
             <h1 id="cf-ob-h">Your Hub that evening</h1>
-            <FirstWeek S={S} update={update} fw={firstWeek(S, today)} phone={phone}
+            <FirstWeek S={S} update={update} fw={firstWeek(S, today, createdAt)} phone={phone}
                        pretend={() => setNote('On the day, this opens the real thing.')} />
           </div>
         )}

@@ -22,6 +22,7 @@ import ReportBlockButton from '../friends/ReportBlockButton';
 import { ask } from '../../lib/ask';
 import { ratingName } from '../../lib/ratings/names';
 import { zoneNote } from '../../lib/league/moves';
+import { useOverallWord } from '../../hooks/useOverallWord';
 
 const CATS = [
   { id: 'fitness', label: ratingName('fitness'), color: '#1a7a4a' },
@@ -47,7 +48,9 @@ const ZONE = {
   held: { tone: 'flat', glyph: '●', title: 'Safe — but not climbing' },
 };
 
-export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKick, onSetCrest, onRemoveCrest, busy }) {
+/** `quiet`: your own first week in the climb, when your number is not said yet (lib/ratings/quietWeek.js). */
+export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKick, onSetCrest, onRemoveCrest, busy, quiet = false }) {
+  const overall = useOverallWord(true);
   const [inviteOpen, setInviteOpen] = useState(false);
   const group = data?.group;
   const members = data?.members || [];
@@ -103,7 +106,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             </div>
             <div className="grp-hero-score">
               <div className="grp-hero-num">+{group.score}</div>
-              <div className="grp-hero-lbl">OVR climbed this week</div>
+              <div className="grp-hero-lbl">{overall} climbed this week</div>
             </div>
           </div>
 
@@ -194,7 +197,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             <button type="button" className="btn btn-sm" onClick={() => setInviteOpen(true)}>Invite</button>
           </div>
           <div className="grp-mrow grp-mhead">
-            <div>#</div><div>Member</div><div>OVR</div><div>Share of the climb</div><div className="grp-num">Climb</div>
+            <div>#</div><div>Member</div><div>{overall}</div><div>Share of the climb</div><div className="grp-num">Climb</div>
           </div>
           {members.map((m, i) => {
             const idle = !m.counted;
@@ -224,7 +227,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
                       }}>×</button>
                   )}
                 </div>
-                <div className="grp-movr">{m.ovr}</div>
+                <div className="grp-movr">{quiet && m.userId === data.selfId ? '–' : m.ovr}</div>
                 <div className="grp-mbar">
                   <i style={{ width: `${Math.round(((m.counted || 0) / maxClimb) * 100)}%` }}
                      className={top3 ? 'is-top' : undefined} />
@@ -236,7 +239,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             );
           })}
           <p className="grp-foot-note">
-            The group's score is the sum of every member's OVR growth since Monday — {data.seats} seats,
+            The group's score is the sum of every member's {overall === 'OVR' ? 'OVR' : 'rating'} growth since Monday — {data.seats} seats,
             so a quiet member costs the group nothing but adds nothing.
           </p>
         </div>

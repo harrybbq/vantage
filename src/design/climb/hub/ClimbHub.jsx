@@ -14,7 +14,7 @@
  *   WeekClimb   the week, with the tiles beside it
  *   EmptyWeek   the week waiting, for an account with no trackers
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../../components/Icon';
 import RatingsPanel from '../../../components/RatingsPanel';
 import { PrimeEditorSheet } from '../../../components/widgets/prime/PrimeEditor';
@@ -55,8 +55,10 @@ import RatingCard from './RatingCard';
 import PickSheet, { hasPicks } from './PickSheet';
 import { todayLines } from '../../../lib/ratings/todayLine';
 import { ratingIsQuiet } from '../../../lib/ratings/quietWeek';
+import { WROTE_EVENT } from '../../../lib/ratings/bus';
 import { useTick } from './useTick';
 import { useAddBarHole } from './useAddBarHole';
+import { useOpenSoon } from '../../../lib/openSoon';
 
 /** Where a widget's title goes: a route, and the view of it. */
 const TITLE_ROUTE = {
@@ -70,15 +72,22 @@ export default function ClimbHub(props) {
   const { grid, commit, presetIds } = useHubGrid(S, update, { isOwner });
   const base = useFriendsHub({ userId });
   const [sheet, setSheet] = useState(null);           // 'card' | 'ratings' | 'rewards' | 'add' | null
+  useOpenSoon('rating', true, () => setSheet('card'));   // "Your rating", from search
   const [editId, setEditId] = useState(null);         // the item whose blocks or picks are open
   const [foodMenu, setFoodMenu] = useState(null);     // { rect } | null
 
-  // Opening a friend marks their messages read, so what was waiting is kept from the moment they were opened: the button still says "Write back".
-  const waited = useRef(0);
+  // Opening a friend marks their messages read, so what was waiting is kept from the moment they were opened: the button still
+  // says "Write back", until you have.
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    const wrote = () => setWaited(0);
+    window.addEventListener(WROTE_EVENT, wrote);
+    return () => window.removeEventListener(WROTE_EVENT, wrote);
+  }, []);
   const hub = {
     ...base,
-    selected: base.selected && { ...base.selected, waited: waited.current },
-    openFriend: id => { waited.current = (base.rows.find(r => r.id === id) || {}).unread || 0; base.openFriend(id); },
+    selected: base.selected && { ...base.selected, waited },
+    openFriend: id => { setWaited((base.rows.find(r => r.id === id) || {}).unread || 0); base.openFriend(id); },
   };
 
   // Money widgets are the owner's only: hidden here, kept in the grid.
@@ -87,7 +96,7 @@ export default function ClimbHub(props) {
   const items = useMemo(() => grid.items.filter(visible), [grid.items, visible]);
 
   const today = getTodayStr();
-  const fw = firstWeek(S, today);
+  const fw = firstWeek(S, today, createdAt);
   const week = useMemo(() => weekClimb(S, today, { stepOf: t => sourceById(t.auto?.source)?.step }), [S, today]);
   const leads = !fw && !!week;                       // the week's card is on show, so it holds the first thing to tick
   const nextId = leads && week.next ? week.next.t.id : null;
@@ -133,7 +142,7 @@ export default function ClimbHub(props) {
     <WidgetBody
       item={item}
       ctx={{
-        S, update, navigate, userId, hasPro, isMobile, size, extra,
+        S, update, navigate, userId, hasPro, isMobile, size, extra, createdAt,
         patch: fn => commit(g => patchItem(g, item.id, fn)),
         onOpenPaywall, onShowCoinToast, onPrimeAct, friendsHub: hub,
         nextId, eventShown: !fw && !!event && event.iso === today && tiles[0]?.key === 'next',
@@ -240,7 +249,8 @@ export default function ClimbHub(props) {
           <div className="cx-uizoom">
             <RatingCard S={S} visionState={visionState} hub={hub} newRules={!!S.ratingClimb} quiet={ratingIsQuiet({ S, createdAt, today })}
                         lines={todayLines({ S, today, friends: hub.loading ? null : hub.rows, unread: hub.unreadTotal, ate })}
-                        next={week?.next || null} open={week?.open || 0} onTick={tick} navigate={navigate}
+                        next={week?.next || null} open={week?.open || 0} today={today} onTick={tick} navigate={navigate}
+                        onAddTracker={() => { close(); onOpenModal?.('addTrackerModal'); }}
                         onOpenVisions={() => { close(); onOpenVisions?.(); }} onOpenRatings={openRatings} onOpenRewards={() => setSheet('rewards')} />
           </div>
         </Sheet>

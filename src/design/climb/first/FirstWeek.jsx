@@ -42,6 +42,7 @@ import { sourceById } from '../../../lib/trackers/autoLog';
 import { useTierLimits } from '../../../hooks/useTierLimits';
 import { getTodayStr, countWeekLogs } from '../../../utils/helpers';
 import Flight, { Climber, Honour } from './Flight';
+import { metLooks } from '../looks/met';
 import './first.css';
 
 /** The looks anyone can wear (SettingsSection SCHEMES: no prestige, no Pro). */
@@ -54,6 +55,7 @@ function Look({ S, update, pretend }) {
   const now = !pretend && trying ? null : S.colorScheme || 'green';
   const wear = id => {
     if (!pretend && trying) tryLook(null);   // choosing one takes off the one being tried
+    if (!pretend) metLooks();                // and they have met looks: nothing left to explain (looks/LookBar.jsx)
     update(prev => ((prev.colorScheme || 'green') === id ? prev : { ...prev, colorScheme: id }));
   };
   return (

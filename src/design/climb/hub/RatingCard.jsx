@@ -20,15 +20,13 @@ import Icon from '../../../components/Icon';
 import { prestigeProgress, prestigeName } from '../../../lib/ratings/prestigeRewards';
 import { shownVisions } from '../../../lib/visions/derive';
 import { ratingStep } from '../../../lib/hub/glance';
+import { tickRaises } from '../../../lib/ratings/todayLine';
 import { boardRows, ordinal } from './LeagueWidget';
 import { nextClimbReward } from '../person/finish';
 import { Step, initials } from '../person/Face';
 import NextStep from './NextStep';
 
 const THREE = [{ id: 'brain', label: 'Track' }, { id: 'fitness', label: 'Health' }, { id: 'social', label: 'Social' }];
-
-/** Which number a tick goes to, by the tracker's own category. */
-const RAISES = { fitness: 'Health', social: 'Social' };
 
 function useRating(S, visionState, hub) {
   return useMemo(() => {
@@ -50,10 +48,11 @@ const Three = ({ quiet, onOpen, label, children }) => (quiet
   ? <div className="cx-rc-three is-quiet" role="group" aria-label={label}>{children}</div>
   : <button type="button" className="cx-rc-three cx-hub-pc-cats" onClick={onOpen} aria-label={`${label}. Open your ratings`}>{children}</button>);
 
-export default function RatingCard({ S, visionState, hub, lines, quiet = false, newRules = false, next = null, open = 0, onTick, navigate, onOpenVisions, onOpenRatings, onOpenRewards }) {
+export default function RatingCard({ S, visionState, hub, lines, quiet = false, newRules = false, next = null, open = 0, today = null, onTick, onAddTracker, navigate, onOpenVisions, onOpenRatings, onOpenRewards }) {
   const L = useRating(S, visionState, hub), { pg, p } = L;
   const photo = S.profile?.photo || null, name = (S.profile?.name || '').trim() || 'You';
   const at = quiet ? 0 : ratingStep(L.ovr), toGo = pg.toGo ?? '–';
+  const raises = newRules && next ? tickRaises(next.t, lines, S, today) : null;
   const how = pg.ready ? 'Ready to prestige' : pg.next ? `${toGo} more until ${pg.nextName}` : 'Every prestige reached';
   const me = <span className="cx-wc-me">{photo ? <img src={photo} alt="" /> : initials(name)[0]}</span>;
   return (
@@ -89,7 +88,8 @@ export default function RatingCard({ S, visionState, hub, lines, quiet = false, 
             <span className="cx-wc-next-t"><small>You reached 99</small><b>Take {pg.nextName}</b><small>Your rating starts its climb again. Everything else stays</small></span>
             <button type="button" className="cx-btn cx-btn--primary" onClick={onOpenRatings}>Open</button>
           </div>
-        ) : (next || newRules) && <NextStep next={next} open={open} onTick={onTick} stacked note={newRules && next ? `Raises ${RAISES[next.t.category] || 'Track'}` : null} testId="cx-rc-tick" />}
+        ) : (next || newRules) && <NextStep next={next} open={open} onTick={onTick} stacked note={raises ? `Raises ${raises}` : null}
+                                          onAdd={(S.trackers || []).length ? null : onAddTracker} testId="cx-rc-tick" />}
       </div>
 
       <Three quiet={quiet} onOpen={onOpenRatings} label={THREE.map(c => `${c.label}${quiet ? '' : ` ${L.vals[c.id] ?? 'loading'}`}, ${lines[c.id].line}`).join('. ')}>
