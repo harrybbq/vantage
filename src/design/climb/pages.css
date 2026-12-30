@@ -145,6 +145,13 @@ html[data-design="console"][data-look] body {
   .cx-rw-meter i, .cx-track-meter > i, .cx-sweep-bar > i { background: var(--cx-climb); }
   .cx-sweep-bar.is-gold > i { background: var(--cx-climb); }
 
+  /* ── Honours: an earned one is a solid tile with the look's top step on it; the others are quiet ── */
+  .cx-sweep-tile, .cx-sweep-tile.is-on { border: 0; border-radius: 14px; background: var(--cx-s1); }
+  .cx-sweep-tile:not(.is-on) { background: none; box-shadow: inset 0 0 0 1.5px var(--cx-rule); }
+  .cx-sweep-tile-glyph, .cx-sweep-tile.is-on .cx-sweep-tile-glyph { border: 0; background: var(--cx-s2); color: var(--cx-muted); }
+  .cx-sweep-tile.is-on .cx-sweep-tile-glyph { background: var(--cx-step); color: #fff; }
+  .cx-sweep-tile .cx-sweep-tile-mark { color: var(--cx-mid); }
+
   /* ── The goal board on a desktop: solid cards; done sits back, open is lit, waiting is quiet ── */
   .cx-sweep-achievements {
     --ach-conn-active: var(--cx-line-strong); --ach-conn-done: var(--cx-climb); --ach-conn-locked: var(--cx-track); --ach-grid-line: transparent;
@@ -165,6 +172,7 @@ html[data-design="console"][data-look] body {
   .ach-node .ach-progress-strip { background: var(--cx-track); }
   .ach-node .ach-progress-fill { background: var(--cx-climb) !important; }
   .ach-node .ach-progress-count, .ach-visions-count { color: var(--cx-text); }
+  .ach-stats-val { color: var(--cx-text) !important; }
   .ach-btn { box-shadow: none; }
   .ach-btn.ach-btn-complete { background: var(--cx-good-fill); }
   .ach-btn:is(.ach-btn-connect, .ach-btn-edit) { background: var(--cx-s3); color: var(--cx-text); }
@@ -172,10 +180,13 @@ html[data-design="console"][data-look] body {
 
   /* ── The calendar ── */
   .cx-track-cell.is-out .cx-track-d { opacity: 1; color: var(--cx-muted); font-weight: 400; }
+  /* a trip's name on its own picture: a darker veil, so a pale roof behind a letter does not matter */
+  .cx-track-band.has-photo::before { background: rgba(10, 10, 12, .66); }
+  .cx-track-cover-ov { background: linear-gradient(180deg, rgba(8, 8, 10, .1) 20%, rgba(8, 8, 10, .8) 66%); }
   .cx-track-trs .cx-track-ring-done { background: var(--cx-good-fill) !important; }
 
   /* ── Faces and letters: white on any of their colours ── */
-  .cx-av:not(:has(img)), .cx-pp-av > span, .lb-avatar, .grp-mav, .grp-crest { background-image: linear-gradient(rgba(0, 0, 0, .3), rgba(0, 0, 0, .3)); }
+  .cx-av:not(:has(img)), .cx-pp-av > span, .lb-avatar, .grp-mav, .grp-crest:not(:has(img)) { background-image: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .34)) !important; }
   .fc-online-dot, .cx-av-on, .cx-pp-av.is-on::after { background: var(--cx-good-fill); }
 
   /* a food with no picture: its letter, on the look's own tile */
@@ -185,7 +196,7 @@ html[data-design="console"][data-look] body {
   .lfp .lfp-search { border-color: transparent !important; background: var(--cx-s2) !important; }
 
   /* ── A tier is said in words, prestige is the gold step ── */
-  .fc-level.ovr-chip, .grp-div-badge, .grp-tag { border: 0; box-shadow: none; background: var(--cx-s3); color: var(--cx-text); }
+  .fc-level.ovr-chip, .grp-div-badge, .grp-tag { border: 0 !important; box-shadow: none !important; background: var(--cx-s3) !important; color: var(--cx-text) !important; }
   .prestige-badge { border: 0; border-radius: 4px; background: var(--cx-gold-step, #F2C864); color: #241800; }
   .fc-streak-habit, .fc-win-chip, .fc-win-chip-icon, .fc-name { color: var(--cx-text); }
   .fc-win-chip { border: 0; background: var(--cx-s2); }
@@ -202,8 +213,21 @@ html[data-design="console"][data-look] body {
   .grp-pod-place { color: var(--cx-text) !important; }
   .grp-pod-coins, .grp-rule em { color: var(--cx-gold) !important; }
   .grp-mrank, .grp-mrank.is-top { color: var(--cx-text); }
+  .grp-mbar { background: var(--cx-track); } .grp-mbar i, .grp-mbar i.is-top { background: var(--cx-climb); }
   .grp-split-bar { background: var(--cx-track); }
   .grp-crest { box-shadow: none; }
+
+  /* ── Search: the look's own page, in its type (the box writes its colours inline) ── */
+  [cmdk-root] { background: var(--cx-bg) !important; border: 0 !important; box-shadow: none !important; color: var(--cx-text); }
+  [cmdk-root] > div:first-of-type { border-bottom-color: var(--cx-rule) !important; }
+  [cmdk-root] > div:first-of-type > span { color: var(--cx-muted) !important; }
+  [cmdk-root] :is([cmdk-input], [cmdk-item], [cmdk-group], [cmdk-group-heading], [cmdk-empty], kbd) { font-family: var(--cx-sans) !important; letter-spacing: 0; text-transform: none; }
+  [cmdk-input] { color: var(--cx-text) !important; font-size: 16px !important; } [cmdk-input]::placeholder { color: var(--cx-muted); }
+  [cmdk-item] { min-height: 44px; box-sizing: border-box; color: var(--cx-text); font-size: 15px !important; }
+  [cmdk-item]:hover { background: var(--cx-s2) !important; }
+  [cmdk-group-heading] { font: 600 13px/18px var(--cx-sans); }
+  [cmdk-empty] { color: var(--cx-muted) !important; }
+  [cmdk-root] kbd { background: var(--cx-s3) !important; border: 0 !important; color: var(--cx-text) !important; }
 
   /* ── A conversation: yours is the climb colour ── */
   --cx-mine: var(--cx-climb); --cx-on-mine: var(--cx-on-accent);
@@ -219,7 +243,10 @@ html[data-design="console"][data-look] body {
   .cx-sweep-classic-settings button svg[stroke="#e05252"], .cx-sweep-classic-settings button[style*="224, 82, 82"], .cx-sweep-classic-settings button[style*="220, 38, 38"] { color: var(--cx-danger) !important; border-color: var(--cx-danger) !important; }
   .tp-level { border-color: transparent !important; background: var(--cx-s2) !important; }
   .tp-level.is-active { background: var(--cx-s3) !important; box-shadow: inset 0 0 0 2px var(--cx-line-strong); }
+  .vitals-ah-btn-danger { border-color: var(--cx-danger); color: var(--cx-danger); }
+  .m-vitals-label { color: var(--cx-muted) !important; opacity: 1; }
   .safe-lines-title { color: var(--cx-text); }
+  .modal .fg label span[style*="opacity"] { opacity: 1 !important; }
   /* an honour not earned yet: quiet, and still readable */
   .modal li[style*="opacity: 0.55"] { opacity: 1 !important; color: var(--cx-muted); }
   .modal li[style*="opacity: 0.55"] div { color: var(--cx-muted) !important; }
@@ -230,6 +257,22 @@ html[data-design="console"][data-look] body {
     --lf-text: var(--cx-text); --lf-mid: var(--cx-mid); --lf-muted: var(--cx-muted);
     --lf-line: var(--cx-rule); --lf-line-strong: var(--cx-line-strong);
     --lf-pb: var(--cx-gold); --lf-night: var(--cx-night); --lf-danger: var(--cx-danger); --lf-shadow: none; --lf-scrim: var(--cx-scrim);
+    --lf-mono: var(--cx-sans);
+  }
+  .lh-day { background: var(--cx-bg); }          /* its session's colour has to read on it */
+  .wm-changes :is(li, .wm-chg) { opacity: 1; color: var(--cx-muted); }
+  .lh-search input { background: none; }
+
+  /* ── Money (the owner's) ── */
+  .sb-subtab.is-active, .sb-seg-btn.is-active { background: var(--cx-go) !important; color: var(--cx-on-go) !important; box-shadow: none; }
+  .sb-segment-tag { padding: 1px 6px; border-radius: 5px; background: var(--cx-s1); color: var(--cx-text); text-shadow: none; }
+  .sb-chart-mark-label { color: var(--cx-text); }
+  .sb-vessel-amt.is-over { left: 10px; right: 10px; border-radius: 6px; background: var(--cx-s1); color: var(--cx-text); }
+  .sb-stat-val.is-bad, .sb-vessel.is-behind .sb-vessel-state { color: var(--cx-danger); }
+
+  .upg-app {
+    --upg-solid: var(--cx-s1); --uh-card: var(--cx-s1); --uh-card-hover: var(--cx-s2); --uh-ink: var(--cx-text); --uh-soft: var(--cx-mid); --uh-dim: var(--cx-muted);
+    --uh-accent: var(--cx-accent); --uh-ok: var(--cx-good); --uh-warn: var(--cx-gold); --uh-crit: var(--cx-danger); --uh-unk: var(--cx-muted); --uh-line: var(--cx-rule); --uh-skel: var(--cx-s3);
   }
 }
 
@@ -243,6 +286,8 @@ html[data-design="console"][data-look][data-theme="dark-os"] body :is(.cx-ht-run
 html[data-design="console"][data-look] { --cx-photo-plate: var(--cx-bg); }
 html[data-design="console"][data-look][data-cx-photo] body {
   .cx-shell-side, .cx-shell-tabs { background: var(--cxd-s1); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cx-page .cx-btn:not(.cx-btn--primary, .cx-btn--ghost, .cx-btn--danger) { background-color: var(--cx-s3); }
+  .cx-page .cx-chip[aria-pressed="true"] { background-color: var(--cx-go); }
   .cx-shell-top, .cx-shell-appbar { background: var(--cx-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* their words in a conversation, on Light: the page's own panel, so the bubble can be seen */
