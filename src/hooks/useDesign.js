@@ -50,18 +50,19 @@ export function DesignProvider({ design, children }) {
  * Put `design` on <html>. With `accent` + `theme`, console mode also sets
  * the derived accent properties; classic mode removes them. The climb
  * keeps data-design="console" (its shell and components) and adds
- * data-look plus every token of the look; leaving it takes them all off,
- * so the console and classic are exactly as they were.
+ * data-look plus every token of the look (`second` is the person's own top
+ * step, if they chose one); leaving it takes them all off, so the console
+ * and classic are exactly as they were.
  */
-export function applyDesign(design, { accent = null, theme = 'cream-pro' } = {}) {
+export function applyDesign(design, { accent = null, second = null, theme = 'cream-pro' } = {}) {
   if (typeof document === 'undefined') return;
   const r = document.documentElement;
   const d = isConsoleFamily(design) ? 'console' : 'classic';
   if (r.dataset.design !== d) r.dataset.design = d;
-  const vars = design === 'climb' ? lookProps(accent, theme) : design === 'console' ? consoleAccentVars(accent, theme) : {};
+  const vars = design === 'climb' ? lookProps(accent, theme, second) : design === 'console' ? consoleAccentVars(accent, theme) : {};
   for (const k of [...CONSOLE_ACCENT_PROPS, ...LOOK_ALL_PROPS]) if (!(k in vars)) r.style.removeProperty(k);
   for (const k of Object.keys(vars)) r.style.setProperty(k, vars[k]);
-  if (design === 'climb') r.dataset.look = lookIdFor(accent);
+  if (design === 'climb') r.dataset.look = second ? 'own' : lookIdFor(accent);
   else delete r.dataset.look;
 }
 
@@ -72,6 +73,7 @@ export function applyDesign(design, { accent = null, theme = 'cream-pro' } = {})
  *   accent   the user's accent hex (SettingsSection currentAccentHex(S))
  *   theme    the effective theme id (resolveEffectiveTheme(S.theme))
  *   createdAt  the account's creation time (session.user.created_at)
+ *   second   their own second colour, S.customStep (climb only)
  *   trying   the accent hex of a look being tried until midnight (climb only)
  * Passed in rather than imported, so this module never imports
  * SettingsSection: screen components import useDesign, and SettingsSection
@@ -79,7 +81,7 @@ export function applyDesign(design, { accent = null, theme = 'cream-pro' } = {})
  * the climb's styles take to arrive. On unmount (sign-out)
  * <html> goes back to the no-session design.
  */
-export function useApplyDesign(S, { isOwner = false, accent = null, theme = 'cream-pro', createdAt = null, trying = null } = {}) {
+export function useApplyDesign(S, { isOwner = false, accent = null, theme = 'cream-pro', createdAt = null, second = null, trying = null } = {}) {
   // `createdAt` (the session's user.created_at): accounts from the Nov 2026
   // cut-over on default to the console; earlier ones are as they were.
   const wanted = resolveDesign(S, { allowConsole: !!isOwner, defaultDesign: defaultDesignFor(createdAt) });
@@ -87,9 +89,10 @@ export function useApplyDesign(S, { isOwner = false, accent = null, theme = 'cre
   // (App shows its loading screen), and the console if it cannot be.
   const design = useClimbStyles(wanted);
   const acc = isConsoleFamily(wanted) ? (wanted === 'climb' && trying) || accent : null;
+  const own2 = trying ? null : second;   // a look being tried comes with its own
   useLayoutEffect(() => {
-    applyDesign(design === 'wait' ? 'console' : design, { accent: acc, theme });
-  }, [design, acc, theme]);
+    applyDesign(design === 'wait' ? 'console' : design, { accent: acc, second: own2, theme });
+  }, [design, acc, own2, theme]);
   useLayoutEffect(() => () => applyDesign(NO_SESSION_DESIGN), []);
   return design;
 }

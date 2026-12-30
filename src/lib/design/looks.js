@@ -9,7 +9,14 @@
  *
  * Every palette is built on the same ladder of lightness (OKLCH), so two
  * looks differ in colour and never in how they read.
+ *
+ * A colour the app does not know (a Pro account's own) becomes a look the
+ * same way: its hue, and how strong it is for its lightness, are all that
+ * is taken from it (lookFrom). A pale pink and a deep one give the same
+ * rosewood; white, black and grey give a plain grey look.
  */
+import { parseColor, contrast } from './contrast.js';
+
 const toLin = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 export function oklch(L, C, h) {
   const a = C * Math.cos((h * Math.PI) / 180), b = C * Math.sin((h * Math.PI) / 180);
@@ -27,9 +34,13 @@ export function oklch(L, C, h) {
   return '#' + rgb.map(v => Math.round(Math.max(0, Math.min(1, toLin(Math.max(0, v)))) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-/** ink = [hue, chroma of the ground], step = [L dark, C, hue], stepL = light theme. */
+/**
+ * ink and paper are [hue, chroma]: the dark theme's ground and the light
+ * theme's. step is the top step in the dark theme, then in the light one.
+ * cream: the one look whose paper is the logo's own cream.
+ */
 export const LOOKS = {
-  green:   { pair: 'Fir and burgundy', ink: [158, 0.052], paper: [82, 0.022], step: ['#B42A4F', '#800020'], logo: ['#123524', '#800020', '#F3EBDD'] },
+  green:   { pair: 'Fir and burgundy', cream: true, ink: [158, 0.052], paper: [82, 0.022], step: ['#B42A4F', '#800020'], logo: ['#123524', '#800020', '#F3EBDD'] },
   blue:    { pair: 'Ink and orchid',       ink: [258, 0.075], paper: [255, 0.018], step: ['#B4489F', '#8A2A82'] },
   slate:   { pair: 'Slate and lilac',      ink: [240, 0.026], paper: [240, 0.009], step: ['#7F63C9', '#5B3FA6'] },
   purple:  { pair: 'Aubergine and azure',  ink: [310, 0.07],  paper: [312, 0.016], step: ['#2B78B8', '#1B5C93'] },
@@ -49,24 +60,91 @@ const cream = '#F6EFE2';
 
 /** The scheme's saved colour is how a look is known: S.colorScheme and its hex are untouched. */
 const BY_HEX = { '#1a7a4a': 'green', '#1a4a7a': 'blue', '#1a3a5a': 'slate', '#5a1a7a': 'purple', '#7a3a1a': 'orange', '#7a1a4a': 'pink', '#4a5a14': 'moss', '#006d8f': 'lagoon', '#2a3fa8': 'ultramarine', '#0f5e5a': 'teal', '#7a1a1a': 'crimson', '#2a1a7a': 'indigo', '#7a5a1a': 'amber', '#7a1a6a': 'magenta', '#33414f': 'steel' };
-export const lookIdFor = hex => BY_HEX[String(hex || '').toLowerCase()] || 'green';
+/** The look a colour belongs to: one of the fifteen, 'own' for any other colour, green for no colour at all. */
+export const lookIdFor = hex => BY_HEX[String(hex || '').toLowerCase()] || (parseColor(hex) ? 'own' : 'green');
 
-/** The look's logo: the tile, the V and its top step. */
-export function lookLogo(id) {
-  const k = LOOKS[id] || LOOKS.green;
+// ── A look from any colour ──────────────────────────────────────────
+
+const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** '#1a7a4a' → [lightness 0 to 1, chroma, hue 0 to 360], or null. */
+export function toOklch(hex) {
+  const rgb = parseColor(hex);
+  if (!rgb) return null;
+  const [r, g, b] = rgb.map(v => linear(v / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(A, B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+}
+const clamp01 = v => Math.max(0, Math.min(1, v));
+/**
+ * How strong a colour is, 0 (grey) to 1 (as strong as its lightness and
+ * hue allow). Measured against the most the screen can show, so a pale or
+ * a very dark colour still counts; below the first few steps of chroma it
+ * is a grey with a tint nobody chose.
+ */
+function strength([L, C, h]) {
+  const most = toOklch(oklch(L, 0.34, h))[1];
+  return Math.min(1, 1.15 * (C / Math.max(C, most, 0.001))) ** 1.3 * clamp01((C - 0.006) / 0.024);
+}
+/** The problem red sits near 29 degrees. A red moves to one side of it, toward wine; an orange to the other, toward cocoa. */
+const clearOfRed = (h, wine = 8, cocoa = 48) => (h > 12 && h < 34 ? wine : h >= 34 && h < cocoa ? cocoa : h);
+const near = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+/** The designed looks' own grounds and papers round the wheel: [ink hue, ink chroma, paper hue, paper chroma]. */
+const WHEEL = Object.values(LOOKS).filter(k => !k.cream && k.ink[1] > 0.03).map(k => [...k.ink, ...k.paper]).sort((a, b) => a[0] - b[0]);
+function onWheel(h) {
+  const j = WHEEL.findIndex(w => w[0] >= h), b = WHEEL[j < 0 ? 0 : j], a = WHEEL[(j <= 0 ? WHEEL.length : j) - 1];
+  const span = (b[0] - a[0] + 360) % 360 || 360, t = ((h - a[0] + 360) % 360) / span;
+  const turn = (x, y) => (x + (((y - x + 540) % 360) - 180) * t + 360) % 360;
+  return { ink: a[1] + (b[1] - a[1]) * t, paperHue: turn(a[2], b[2]), paper: a[3] + (b[3] - a[3]) * t };
+}
+/**
+ * The top step in this colour, for the dark theme and the light one, always
+ * dark enough to carry white words. A red becomes the logo's burgundy, which
+ * is what keeps it from being read as a problem.
+ */
+function stepFrom(hex) {
+  const lch = toOklch(hex), k = strength(lch), h = clearOfRed(lch[2], 12, 55), red = h <= 12 || h >= 352, orange = h > 12 && h < 66;
+  return [[red ? 0.515 : orange ? 0.535 : 0.565, 0.165, 4.6], [red ? 0.385 : orange ? 0.43 : 0.455, 0.155, 6.9]].map(([L, C, min]) => {
+    let at = L, c = oklch(at, C * k, h);
+    while (contrast(c, '#FFFFFF') < min) { at -= 0.005; c = oklch(at, C * k, h); }
+    return c;
+  });
+}
+
+/**
+ * The look for a saved colour and, when one was chosen, its second colour.
+ * One of the fifteen by its hex; any other colour is worked out. With no
+ * second colour it borrows the top step of the designed look nearest to it
+ * round the wheel, so an account that chose one colour years ago has a
+ * whole look and nothing is written.
+ */
+export function lookFrom(hex, second = null) {
+  const id = lookIdFor(hex), step = toOklch(second) ? stepFrom(second) : null;
+  if (id !== 'own') return step ? { ...LOOKS[id], pair: 'Your own pair', step, logo: null } : LOOKS[id];
+  const lch = toOklch(hex), k = strength(lch), h = k ? clearOfRed(lch[2]) : 250, w = onWheel(h);
+  const kin = k < 0.05 ? LOOKS.steel : Object.values(LOOKS).filter(l => l.ink[1] > 0.03).sort((a, b) => near(a.ink[0], h) - near(b.ink[0], h))[0];
+  return { pair: 'Your own pair', ink: [h, w.ink * k], paper: [w.paperHue, w.paper * k], step: step || kin.step };
+}
+const lookOf = look => (typeof look === 'object' && look) || LOOKS[look] || LOOKS.green;
+
+/** The look's logo: the tile, the V and its top step. `look` is an id or what lookFrom returned. */
+export function lookLogo(look) {
+  const k = lookOf(look);
   if (k.logo) return { v: k.logo[0], step: k.logo[1], tile: k.logo[2] };
-  const v = lookVars(id, 'cream-pro');
+  const v = lookVars(k, 'cream-pro');
   return { v: v['--cx-text'], step: v['--cx-step'], tile: v['--cx-bg'] };
 }
 
-export function lookVars(id, theme) {
-  const k = LOOKS[id] || LOOKS.green;
+/** Every colour of a look in one theme, as custom properties. `look` is an id or what lookFrom returned. */
+export function lookVars(look, theme) {
+  const k = lookOf(look), g = !!k.cream;
   const [h, c] = k.ink;
   const red = h < 60 || h > 325;
   if (theme === 'dark-os') {
     // a red look climbs in a pale blush, well clear of the problem red
     const climbD = red ? oklch(0.815, Math.min(0.054, c * 0.7), h) : oklch(0.8, Math.min(0.075, c * 0.95), h);
-    const g = id === 'green' || !LOOKS[id];
     const text = g ? cream : oklch(0.955, 0.014, h);
     return {
       '--cx-bg': oklch(0.236, c * 0.86, h),
@@ -103,7 +181,6 @@ export function lookVars(id, theme) {
     };
   }
   const [ph, pc] = k.paper;
-  const g = id === 'green' || !LOOKS[id];
   const ink = g ? '#123524' : oklch(0.3, c * 1.15, h);
   // a red look's progress is drawn as deep wine, so it can never be taken for the problem red
   const climb = g ? '#2F6B4C' : red ? oklch(0.4, c * 1.05, h) : oklch(0.47, c * 1.7, h);
@@ -144,14 +221,14 @@ export function lookVars(id, theme) {
 
 const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 export const LOOK_PROPS = Object.keys(lookVars('green', 'dark-os'));
-/** Everything <html> carries: the look in this theme, and the same look's dark half for "deep" blocks. */
-export function lookProps(hex, theme) {
-  const id = lookIdFor(hex);
-  const v = lookVars(id, theme), d = lookVars(id, 'dark-os');
+/** Everything <html> carries: the look in this theme, and the same look's dark half for "deep" blocks. `second` is the person's own top step, if they chose one. */
+export function lookProps(hex, theme, second = null) {
+  const look = lookFrom(hex, second);
+  const v = lookVars(look, theme), d = lookVars(look, 'dark-os');
   const out = { ...v };
   for (const k of LOOK_PROPS) out[k.replace('--cx-', '--cxd-')] = d[k];
   // on cream the lead block's top step leans back toward the logo's own burgundy: its cream lid keeps it clear of the green
-  if (theme !== 'dark-os') { const [a, b] = (LOOKS[id] || LOOKS.green).step; out['--cxd-step'] = mixHex(a, b, 0.45); }
+  if (theme !== 'dark-os') { const [a, b] = look.step; out['--cxd-step'] = mixHex(a, b, 0.45); }
   return out;
 }
 /** Every inline property a look can put on <html>, so leaving the climb can take them all off. */
