@@ -180,6 +180,25 @@ against it.
 - The wider purpose statement (the OVR rating as the spine) is still a
   candidate, not a decision.
 
+## The rating's rules (owner, 2026-12-30)
+Three numbers named after the three tabs: **Track, Health, Social**. The
+stored ids stay `brain`, `fitness`, `social` (`lib/ratings/names.js` is
+the one place an id becomes a word). One line says it: use a tab on a day
+and its number goes up. `docs/RANKING_SYSTEM.md` is the reference.
+- `src/lib/ratings/rules.js` is the only copy of the rules: the app runs
+  it on `S`, `netlify/lib/recompute.js` runs the same file on what the
+  SQL function `rating_facts` hands it. Change a rule there and nowhere
+  else; the SQL decides nothing.
+- **The server holds the switch.** Until `supabase/rating_climb_2026_12.sql`
+  has been run, `S.ratingClimb` is null and the old rules (`derive.js`)
+  answer on both sides. Order: `wipe_guard_2026_12.sql`, then that file,
+  then deploy the same day. `FORMULA_EPOCH_ISO` must be the deploy day.
+- Nothing decays, everything counts from the last prestige, and nobody's
+  number fell on the day it changed. Honours and self-checks no longer
+  feed it. Finance still reads 1 (below).
+- Everything a person's own state makes the server do is capped in
+  `rules.js`: one account must never be able to stall the nightly job.
+
 ## The climb: the third design (owner, 2026-12-30)
 Chosen from mock-ups (https://claude.ai/artifact/QwXp6e8astGi23sDDptnEf,
 which also holds the design's source for the pages not built yet, in
