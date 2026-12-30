@@ -1,5 +1,12 @@
 /**
- * Do the app and the leaderboard agree on a user's rating?
+ * Do the app and the leaderboard agree on a user's rating, by the OLD rules?
+ *
+ * Since 2026-12-30 the rules in force are ONE file both sides run
+ * (src/lib/ratings/rules.js; netlify/lib/recompute.test.mjs checks the two
+ * sides on it). The two copies compared here are the rules before that. They
+ * still answer until the SQL for the new ones has been run, they say what an
+ * account's numbers were on the day it moved over, and going back to an older
+ * build goes back to them, so they still have to agree. As written then:
  *
  * There are two implementations of the ratings algorithm on purpose:
  * the client's (src/lib/ratings/derive.js) so the number moves the
@@ -23,38 +30,16 @@ import { deriveRatings as clientDerive } from '../src/lib/ratings/derive.js';
 import { VISIONS } from '../src/lib/visions/definitions.js';
 import { shareableView } from '../src/lib/wearables/strip.js';
 import { isDeepStrictEqual } from 'node:util';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const require = createRequire(import.meta.url);
 
-/* The functions are CommonJS inside a "type": "module" package, so they
-   are copied to .cjs to be required. visionXp and sbKeys come along
-   because recompute requires them by relative path. */
-const tmpRecompute = join(tmpdir(), `recompute.${process.pid}.cjs`);
-const tmpVisionXp = join(tmpdir(), `visionXp.${process.pid}.cjs`);
-const tmpSbKeys = join(tmpdir(), `sbKeys.${process.pid}.cjs`);
-const tmpShare = join(tmpdir(), `wearableShare.${process.pid}.cjs`);
-writeFileSync(tmpVisionXp, readFileSync(join(root, 'netlify/lib/visionXp.js')));
-writeFileSync(tmpSbKeys, readFileSync(join(root, 'netlify/lib/sbKeys.js')));
-writeFileSync(tmpShare, readFileSync(join(root, 'netlify/lib/wearableShare.js')));
-writeFileSync(
-  tmpRecompute,
-  readFileSync(join(root, 'netlify/lib/recompute.js'), 'utf8')
-    .replace("require('./visionXp')", JSON.stringify(tmpVisionXp).replace(/^/, 'require(').replace(/$/, ')'))
-    .replace("require('./sbKeys')", `require(${JSON.stringify(tmpSbKeys)})`)
-    .replace("require('./wearableShare')", `require(${JSON.stringify(tmpShare)})`),
-);
-let serverDerive, serverShareable;
-try {
-  ({ deriveRatings: serverDerive } = require(tmpRecompute));
-  ({ shareableState: serverShareable } = require(tmpShare));
-} finally {
-  for (const f of [tmpRecompute, tmpVisionXp, tmpSbKeys, tmpShare]) { try { unlinkSync(f); } catch { /* best effort */ } }
-}
+// netlify/package.json says the functions are CommonJS, so they load as they are.
+const { deriveRatings: serverDerive } = require(join(root, 'netlify/lib/recompute.js'));
+const { shareableState: serverShareable } = require(join(root, 'netlify/lib/wearableShare.js'));
 
 /* ── WHOOP / Oura data (item 124, D1 = exclude, 2026-10-20) ──────────
    A band user's state: a WHOOP row every day (sleep/rhr overwritten by

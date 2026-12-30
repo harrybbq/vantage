@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { getTodayStr } from '../utils/helpers';
+import { tellFoodDay } from '../lib/ratings/bus';
 
 export function useNutrition(userId, selectedDate) {
   const date = selectedDate || getTodayStr();
@@ -71,15 +72,19 @@ export function useNutrition(userId, selectedDate) {
 
   // Recalculate summary client-side from log entries
   const recalcSummary = useCallback(async (d) => {
-    const { data: entries } = await supabase
+    const { data: entries, error } = await supabase
       .from('nutrition_log')
       .select('calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,additional_nutrients')
       .eq('user_id', userId)
       .eq('log_date', d);
+    // A failed read is not an empty day: that would delete the summary, and
+    // Health counts food days from it (lib/ratings/rules.js).
+    if (error) return null;
 
     if (!entries || entries.length === 0) {
       await supabase.from('nutrition_daily_summary').delete().eq('user_id', userId).eq('log_date', d);
       setSummary(null);
+      tellFoodDay(d, 0);
       return null;
     }
 
@@ -98,6 +103,7 @@ export function useNutrition(userId, selectedDate) {
     }, { onConflict: 'user_id,log_date' }).select().single();
 
     setSummary(upserted);
+    tellFoodDay(d, entries.length);
     return upserted;
   }, [userId]);
 

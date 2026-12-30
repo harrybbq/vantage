@@ -46,9 +46,10 @@ import { goalsView } from '../../../lib/achievements/goalsList';
 import { wouldCycle } from '../../../lib/achievements/pathPlayer';
 import { wantByText } from '../../../lib/achievements/wantBy';
 import { getTodayStr } from '../../../utils/helpers';
+import { ratingName } from '../../../lib/ratings/names';
+import { goalCreditHelp } from '../../../lib/ratings/profile';
 import './goals-phone.css';
 
-const CATS = { finance: 'Finance', fitness: 'Fitness', brain: 'Brain', social: 'Social', general: 'General' };
 const WORD = { completed: 'Done', locked: 'Locked', active: 'Open' };
 const UNDO_MS = 7000;
 const LEAVE_MS = 360;     // a ticked row fills, then slides away, before the goal is written as done
@@ -110,7 +111,8 @@ function GoalSheet({ goal, view, prog, onClose, onGo, onComplete, onEdit, onLink
       <div className="cx-gl-sheet-in">
         <div className="cx-gl-tags">
           <span className={`cx-gl-tag is-${state}`}>{WORD[state]}</span>
-          {goal.category && <span className="cx-gl-tag">{CATS[goal.category] || goal.category}</span>}
+          {/* A category chosen before 2026-12-30, when goals had one. */}
+          {goal.category && goal.category !== 'general' && <span className="cx-gl-tag">{ratingName(goal.category)}</span>}
           {!!goal.coins && <span className="cx-gl-tag is-coins cx-num">{fmt(goal.coins)} coins</span>}
         </div>
         {goal.desc && <p className="cx-gl-desc">{goal.desc}</p>}
@@ -326,18 +328,8 @@ export default function GoalsPhone({
 
       {credit && (
         <div className="cx-gl-credit">
-          <span><b className="cx-num">{credit.atFullCredit}/{credit.fullCredit}</b> count in full toward your rating</span>
-          <SectionHelp
-            title="Rating credit"
-            rows={[
-              { term: 'Full credit', def: `The first ${credit.fullCredit} completed count in full.` },
-              { term: 'After that', def: 'Each one is worth less than the last, so bulk-adding gains little.' },
-              { term: `${credit.spacingDays}-day rule`, def: `Finish something within ${credit.spacingDays} days of creating it and it counts nothing.` },
-            ]}
-            foot={credit.pending > 0
-              ? `${credit.pending} of yours are waiting out the ${credit.spacingDays} days.`
-              : 'Make as many as you like — this only affects your rating.'}
-          />
+          <span><b className="cx-num">{credit.counted}/{credit.max}</b> counted toward your rating this week</span>
+          <SectionHelp {...goalCreditHelp(credit)} />
         </div>
       )}
 

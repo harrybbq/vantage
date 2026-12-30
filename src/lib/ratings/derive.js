@@ -1,4 +1,15 @@
 /**
+ * THE OLD RULES (Brain, Fitness, Social), in force until 2026-12-30.
+ *
+ * The rules now are ./rules.js: Track, Health and Social. This file is kept,
+ * and kept exactly as it was, because it still answers in three places: in
+ * the app while the server has not said the new rules are on (S.ratingClimb
+ * is null), on the server's side of the same (netlify/lib/recompute.js, its
+ * mirror), and for what an account's numbers were on the day it moved over.
+ * Going back to an older build goes back to these. Do not change the sums.
+ *
+ * As it was written:
+ *
  * Ratings derivation — what the numbers are made of.
  *
  * Pure. Walks the user's state and returns 1-99 ratings for Brain,
@@ -544,7 +555,7 @@ export function cleanBaseline(b) {
   const out = {};
   let any = false;
   for (const c of CATEGORIES) {
-    const v = Number(b[c]);
+    const v = typeof b[c] === 'object' ? NaN : Number(b[c]);
     out[c] = Number.isFinite(v) && v > 0 ? v : 0;
     if (out[c] > 0) any = true;
   }
@@ -574,7 +585,7 @@ export function ratingCtx(S, fallback = {}) {
 /** A server `inputs` object cleaned for S.ratingInputs, or null. */
 export function cleanRatingInputs(x) {
   if (!x || typeof x !== 'object') return null;
-  const n = v => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
+  const n = v => (typeof v !== 'object' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
   const created = typeof x.createdAt === 'string' && !Number.isNaN(Date.parse(x.createdAt)) ? x.createdAt : null;
   return { friends: n(x.friends), macroDays: n(x.macroDays), createdAt: created };
 }
@@ -593,36 +604,36 @@ export function categoryBreakdown(rawS, category, ctx = {}) {
   switch (category) {
     case 'brain':
       return [
-        { key: 'check', label: 'Brain self-check', points: brainScorePoints(S) },
+        { key: 'check', label: 'Reasoning self-check', points: brainScorePoints(S) },
         days(dayPoints(S, 'brain', win)),
-        { key: 'trackers', label: 'Brain trackers, last 30 days', points: trackerPoints(S, 'brain', win) },
-        { key: 'achievements', label: 'Brain achievements', points: achievementPoints(S, 'brain') * 2.5 },
-        { key: 'honours', label: 'Brain honours', points: visionPoints(S, 'brain', win) },
+        { key: 'trackers', label: 'Trackers, last 30 days', points: trackerPoints(S, 'brain', win) },
+        { key: 'achievements', label: 'Goals finished', points: achievementPoints(S, 'brain') * 2.5 },
+        { key: 'honours', label: 'Honours', points: visionPoints(S, 'brain', win) },
       ];
     case 'finance':
       return [
-        { key: 'check', label: 'Finance self-check', points: financeScorePoints(S) },
+        { key: 'check', label: 'Money self-check', points: financeScorePoints(S) },
         days(dayPoints(S, 'finance', win)),
         { key: 'savings', label: 'Savings goals', points: savingsPoints(S) },
-        { key: 'trackers', label: 'Finance trackers, last 30 days', points: trackerPoints(S, 'finance', win) },
-        { key: 'achievements', label: 'Finance achievements', points: achievementPoints(S, 'finance') * 2.5 },
-        { key: 'honours', label: 'Finance honours', points: visionPoints(S, 'finance', win) },
+        { key: 'trackers', label: 'Trackers, last 30 days', points: trackerPoints(S, 'finance', win) },
+        { key: 'achievements', label: 'Goals finished', points: achievementPoints(S, 'finance') * 2.5 },
+        { key: 'honours', label: 'Honours', points: visionPoints(S, 'finance', win) },
       ];
     case 'fitness':
       return [
-        { key: 'check', label: 'Fitness self-check', points: fitnessScorePoints(S) },
+        { key: 'check', label: 'Exercise self-check', points: fitnessScorePoints(S) },
         { ...days(dayPoints(S, 'fitness', win, ctx.macroDays)), hint: 'A tracker ticked, vitals or activity logged, or calories on target' },
-        { key: 'trackers', label: 'Fitness trackers, last 30 days', points: trackerPoints(S, 'fitness', win) },
-        { key: 'achievements', label: 'Fitness achievements', points: achievementPoints(S, 'fitness') * 2.5 },
-        { key: 'honours', label: 'Fitness honours', points: visionPoints(S, 'fitness', win) },
+        { key: 'trackers', label: 'Trackers, last 30 days', points: trackerPoints(S, 'fitness', win) },
+        { key: 'achievements', label: 'Goals finished', points: achievementPoints(S, 'fitness') * 2.5 },
+        { key: 'honours', label: 'Honours', points: visionPoints(S, 'fitness', win) },
       ];
     case 'social':
       return [
         { key: 'check', label: 'Social self-check', points: socialSelfCheckPoints(S) },
         days(dayPoints(S, 'social', win)),
         { key: 'friends', label: 'Friends + activity', points: socialPoints(S, friendCount, win) },
-        { key: 'achievements', label: 'Social achievements', points: achievementPoints(S, 'social') * 2.5 },
-        { key: 'honours', label: 'Social honours', points: visionPoints(S, 'social', win) },
+        { key: 'achievements', label: 'Goals finished', points: achievementPoints(S, 'social') * 2.5 },
+        { key: 'honours', label: 'Honours', points: visionPoints(S, 'social', win) },
       ];
     default:
       return [];
@@ -632,54 +643,16 @@ export function categoryBreakdown(rawS, category, ctx = {}) {
 export { CATEGORIES };
 
 /**
- * The achievement credit rules, in a shape the UI can render.
- *
- * These rules are good and defensible — they stop forty achievements
- * made in an afternoon out-ranking a year of real ones — but until now
- * they lived only in this file. A playtester worked out that he could
- * "still take the piss and get all the achievements anyways", was told
- * about the taper in a chat, and said: that should be made more clear.
- * He was right. Nothing in the product said any of it.
- *
- * Returns, across every category:
- *   fullCredit  how many completed achievements count at full weight
- *   counted     how many currently qualify (spacing rule passed)
- *   pending     completed, but still inside the 7-day window
- *   spacingDays the window itself
- */
-export function achievementCreditState(S) {
-  const list = S?.achievements || [];
-  let counted = 0;
-  let pending = 0;
-  for (const a of list) {
-    if (!a.completed) continue;
-    if (a.createdAt && a.completedAt && (a.completedAt - a.createdAt) < TIME_SPACING_MS) {
-      pending += 1;
-      continue;
-    }
-    counted += 1;
-  }
-  return {
-    fullCredit: FULL_CREDIT_N,
-    counted,
-    pending,
-    spacingDays: Math.round(TIME_SPACING_MS / DAY_MS),
-    atFullCredit: Math.min(counted, FULL_CREDIT_N),
-    tapering: Math.max(0, counted - FULL_CREDIT_N),
-  };
-}
-
-/**
- * Whether a single achievement is earning rating credit yet, and if
- * not, when it will. Used on the card itself so the rule is visible
- * where it applies rather than in a help page.
+ * Whether a finished achievement counts toward the rating, or was finished
+ * too soon after it was made (the same seven days under both sets of rules).
+ * Used on the card itself so the rule is visible where it applies rather
+ * than in a help page.
  */
 export function achievementCreditStatus(a) {
   if (!a?.completed) return { state: 'open' };
   if (!a.createdAt || !a.completedAt) return { state: 'counting' };
   const elapsed = a.completedAt - a.createdAt;
   if (elapsed >= TIME_SPACING_MS) return { state: 'counting' };
-  const daysLeft = Math.max(1, Math.ceil((TIME_SPACING_MS - elapsed) / DAY_MS));
-  return { state: 'too-soon', daysLeft, spacingDays: Math.round(TIME_SPACING_MS / DAY_MS) };
+  return { state: 'too-soon', spacingDays: Math.round(TIME_SPACING_MS / DAY_MS) };
 }
 

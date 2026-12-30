@@ -8,7 +8,8 @@
  *                 isSelf?, zone?, sub? }]
  *                pos      1-based position (drawn as given)
  *                prestige number of prestige climbs; ◆ per climb up to 3, then ◆N
- *                cats     { brain, finance, fitness, social } — 0-99 each, or null
+ *                cats     { brain, fitness, social } — 0-99 each, or null
+ *                         (Track, Health, Social: lib/ratings/names.js)
  *                weekly   signed number (▲n / ▼n / –); null = no data yet (–)
  *                ovr      0-99, or null (drawn as –, never painted bronze)
  *                zone     'up' | 'down' | null — draws the promotion /
@@ -39,11 +40,12 @@
  * (lib/ratings/bands.js). Styles: hub.css, `.cx-dt*`.
  */
 import { bandClass } from '../../../lib/ratings/bands';
+import { RATING_IDS, RATING_SHORT, ratingName } from '../../../lib/ratings/names';
 import { frameAttrs, solidBadgeStyle } from '../../../lib/ratings/prestigeRewards';
 import '../../../components/prestige-frame.css';
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
-const CATS = [['brain', 'Brn', 'Brain'], ['fitness', 'Fit', 'Fitness'], ['social', 'Soc', 'Social']];
+const CATS = RATING_IDS.map(id => [id, RATING_SHORT[id], ratingName(id)]);
 
 export function initialsOf(name) {
   const s = String(name || '?').replace(/^@/, '').trim();

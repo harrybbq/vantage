@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../../../components/Icon';
 import { Sheet } from '../ui';
 import { bandClass, bandVar, bandOf } from '../../../lib/ratings/bands';
+import { RATING_LIST } from '../../../lib/ratings/names';
 import AddFriendModal from '../../../components/friends/AddFriendModal';
 import ReportFriendModal from '../../../components/friends/ReportFriendModal';
 import MessagesModal from '../../../components/friends/MessagesModal';
@@ -144,7 +145,7 @@ export default function FriendsWidget({ hub, size, isMobile, navigate }) {
 /* ── The friend's card ─────────────────────────────────────────────── */
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
-const CATS = [['brain', 'Brain'], ['fitness', 'Fitness'], ['social', 'Social']];
+const CATS = RATING_LIST.map(c => [c.id, c.label]);
 
 function Heat({ days = [] }) {
   const cols = [];

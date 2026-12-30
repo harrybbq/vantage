@@ -17,9 +17,25 @@
  *   2026-10-21  OVR from the weighted total instead of the mean, a new
  *               curve, even days across categories (derive.js toRating)
  *   2026-12-14  Finance left the rating; OVR from Brain, Fitness and
- *               Social (weights 1, 0.5, 0.35). SET THIS TO THE DEPLOY DAY.
+ *               Social (weights 1, 0.5, 0.35)
+ *   2026-12-30  New rules: Track, Health and Social, a day at a time
+ *               (src/lib/ratings/rules.js). >>> SET FORMULA_EPOCH_ISO TO
+ *               THE DAY THIS DEPLOYS. <<< It is the day it was written
+ *               until then, and ratingsEpoch.test.mjs fails if it is any
+ *               earlier than RULES_WRITTEN.
  *
  * Set to the day the change DEPLOYS, not the day it was written.
+ *
+ * ── The step ─────────────────────────────────────────────────────────
+ * The epoch is one date for everyone, and one date cannot be exact: a
+ * snapshot taken at 03:00 on the day itself is still by the old rules,
+ * and the new ones only begin for an account when it is next worked out,
+ * or for everyone when the SQL file is run, if that is later. So since
+ * 2026-12-30 each account also carries the size of its own step and the
+ * moment it took it (profiles.rating_climb.step: { at, by }), and a climb
+ * measured across that moment has it taken off (`climbSince`). That holds
+ * whatever this date says; the date still keeps snapshots from before
+ * the change off the boards.
  *
  * ── Prestige ─────────────────────────────────────────────────────────
  * A prestige takes OVR from 99 back to the floor. Since 2026-10-21 a
@@ -30,19 +46,31 @@
  * cooldown (prestige-up.js) means at most one falls between snapshots
  * a week apart.
  */
-const FORMULA_EPOCH_ISO = '2026-12-14T00:00:00.000Z';
+const FORMULA_EPOCH_ISO = '2026-12-30T00:00:00.000Z';
+
+/** The day the rules now in force were written. The epoch may not be earlier. */
+const RULES_WRITTEN = '2026-12-30';
+
+/** Did an account's own step to the current rules fall after `thenAt`? */
+function steppedSince(step, thenAt) {
+  const at = step && step.at ? Date.parse(step.at) : NaN;
+  const t = thenAt ? Date.parse(thenAt) : NaN;
+  return Number.isFinite(at) && Number.isFinite(t) && at > t;
+}
 
 /**
  * OVR growth from `then` (taken at `thenAt`) to `now`, across a prestige
- * if `prestigedAt` falls after `thenAt`. Null when either side is
+ * if `prestigedAt` falls after `thenAt`, and without the part that was
+ * only the rules changing (`step`, see above). Null when either side is
  * missing. Can be negative; callers that must not punish a fall clamp.
  */
-function climbSince(now, then, prestigedAt, thenAt) {
+function climbSince(now, then, prestigedAt, thenAt, step = null) {
   if (now == null || then == null) return null;
   const p = prestigedAt ? Date.parse(prestigedAt) : NaN;
   const t = thenAt ? Date.parse(thenAt) : NaN;
-  if (Number.isFinite(p) && Number.isFinite(t) && p > t) return (99 - then) + (now - 1);
-  return now - then;
+  const given = steppedSince(step, thenAt) ? Math.max(0, Number(step.by) || 0) : 0;
+  if (Number.isFinite(p) && Number.isFinite(t) && p > t) return (99 - then) + (now - 1) - given;
+  return now - then - given;
 }
 
 /** Was this stored rating computed with an older formula (or never)?
@@ -61,4 +89,4 @@ function sinceEpoch(from) {
   return from && from.getTime() > epoch.getTime() ? from : epoch;
 }
 
-module.exports = { FORMULA_EPOCH_ISO, climbSince, sinceEpoch, oldFormula };
+module.exports = { FORMULA_EPOCH_ISO, RULES_WRITTEN, climbSince, steppedSince, sinceEpoch, oldFormula };

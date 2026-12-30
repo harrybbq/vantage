@@ -14,7 +14,9 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { SavingsBoard, SubscriptionsManager } from './savings/lazy';
 import { useMoney } from '../lib/money/MoneyContext';
 import { shownVisions } from '../lib/visions/derive';
-import { achievementCreditState, achievementCreditStatus } from '../lib/ratings/derive';
+import { achievementCreditStatus } from '../lib/ratings/derive';
+import { goalCredit, dayOf } from '../lib/ratings/rules';
+import { goalCreditHelp } from '../lib/ratings/profile';
 
 /**
  * Achievement Board — React-rendered canvas of goal nodes connected by
@@ -385,13 +387,13 @@ function AchNode({
             {ach.coins > 0 && (
               <div className="ach-coin-badge">⬡ {ach.coins}</div>
             )}
-            {/* Completed, but inside the spacing window, so it is paying
-                coins without moving the rating. Saying so on the card is
-                the only place a user would ever find that out. */}
+            {/* Completed within a week of being made, so it paid its coins
+                and does not count toward the rating. Saying so on the card
+                is the only place a user would ever find that out. */}
             {!ach.completed && <LinkProgress prog={prog} />}
             {creditStatus.state === 'too-soon' && (
               <div className="ach-credit-note" title={`Completed within ${creditStatus.spacingDays} days of being created, so it does not count toward your rating.`}>
-                Rating credit in {creditStatus.daysLeft}d
+                Finished too soon to count
               </div>
             )}
           </div>
@@ -444,8 +446,8 @@ function AchNode({
 export default function AchievementsSection({ S, update, active, onOpenModal, onShowCoinToast, onOpenVisions, tab = null, hideTabs = false, phoneGoals: PhoneGoals = null, onView = null }) {
   const achievements = S.achievements || [];
   const visionsUnlocked = Object.keys(S.visions || {}).length;
-  // Rating credit, shown rather than hidden — see achievementCreditState.
-  const credit = achievementCreditState(S);
+  // What finished goals have done for the rating this week, shown rather than hidden.
+  const credit = goalCredit(S, dayOf(Date.now()));
   const connections = S.connections || [];
   // What each linked tracker has counted. Derived from the logs every
   // time (never stored), so unticking a day in Track takes it back.
@@ -1015,28 +1017,16 @@ export default function AchievementsSection({ S, update, active, onOpenModal, on
               <span className="ach-stats-val">{lockedCount}</span>
               <span className="ach-stats-lbl">Locked</span>
             </div>
-            {/* How many of those actually move your rating. The rules
-                behind this were invisible until now: complete something
-                within a week of creating it and it counts nothing, and
-                past the first handful each one is worth less than the
-                last. Both are deliberate — and both were impossible to
-                discover from inside the app. */}
+            {/* How many of those moved your rating this week. Two rules
+                would be impossible to discover otherwise: complete
+                something within a week of creating it and it counts
+                nothing, and two a week is all that count. */}
             <div className="ach-stats-item ach-stats-item--credit">
               <span className="ach-stats-val">
-                {credit.atFullCredit}<span className="ach-credit-of">/{credit.fullCredit}</span>
+                {credit.counted}<span className="ach-credit-of">/{credit.max}</span>
               </span>
-              <span className="ach-stats-lbl">Full credit</span>
-              <SectionHelp
-                title="Rating credit"
-                rows={[
-                  { term: 'Full credit', def: `The first ${credit.fullCredit} completed count in full.` },
-                  { term: 'After that', def: 'Each one is worth less than the last, so bulk-adding gains little.' },
-                  { term: `${credit.spacingDays}-day rule`, def: `Finish something within ${credit.spacingDays} days of creating it and it counts nothing.` },
-                ]}
-                foot={credit.pending > 0
-                  ? `${credit.pending} of yours are waiting out the ${credit.spacingDays} days.`
-                  : 'Make as many as you like — this only affects your rating.'}
-              />
+              <span className="ach-stats-lbl">Counted this week</span>
+              <SectionHelp {...goalCreditHelp(credit)} />
             </div>
             <div className="ach-stats-divider" />
             <div className="ach-stats-item">

@@ -5,8 +5,8 @@
  * is pure-text reasoning across number sequences / analogies / word
  * logic / quick maths — no visual matrices, no domain trivia.
  *
- * Score range 70-130 maps to brainScorePoints in derive.js
- * (70 → 6pt, 100 → 12pt, 130 → 18pt).
+ * Score range 70-130 maps to brainScorePoints in derive.js, which only the
+ * rules before 2026-12-30 count (RatingsPanel offers it while they answer).
  *
  * testVersion = 1. If the bank ever gets re-balanced, bump the
  * version so historical scores aren't compared against new ones.
@@ -17,6 +17,7 @@
  */
 
 import SelfCheck, { isCooldownActive, daysUntilRetake } from './SelfCheck';
+import { ratingName } from '../lib/ratings/names';
 
 export { isCooldownActive, daysUntilRetake };
 
@@ -114,10 +115,10 @@ export default function BrainCheck({ S, update, onClose }) {
       stateKey="brainScore"
       testVersion={TEST_VERSION}
       questions={QUESTIONS}
-      eyebrow="BRAIN CHECK"
-      completeEyebrow="BRAIN RATING SELF-CHECK · COMPLETE"
-      feedsLabel="feeds your Brain rating"
-      resultBlurb="This isn't a clinical IQ test — it's a one-off snapshot used to seed the Brain category of your OVR."
+      eyebrow="REASONING CHECK"
+      completeEyebrow="REASONING SELF-CHECK · COMPLETE"
+      feedsLabel={`feeds your ${ratingName('brain')} number`}
+      resultBlurb="This isn't a clinical IQ test, only a one-off snapshot."
     />
   );
 }

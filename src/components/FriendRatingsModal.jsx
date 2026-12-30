@@ -4,12 +4,13 @@
  *
  * Privacy boundary (intentional): no source-of-points breakdown for other
  * users. We don't have their raw S, and we wouldn't show it if we did.
- * Only the four category numbers + per-category prestige tier.
+ * Only the three numbers (Track, Health, Social) + their tiers.
  *
  * Explicitly does NOT import or call categoryBreakdown(S, cat) — that
  * function reads raw state, which we don't have here and shouldn't.
  */
 import { ovrTier, categoryTier } from '../lib/ratings/tiers';
+import { ratingName } from '../lib/ratings/names';
 import PrestigeBadge from './PrestigeBadge';
 import { backdropClose } from '../utils/backdropClose';
 import ReportBlockButton from './friends/ReportBlockButton';
@@ -35,9 +36,9 @@ function timeAgo(iso) {
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
 const CATEGORIES = [
-  { id: 'brain',   label: 'Brain',   icon: '◉' },
-  { id: 'fitness', label: 'Fitness', icon: '▲' },
-  { id: 'social',  label: 'Social',  icon: '◌' },
+  { id: 'brain',   label: ratingName('brain'),   icon: '◉' },
+  { id: 'fitness', label: ratingName('fitness'), icon: '▲' },
+  { id: 'social',  label: ratingName('social'),  icon: '◌' },
 ];
 
 export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) {

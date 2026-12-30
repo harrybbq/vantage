@@ -28,6 +28,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../../../components/Icon';
 import { bandClass, bandVar } from '../../../lib/ratings/bands';
+import { RATING_LIST, ratingName } from '../../../lib/ratings/names';
 import { prestigeProgress, prestigeName } from '../../../lib/ratings/prestigeRewards';
 import { RATING_COLOURS, ratingShares } from '../../../lib/ratings/palette';
 import { donutSegments } from '../../../components/ratings/RatingsDonut';
@@ -40,8 +41,7 @@ import { Avatar, Diamonds } from './DivisionTable';
 import { boardRows, gapNote, ordinal } from './LeagueWidget';
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
-const CATS = [{ id: 'brain', label: 'Brain' }, { id: 'fitness', label: 'Fitness' }, { id: 'social', label: 'Social' }];
-const CAT_LABEL = { brain: 'Brain', finance: 'Finance', fitness: 'Fitness', social: 'Social' };
+const CATS = RATING_LIST;
 const fmt = n => Number(n || 0).toLocaleString('en-GB');
 
 /** Today's events shown under the name; the rest are "+N more". */
@@ -274,7 +274,7 @@ export function PlayerStrip({ S, visionState, hub, navigate, onOpenVisions, onOp
         ))}
         {L.honours.next && (
           <span className="cx-hub-pl-next">
-            <span className="cx-hub-row is-static"><span className="cx-muted" aria-hidden="true">◇</span><span className="cx-mid cx-hub-ell">Next: {L.honours.next.title}</span><span className="cx-hub-sp" /><span className="cx-muted cx-hub-nowrap">{CAT_LABEL[L.honours.next.category] || 'All round'}</span></span>
+            <span className="cx-hub-row is-static"><span className="cx-muted" aria-hidden="true">◇</span><span className="cx-mid cx-hub-ell">Next: {L.honours.next.title}</span><span className="cx-hub-sp" /><span className="cx-muted cx-hub-nowrap">{L.honours.next.category ? ratingName(L.honours.next.category) : 'All round'}</span></span>
             <span className="cx-hub-bar is-gold"><i style={{ width: `${Math.round((L.honours.have / Math.max(1, L.honours.total)) * 100)}%` }} /></span>
           </span>
         )}
@@ -301,7 +301,7 @@ export function PlayerCard({ S, visionState, hub, navigate, onOpenVisions, onOpe
           {pg.reward && <span className="cx-hub-pl-h cx-muted"><span className="cx-hub-ell">Next unlock: {pg.reward.name}</span></span>}
         </button>
       </div>
-      <button type="button" className="cx-hub-pc-cats" onClick={onOpenRatings} aria-label="Category ratings. Open your ratings">
+      <button type="button" className="cx-hub-pc-cats" onClick={onOpenRatings} aria-label={`${CATS.map(c => c.label).join(', ')}. Open your ratings`}>
         {L.cats.map(c => (
           <span key={c.id} className="cx-hub-pc-cat">
             <span className="cx-muted">{c.label}</span>

@@ -47,7 +47,7 @@ const len = v => (Array.isArray(v) ? v.length : 0);
  */
 export const PICKS = Object.freeze([
   {
-    id: 'fitness', label: 'Fitness', icon: 'dumbbell',
+    id: 'fitness', label: 'Health', icon: 'dumbbell',
     line: 'Daily trackers, food, weight and sleep.',
     first: {
       title: 'Log one thing today',
@@ -55,7 +55,7 @@ export const PICKS = Object.freeze([
       cta: 'Open my trackers', section: 'trackers', modal: null, target: 'add-tracker',
       check: 'Tick a tracker',
       doneTitle: 'First tracker ticked',
-      doneBody: 'That’s your first Fitness day. Tick it again tomorrow and the streak starts.',
+      doneBody: 'That’s day one on your rating. Tick it again tomorrow and the streak starts.',
       done: S => anyLog(S),
     },
   },
@@ -81,7 +81,7 @@ export const PICKS = Object.freeze([
       cta: 'Add a goal', section: 'achievements', modal: 'addAchievementModal', target: 'add-goal',
       check: 'Add a goal of your own',
       doneTitle: 'Goal added',
-      doneBody: 'Complete it for coins. Each one you finish moves your rating.',
+      doneBody: 'Complete it for coins.',
       done: S => (Array.isArray(S && S.achievements) ? S.achievements : [])
         .some(a => a && (!SEEDED_GOALS.has(a.id) || a.completed)),
     },

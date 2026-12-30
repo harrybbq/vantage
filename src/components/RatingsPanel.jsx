@@ -6,22 +6,26 @@
  * the most data-dense of the candidate designs. Renders:
  *
  *   [ OVR ] huge serif italic number /99       → TIER (coloured)
- *   01 ⌬ BRAIN    ··········■■■■···········  64
- *   02 ☰ FINANCE  ··········■■■■■···········  51
- *   03 ▲ FITNESS  ··········■■■■■■■■■········  72
- *   04 ◌ SOCIAL   ··········■····················  46
+ *   01 ◉ TRACK    ··········■■■■···········  64
+ *   02 ▲ HEALTH   ··········■■■■■■■■■········  72
+ *   03 ◌ SOCIAL   ··········■····················  46
  *
  * Reads S.ratings (local cache, refreshed by useRatings on 1.5s
  * debounce). Friend-visible canonical truth lives on profiles.ratings
  * server-side — tampering with S.ratings only affects your own view.
  *
- * Tap any row → breakdown modal. Each modal carries a "Take the
- * check" CTA wired to that category's self-check component, gated
- * by the shared 30-day cooldown.
+ * Tap any row → breakdown modal: where that number's points came from,
+ * by the rules in force (lib/ratings/rules.js). The self-checks counted
+ * under the rules before 2026-12-30 and not since, so the "Take the
+ * check" CTA is only there while those still answer (S.ratingClimb is
+ * null). Results already taken stay in S.
  */
 import { useState, useRef, useEffect } from 'react';
 import Icon from './Icon';
-import { categoryBreakdown, cleanBaseline, cleanRatingInputs, ratingCtx } from '../lib/ratings/derive';
+import { categoryBreakdown, ratingCtx } from '../lib/ratings/derive';
+import { climbBreakdown, climbOf } from '../lib/ratings/rules';
+import { adoptRating } from '../lib/ratings/adopt';
+import { ratingName } from '../lib/ratings/names';
 import { categoryProfile, nextStep } from '../lib/ratings/profile';
 import { getTodayStr } from '../utils/helpers';
 import { ovrTier } from '../lib/ratings/tiers';
@@ -29,6 +33,7 @@ import { PRESTIGE_MAX } from '../lib/ratings/prestige';
 import RatingsDonut from './ratings/RatingsDonut';
 import { RATING_COLOURS, ratingShares } from '../lib/ratings/palette';
 import { useDarkSurface } from '../hooks/useDarkSurface';
+import { useDesign } from '../hooks/useDesign';
 import PrestigeRewardsButton from './PrestigeRewardsButton';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/authFetch';
@@ -42,9 +47,9 @@ import Overlay from './ui/Overlay';
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
 const CATEGORIES = [
-  { id: 'brain',   label: 'Brain',   icon: '◉' },
-  { id: 'fitness', label: 'Fitness', icon: '▲' },
-  { id: 'social',  label: 'Social',  icon: '◌' },
+  { id: 'brain',   label: ratingName('brain'),   icon: '◉' },
+  { id: 'fitness', label: ratingName('fitness'), icon: '▲' },
+  { id: 'social',  label: ratingName('social'),  icon: '◌' },
 ];
 
 // Per-category self-check metadata. `stateKey` is where the score
@@ -54,7 +59,7 @@ const SELF_CHECKS = {
   brain: {
     stateKey: 'brainScore',
     Component: BrainCheck,
-    ctaTitle: 'Brain rating self-check',
+    ctaTitle: 'Reasoning self-check',
     blurb: '16 short reasoning questions · 12-min cap · contributes ~2–6 points.',
   },
   finance: {
@@ -66,7 +71,7 @@ const SELF_CHECKS = {
   fitness: {
     stateKey: 'fitnessScore',
     Component: FitnessCheck,
-    ctaTitle: 'Fitness knowledge self-check',
+    ctaTitle: 'Exercise knowledge self-check',
     blurb: '16 short exercise-science questions · 12-min cap · contributes ~2–6 points.',
   },
   social: {
@@ -76,6 +81,9 @@ const SELF_CHECKS = {
     blurb: '16 short interpersonal-skills questions · 12-min cap · contributes ~2–6 points.',
   },
 };
+
+/** The overall number's word: "OVR" in classic and the console, "rating" in the climb. */
+const useOverallWord = () => (useDesign().isClimb ? 'rating' : 'OVR');
 
 /**
  * Three-tier scale to match the Ledger mockup's right-side label.
@@ -96,6 +104,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
      to tell which of the two numbers was the lie. So the ledger says
      nothing until it can say something true. */
   const settling = !!S?.__slim;
+  const overall = useOverallWord();
   const r = S?.ratings || {};
   const ovr = r.ovr || 1;
   // OVR glow band (Bronze…Ruby) — distinct from the prestige LEVEL
@@ -126,8 +135,8 @@ export default function RatingsPanel({ S, update, compact = false }) {
   async function handlePrestigeUp() {
     if (prestiging) return;
     if (!window.confirm(
-      `Prestige up? Your OVR resets to climb again from the floor and you earn the P${prestigeLevel + 1} badge. ` +
-      'Achievements, logs, coins and self-check results all stay. This is permanent.'
+      `Prestige up? Your ${overall} resets to climb again from the floor${climbOf(S) ? ', starting tomorrow,' : ''} and you earn the P${prestigeLevel + 1} badge. ` +
+      'Goals, logs, coins and honours all stay. This is permanent.'
     )) return;
     setPrestiging(true);
     setPrestigeError(null);
@@ -142,15 +151,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Prestige failed.');
       // Adopt the server's post-prestige numbers immediately.
-      const baseline = cleanBaseline(body.baseline);
-      const inputs = cleanRatingInputs(body.inputs);
-      update(prev => ({
-        ...prev,
-        prestige: body.prestige,
-        ...(baseline ? { prestigeBaseline: baseline } : {}),
-        ...(inputs ? { ratingInputs: inputs } : {}),
-        ratings: { ...(prev.ratings || {}), ...(body.ratings || {}), computedAt: body.computedAt },
-      }));
+      update(prev => adoptRating(prev, body));
     } catch (e) {
       setPrestigeError(e.message || 'Prestige failed.');
     } finally {
@@ -225,7 +226,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
           <span className="ratings-ledger-tag">F5 · S3</span>
         </div>
 
-        {/* The donut. Each arc is that pillar's share of the four added
+        {/* The donut. Each arc is that number's share of the three added
             together, so the ring says where a rating comes FROM while
             the number in the hole says how high it is. Arcs are
             controls — tapping one opens the same breakdown the legend
@@ -309,11 +310,11 @@ export default function RatingsPanel({ S, update, compact = false }) {
           })}
         </ul>
 
-        {/* What the four say about you (lib/ratings/profile.js). OVR is
-            earned from points in any category, so the four are where
-            your points come from — this puts that in words, with the one
+        {/* What the three say about you (lib/ratings/profile.js). OVR is
+            earned from points in any of them, so they are where your
+            points come from — this puts that in words, with the one
             thing that would move the weakest. Each line opens that
-            category's breakdown. */}
+            number's breakdown. */}
         {!settling && (
           <div className="ratings-ledger-focus">
             {focus.best ? <>
@@ -327,7 +328,7 @@ export default function RatingsPanel({ S, update, compact = false }) {
                 <span className="ratings-focus-step">{focus.workOn.step.text}</span>
               </button>
             </> : (
-              <p className="ratings-focus-start">Every day you tick a tracker earns points, in any category.</p>
+              <p className="ratings-focus-start">Use Track, Health or Social on a day and its number goes up.</p>
             )}
           </div>
         )}
@@ -384,13 +385,15 @@ export default function RatingsPanel({ S, update, compact = false }) {
 function BreakdownModal({ S, category, onClose, onTakeCheck }) {
   const meta = CATEGORIES.find(c => c.id === category) || { label: category, icon: '·' };
   const score = (S?.ratings || {})[category] || 1;
+  const overall = useOverallWord();
   const t = tier(score);
-  // Counted as the server counts it (S.ratingInputs), so the rows add up to the rating shown.
-  const rows = categoryBreakdown(S, category, ratingCtx(S));
+  // By the rules in force, with what the server counted with, so the rows add up to the number shown.
+  const climb = climbOf(S);
+  const rows = climb ? climbBreakdown(S, category, climb) : categoryBreakdown(S, category, ratingCtx(S));
   const totalPoints = rows.reduce((sum, r) => sum + (r.points || 0), 0);
   const step = nextStep(S, category, { today: getTodayStr() });
 
-  const checkCfg = SELF_CHECKS[category];
+  const checkCfg = climb ? null : SELF_CHECKS[category];
   const lastResult = checkCfg ? S?.[checkCfg.stateKey] : null;
   const cooldownActive = isCooldownActive(lastResult);
   const cooldownDaysLeft = daysUntilRetake(lastResult);
@@ -461,8 +464,9 @@ function BreakdownModal({ S, category, onClose, onTakeCheck }) {
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)',
           marginTop: 14, lineHeight: 1.65, letterSpacing: 0.4,
         }}>
-          Points in any category raise your OVR. Your best category counts in full, the next half, the last a third.
-          Friends see a server-recomputed copy — editing your local data won't change what they see.
+          {climb && <>Each number grows on the days you use that part of the app, and a day off never lowers it. </>}
+          Points in any of the three raise your {overall}. Your best number counts in full, the next half, the last a third.
+          Friends see a copy worked out on our server, so editing your local data won't change what they see.
         </p>
 
         {checkCfg && onTakeCheck && (

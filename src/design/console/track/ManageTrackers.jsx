@@ -8,7 +8,7 @@
  * filter on S.trackers, after a confirm.
  *
  * Changing one opens its form in the row: the name, unit, daily amount,
- * days a week and category, and Remove (it was a bin on the row; two
+ * days a week and what else it counts for, and Remove (it was a bin on the row; two
  * icons there left a phone no room for the name). What a change writes,
  * and what the days already logged make of it, is lib/trackers/edit.js.
  */
@@ -18,22 +18,24 @@ import { ruleChip, ruleLabel } from '../../../lib/trackers/autoLog';
 import { recoveryProvider } from '../../../lib/vitals/recoverySource';
 import { editTracker } from '../../../lib/trackers/edit';
 import { trackerWeeklyCoins, getTodayStr } from '../../../utils/helpers';
-import { CATEGORY_OPTIONS } from '../../../components/Modals';
+import { ratingName } from '../../../lib/ratings/names';
 import TIcon from './icons';
 import { ask } from '../../../lib/ask';
+
+/** Every tracker counts toward Track. This is the number it is shared with, if any; what else a tracker is filed under stays. */
+const sharesWith = c => (c === 'fitness' || c === 'social' ? c : '');
 
 function EditForm({ t, filled, onSave, onCancel, onRemove }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const id = k => `cx-te-${uid}-${k}`;
   const number = t.type !== 'boolean';
   const [form, setForm] = useState({
-    name: t.name || '', unit: t.unit || '', dailyGoal: t.dailyGoal ?? '', weeklyTarget: t.weeklyTarget ?? '', category: t.category || 'general',
+    name: t.name || '', unit: t.unit || '', dailyGoal: t.dailyGoal ?? '', weeklyTarget: t.weeklyTarget ?? '', also: sharesWith(t.category),
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
-  const cats = CATEGORY_OPTIONS.filter(c => !c.retired || c.id === form.category);
   return (
     <form className="cx-track-tedit" data-testid="tracker-edit"
-          onSubmit={e => { e.preventDefault(); if (form.name.trim()) onSave(form); }}>
+          onSubmit={e => { e.preventDefault(); if (form.name.trim()) onSave({ ...form, ...(form.also !== sharesWith(t.category) ? { category: form.also || 'general' } : null) }); }}>
       <div className="cx-field">
         <label className="cx-label" htmlFor={id('name')}>Name</label>
         <input id={id('name')} className="cx-input" type="text" value={form.name} maxLength={60} onChange={set('name')} data-testid="tracker-edit-name" />
@@ -60,9 +62,10 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
           </select>
         </div>
         <div className="cx-field">
-          <label className="cx-label" htmlFor={id('cat')}>Category</label>
-          <select id={id('cat')} className="cx-input" value={form.category} onChange={set('category')} data-testid="tracker-edit-category">
-            {cats.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          <label className="cx-label" htmlFor={id('cat')}>Also counts for</label>
+          <select id={id('cat')} className="cx-input" value={form.also} onChange={set('also')} data-testid="tracker-edit-category">
+            <option value="">Nothing else</option>
+            {['fitness', 'social'].map(c => <option key={c} value={c}>{ratingName(c)}</option>)}
           </select>
         </div>
       </div>

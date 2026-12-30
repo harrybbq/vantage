@@ -107,7 +107,12 @@ exports.handler = async (event) => {
       }),
       body: JSON.stringify({
         prestige,
-        ratings,
+        // `hand`: recompute.js must never take a number typed in here for
+        // one the account earned (it is what "nobody goes down" is measured
+        // against when an account moves to the new rules). Where the climb
+        // started (rating_climb) is left alone, so the next recompute puts
+        // the real numbers back, as it always has.
+        ratings: { ...ratings, hand: true },
         ratings_ovr: ratings.ovr,
         ratings_computed_at: ratings.computedAt,
       }),

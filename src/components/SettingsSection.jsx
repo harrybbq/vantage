@@ -1061,7 +1061,7 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
         {/* Visions catalogue — milestones the user can chase. */}
         <SettingsGroup
           title="Honours"
-          desc="See every system milestone and which ones you've unlocked. Each feeds your category ratings."
+          desc="See every honour and which ones you have earned."
         >
           <button
             type="button"
