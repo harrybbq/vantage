@@ -10,9 +10,17 @@ Build → verify → commit → push → create PR (`harrybbq/vantage`, base `ma
 **Both themes are free.** Cream and Dark OS ship to everyone — charging
 for the good-looking one meant every new account met the weaker version
 of the app first. Pro earns its money on **limits, customisation and
-widget count**: accent colour schemes stay Pro, the caps stay Pro, the
-wider widget set stays Pro. When adding anything, ask which side of that
-line it falls on — looks are free, *more* is paid.
+widget count**: the caps stay Pro, the wider widget set stays Pro. When
+adding anything, ask which side of that line it falls on: a finished
+look is free, *more* looks are paid.
+
+**Colours (owner, 2026-12-30):** Forest Green, Ocean Blue and Slate are
+free. Teal, Crimson, Indigo, Amber, Magenta, Steel and a pair of your own
+are Pro. Purple, Sunset, Rose, Moss, Lagoon and Ultramarine are earned by
+prestige and never sold; an account that had Pro before `EARNED_ONLY_FROM`
+(`lib/ratings/prestigeRewards.js`) keeps the first three. Rating points,
+league places, your own data, safety and being able to read the app are
+never sold either.
 
 Theme ids keep their legacy `-pro` suffix (`cream-pro`, `dark-os`)
 because they are what `S.theme` holds; only the labels changed. The
@@ -53,8 +61,9 @@ retired `cream`/`dark` ids map forward in `resolveEffectiveTheme`.
   - **Vitals** is its own page (`design/console/track/Vitals.jsx`, arithmetic in `lib/vitals/usual.js`): tiles two to a row, each reading against the person's own usual range (where 8 days in 10 fell over the 30 before today), a detail chart per tile, Compare (one strip a metric on one run of days, never two scales on one chart) and findings as a sentence with two bars. Classic's `VitalsPanel` is no longer mounted by the new design; `VitalsEntryModal` still does the writing.
   - **Social is People and League** (it was League, Friends, Messages; three tabs to two). People (`design/console/sweep/People.jsx`, `lib/friends/people.js`) is a view handed to classic's `FriendsRail` through `peopleView`, the way FoodDay is handed to NutritionSection: each friend once with their last message, unread count and rating; a row opens the conversation, the rating opens their card (a sheet, `cardSheet`). Both old views of the `friends` route land on People (`nav.js subOf`). League is one scroll: your group, how groups work (folded), the division, and the individual board behind a row. `useGroups` shares one request between views of the same board. The conversation (2026-12-10, "The Hub and the Old Seams") is still classic's `MessagesModal`, skinned for the new design by `sweep/conversation.css` (your messages the brand green, `--cx-mine`, with cream text; theirs the surface; Send the main button; sans day labels and times); FriendsRail hands it `ovr` and `onOpenCard` when a host has a card sheet, so the rating sits in its header and opens the card.
 - The Hub's top (2026-12-14, "The Hub and the Old Seams", Hub B, owner's pick): the fixed rating card is gone from the new design's Hub, phone and desktop. In its place is **the day line** (`design/console/hub/DayLine.jsx`, rules in `lib/hub/dayLine.js`): one row of chips built from the widgets on the hub (what is left to tick, from Today or the Trackers card; calories left or over, from the Nutrition card or Macros; unread messages, from Friends; and the rating, always). A widget you do not have adds nothing. A chip scrolls to its widget and pulses it; the rating chip, pinned at the row's end so it never scrolls off a phone, opens the old compact card (`PlayerCard`) in a sheet with its prestige, honours and ratings links. Widgets, adding and arranging are as they were (A's gallery and arrange mode were not taken). Your first widget starts about 120 px down a phone instead of about 313.
+- One floor (2026-12-30): anything that covers the screen (a form, a conversation, a sheet) is drawn at the end of `<body>` through `components/ui/Overlay` and has the same z-index as the others (500; in the console and the climb they join the sheets' 2000 while a sheet is open, `design/console/base.css`), so whichever opened last is on top. An overlay that is always mounted calls `useOnTop`. **Never give one a higher z-index**: that is how Report opened behind the conversation it was opened from, and drawing one inside a page is how a phone's tab bar came to cover Save (`.section` is a stacking context). Search opens things on another page with `lib/openSoon.js`.
 - Asking a question (2026-12-10, "The Hub and the Old Seams", Pop-ups: one pattern, a section at a time): `ask({ title, body, yes, no, danger, classic })` in `lib/ask.js` returns a promise of true/false and can be called from anywhere, like `window.confirm`. In the new design it is one sheet from the bottom (`design/console/AskHost.jsx`, mounted by App): a plain title, a line or two, the safe button first, a destructive choice outlined in red and named for what it does, tapping outside is "not now". In classic it is still the browser's box with classic's own words (`classic` when the new copy differs), so classic is unchanged (`ask.test.mjs`). **Use `ask`, never `window.confirm`, for a new question.** Converted so far: Social (block, remove a friend, unsend, new invite link, group code, remove from group, leave group), Food (remove an entry, delete a target), Track's own sheets (delete an event or trip, remove a tracker), and the shared modals' deletes (goal, reward, trip, habit). Still the browser's box: settings and account (data export, delete account), vitals history, the background crop, ratings, classic's Track and event modal, the shop's bulk delete (classic only), and the owner-only areas.
-- Pro's sheet in the new design (2026-12-14, mockup "Pro paywall mockup", built along a paywall teardown video's five moves): `sweep/ConsolePaywall.jsx` leads with what Pro gives for the cap that opened it (`paywallCopy.headline`), then a strip of the person's own counts (`ownCounts`, computed in App, nothing stored), the plans (yearly first with its saving, per month and `perDayLine`; the billed price stays the biggest number, as Apple's review expects), "What changes" (`gains`, the row that was hit first), `FREE_STAYS`, five questions answered by what the code does (`questions`), and one pinned button naming the plan with that plan's renewal terms under it. The full Free/Pro table is folded. Prices, savings and any free week still come only from the store product. Store reviews are left out until there are five real ones to quote, never written by us; the day-5 "we'll remind you" for a free week is not built (offer a free week only once it is). Classic's `PaywallModal` is untouched.
+- Pro's sheet in the new design (2026-12-14, mockup "Pro paywall mockup", built along a paywall teardown video's five moves): `sweep/ConsolePaywall.jsx` leads with what Pro gives for the cap that opened it (`paywallCopy.headline`), then a strip of the person's own counts (`ownCounts`, computed in App, nothing stored), the plans (yearly first with its saving, per month and `perDayLine`; the billed price stays the biggest number, as Apple's review expects), "What changes" (`gains`, the row that was hit first), `FREE_STAYS`, questions answered by what the code does (`questions`), and one pinned button naming the plan with that plan's renewal terms under it. The full Free/Pro table is folded. Prices, savings and any free week still come only from the store product. Store reviews are left out until there are five real ones to quote, never written by us; the day-5 "we'll remind you" for a free week is not built (offer a free week only once it is). Classic's `PaywallModal` is untouched.
 - Logging food, the two screens between the page and the amount sheet (2026-12-10, "The Hub and the Old Seams"): in the new design, on a phone, **search first** (`track/FoodFind.jsx`: the box focused at the top; Barcode, Photo and Saved meals as three buttons; recent foods until you type, then results) and a **short form** (`track/FoodForm.jsx`: what it is, how much, calories, protein; the rest behind "More nutrients"; no meal chips, the row is saved under the meal the time of day suggests). `NutritionSection` takes them as `findView` / `formView`. The logic is shared with classic's `FoodSearch` and `FoodLogSheet`, which now run on the same hooks (`hooks/useFoodFinder.js`, `hooks/useFoodForm.js`); change a source or a write there and both designs follow. Desktop keeps `LogFoodPanel`.
 - Rewards (2026-12-10, mockup "The Hub and the Old Seams", Rewards A): in the new design Track › Rewards is `design/console/sweep/Rewards.jsx`, handed to classic's `ShopSection` through its `view` prop (the section keeps every write: `markBought`, the price checks, delete with Undo, the add/edit/category modals). The balance leads; then what you can get now (one tap, "Get"), what you are saving for (how many coins to go, a meter), bought folded with Put back. Priority is the order inside each group, not a filter; chips are the categories with something wanted; search and an order appear at 12 wanted items (`lib/shop/rewards.js`). Getting something is the moment: the balance counts down, the row leaves, and the notice reads "X is yours" (`notice.js`). Not carried over from classic: bulk select and drag between categories. Classic is untouched.
 - Sign-in on a phone (2026-12-08, mockup "Sign-in on a Phone", options A + C and animation 1): every signed-out visitor at phone width gets `components/auth/PhoneSignIn` (its own stylesheet, no theme or design tokens: it is drawn before either is known). Brand first: the logo and one line on cream, then Google, Apple and email, with email as a second step in a sheet. Welcome back: once the phone has signed in, the one way it used last time, and "Use another way". Desktop keeps `AuthScreen` (and `ConsoleAuth` behind the launch flip). All flows live in `hooks/useAuthForm.js`, shared with `ConsoleAuth`; classic's `AuthScreen` still has its own copy. `lib/auth/signInMoment.js` keeps two things in localStorage, both only a method name: the button tapped (`vb_signin_try`, promoted when a session arrives, so a redirect sign-in can be told from a returning visit) and the way in last time (`vb_last_signin`). A fresh sign-in on a phone plays `components/auth/SignInMoment` (the logo building itself, then opening into the app): it covers the screen while Board loads and opens when Board calls `onReady`, or after 3.6 s. It vetoes classic's boot for that arrival (`lib/boot/veto.js`), and does not play under reduced motion.
@@ -86,6 +95,41 @@ under "Onboarding". If it should, update the onboarding in the same PR.
   never in the onboarding.
 - Copy follows the house voice: plain, short, no claims the code doesn't
   back (check that a "counts toward your rating" line is true first).
+
+**The climb has its own first evening (owner, 2026-12-30).** "A new account
+ticks one thing it has already done, in place of October's tour. It hides
+the rating's number for the first seven days, and drops the two example
+trackers." Classic and the console keep October's (`Onboarding.jsx` and the
+Getting started card), so a change to a pick is a change in BOTH:
+- **The evening** (`design/climb/first/FirstEvening.jsx`, rules in
+  `lib/onboarding/firstWeek.js`): the same `PICKS`, then "What have you
+  already done today?", one tap, and it is a real tracker, ticked
+  (`tickThing`, on `lib/trackers/tick.js`). Which page it is on is read from
+  the state (`eveningAt`), so a refresh or a second tab lands right. The
+  picks and the end go through `setPicks` / `finishOverlay` as before, so
+  the menu (`areas.js`) follows them the same way. A pick's own first thing
+  is no longer a stop: it waits on the Hub under "What's next" (`toSetUp`).
+- **The first week** (`FirstWeek.jsx`, `firstWeek(S, today)`): seven steps
+  from the day the account was made, a quiet day is a flat step, and day
+  eight is the ordinary week with nothing written. `comingUp` only promises
+  what `tick.js` and `lib/visions` really pay; change a rule there and check
+  its lines.
+- **One new key, `S.onboarding.day1`** ('YYYY-MM-DD'), written once by that
+  evening. It starts the week and marks who came in that way.
+- **The example trackers are hidden, never removed**
+  (`lib/trackers/examples.js` `withoutExamples`, a view App hands the climb;
+  writes still go to S): only for an account with `day1`, and only while an
+  example is exactly as seeded and nothing has ever used it. Deleting them
+  could lose a tick made on another device (the test shows it).
+- **The rating's number** waits for the same seven days
+  (`lib/ratings/quietWeek.js` `ratingIsQuiet`): your own, in the climb only.
+- **Replay** (Settings) is a rehearsal in the climb: `S.tutorialCompleted`
+  is `false` there and missing on a new account, which is how the two are
+  told apart, so never seed that key. It runs on a copy (`rehearsalOf`) and
+  writes its end, plus the picks for an account whose menu follows them.
+- A new pick also needs a `STARTERS` entry (something to tick, six words or
+  fewer), a `SETUP` line, a drawing in `PickPics.jsx` and a `LINE` in
+  `FirstEvening.jsx`; `firstWeek.test.mjs` fails without the first two.
 
 ## Direction: fewer tabs, one clear purpose (owner, restated 2026-11-23)
 The owner's standing goal for the product, above any single feature:
@@ -137,6 +181,58 @@ against it.
 - The wider purpose statement (the OVR rating as the spine) is still a
   candidate, not a decision.
 
+## The rating's rules (owner, 2026-12-30)
+Three numbers named after the three tabs: **Track, Health, Social**. The
+stored ids stay `brain`, `fitness`, `social` (`lib/ratings/names.js` is
+the one place an id becomes a word). One line says it: use a tab on a day
+and its number goes up. `docs/RANKING_SYSTEM.md` is the reference.
+- `src/lib/ratings/rules.js` is the only copy of the rules: the app runs
+  it on `S`, `netlify/lib/recompute.js` runs the same file on what the
+  SQL function `rating_facts` hands it. Change a rule there and nowhere
+  else; the SQL decides nothing.
+- **The server holds the switch.** `supabase/wipe_guard_2026_12.sql` and
+  `supabase/rating_climb_2026_12.sql` were run on 2027-01-01, the day this
+  deployed. Without them `S.ratingClimb` is null and the old rules
+  (`derive.js`) answer on both sides. `FORMULA_EPOCH_ISO` must be the day
+  any later change to the rules deploys.
+- Nothing decays, everything counts from the last prestige, and nobody's
+  number fell on the day it changed. Honours and self-checks no longer
+  feed it. Finance still reads 1 (below).
+- **A day is judged by what was asked that day.** Changing a tracker's
+  target or auto-fill keeps the old one on `tracker.earlier`; removing one
+  leaves a nameless record in `S.removedTrackers` (`lib/trackers/past.js`).
+  Every place that edits or removes a tracker goes through `editTracker`,
+  `withRule` and `removeTracker`; a day saved from a form goes through
+  `saveDay`, which keeps the ticks the form doesn't show.
+- Everything a person's own state makes the server do is capped in
+  `rules.js`: one account must never be able to stall the nightly job.
+
+## The climb: the third design (owner, 2026-12-30)
+Chosen from mock-ups (https://claude.ai/artifact/QwXp6e8astGi23sDDptnEf,
+which also holds the design's source for the pages not built yet, in
+`source/`). `src/design/climb/README.md` has its rules; read it first.
+- **Three designs live side by side** (`S.design`: `classic`, `console`,
+  `climb`), and only the owner can switch (Settings › Appearance). The
+  owner: "dont delete the current design when implementing the new one.
+  allow me to toggle". So never edit `design/console/` for the climb.
+- `CLIMB_FROM` in `lib/design/design.js` opens it to accounts created
+  from that moment. It is null: setting it starts the friends' test, and
+  that is the owner's call. So is `on` in `lib/billing/priceTest.js`
+  (£4.99 a month or £29.99 a year, a question only, no payment).
+- **Order agreed:** the Hub, looks, the rating and the first evening
+  (built), then the friends' test, then Calendar, Goals, Rewards, Food,
+  Vitals, Habits, People, League, Honours, the moments, sign-in and "Your
+  climb" (this month free, the year free to look at, saving and printing
+  it with Pro). Until a page is drawn it is the console's, dyed by
+  `climb/pages.css`; when it is, its part of that file goes.
+- Agreed with it, for those pages: a day that has not happened cannot be
+  ticked, reporting someone in a group is one link under the list, no
+  confetti for a reward, an honour's medal has the second colour on top.
+- **A background picture per page** (all designs): `lib/backgrounds/
+  pages.js`. A page shows its own picture, else its route's. New pictures
+  are squeezed to about 120 kB, 1.5 MB in all; saved ones are never
+  touched again.
+
 ## The smaller app (decided 2026-11-12)
 Accounts created from `SMALLER_APP_FROM` (`lib/account/cohort.js`) get
 two things; every earlier account is left exactly as it was.
@@ -153,7 +249,8 @@ two things; every earlier account is left exactly as it was.
   "Show me everything" in the onboarding means everything.
 - Not done yet, on purpose: the seeded Gym and Protein trackers and the
   running goals still arrive for everyone (the money examples stopped
-  on 2026-12-10, see Money below; existing accounts keep theirs). Diet
+  on 2026-12-10, see Money below; existing accounts keep theirs). The climb
+  hides the two trackers until one is used (Onboarding, above). Diet
   and Vitals tabs inside Track are not scoped either.
 
 ## Startup / store readiness

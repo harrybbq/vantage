@@ -13,17 +13,18 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../Icon';
-import { supabase } from '../../lib/supabase';
 import {
   EMPTY_RECIPE, MEAL_TYPES, PLATFORM_LABEL, RECIPE_TAGS,
   batchTotals, filterItems, isPortrait, parseVideoUrl, servingToLogRow,
   shareOfTarget, tagCounts, videoThumb, linkedVideos, linkedRecipes, linkVideo, unlinkVideo, applyRead,
   pendingRecipes, addOfferedRecipes,
 } from '../../lib/diet/meals';
+import { logFoodEntry } from '../../lib/diet/quickLog';
 import { RECIPE_LOG } from '../../data/recipeLog';
 import { readVideoRecipe } from '../../lib/diet/videoRecipe';
 import { parseLine } from '../../lib/diet/ingredients';
 import { deleteRecipeImage, signedUrls, uploadRecipeImage } from '../../lib/diet/recipeImages';
+import { UpgOverlay } from './UpgSheet';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -253,6 +254,7 @@ function RecipeSheet({ recipe, userId, targets, videos, update, autoRead, imageU
   const num = (k, v) => onChange({ [k]: Math.max(0, parseFloat(v) || 0), ...(['kcal', 'protein', 'carbs', 'fat'].includes(k) ? { macrosEstimated: false } : {}) });
 
   return (
+    <UpgOverlay>
     <div className="modal-overlay open" onClick={onClose} role="presentation">
       <div className="modal upg-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="upg-day-head">
@@ -348,6 +350,7 @@ function RecipeSheet({ recipe, userId, targets, videos, update, autoRead, imageU
         </div>
       </div>
     </div>
+    </UpgOverlay>
   );
 }
 
@@ -533,9 +536,9 @@ function VideoRead({ v, recipe, busy, error, onRead, onChange }) {
 /**
  * Log a serving into the real food log.
  *
- * Writes a nutrition_log row directly, the same table and shape
- * FoodLogSheet uses — so it lands in Track, counts toward the daily
- * summary, and feeds the Body Goal projection through actual intake.
+ * Through logFoodEntry like every other surface: the row, then that day's
+ * summary. So it lands in Track, counts toward the day (Health counts food
+ * days from the summary), and feeds the Body Goal projection.
  * A recipe whose macros only decorate a card would be pointless.
  */
 function LogServing({ recipe, userId }) {
@@ -548,8 +551,7 @@ function LogServing({ recipe, userId }) {
     if (!userId) return;
     setState('saving'); setMsg('');
     const row = servingToLogRow(recipe, { userId, logDate: today(), mealType: meal, servings });
-    const { error } = await supabase.from('nutrition_log').insert(row);
-    if (error) { setState('error'); setMsg(error.message || 'Couldn’t log that.'); return; }
+    try { await logFoodEntry(userId, row); } catch (e) { setState('error'); setMsg(e?.message || 'Couldn’t log that.'); return; }
     setState('done');
     setTimeout(() => setState('idle'), 2200);
   }

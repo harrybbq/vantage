@@ -9,9 +9,8 @@ import { safetyErrorKind } from '../moderation/notices.js';
  * Friends data layer — every Supabase call from the social feature
  * goes through here. Two reasons to keep it concentrated:
  *
- *   1. The error-mapping logic for the friend-cap trigger is in
- *      one place (Postgres raises a generic exception; we want a
- *      friendly client-facing string).
+ *   1. The error mapping is in one place (Postgres raises a generic
+ *      exception; we want a friendly client-facing string).
  *   2. Sprint 4+ may want to swap individual calls for an Edge
  *      Function (e.g. server-side notifications when a request is
  *      accepted) without touching the components.
@@ -21,11 +20,6 @@ import { safetyErrorKind } from '../moderation/notices.js';
  * real auth check; the parameter is just so the queries are
  * explicit and grep-friendly.
  */
-
-// MUST match the trigger value in supabase/social_schema.sql.
-// Bumping one without the other lies to the user about what they
-// can do — a check-list note in the migration README catches it.
-export const FREE_FRIEND_CAP = 5;
 
 // Presence threshold — a friend whose last_active_at is within this
 // window is "online". The heartbeat in usePublishProfile fires every
@@ -75,11 +69,10 @@ function friendlyError(err, fallback = 'Something went wrong.') {
   const safety = safetyErrorKind(err);
   if (safety === 'suspended') return 'Your account is suspended, so friend requests are paused.';
   if (safety === 'peer-suspended') return 'This account is suspended, so the request can\'t be accepted right now.';
-  if (/Friend limit reached/i.test(msg)) {
-    return 'Friend limit reached — upgrade to Pro for unlimited friends.';
-  }
-  if (/free-tier friend cap/i.test(msg)) {
-    return 'They\'ve reached their friend limit. Ask them to upgrade or remove an old friend.';
+  // The old five-friend limit. It is gone (2026-12-30), but the database
+  // keeps refusing until supabase/friends_uncapped_2026_12.sql is run.
+  if (/Friend limit reached|free-tier friend cap/i.test(msg)) {
+    return 'Free accounts can have five friends for now. That limit is on its way out.';
   }
   if (/duplicate key/i.test(msg) && /friendships/i.test(msg)) {
     return 'A request between you two already exists.';
@@ -202,8 +195,7 @@ export async function getFriendPublicStats(friendId) {
  *  list view doesn't need a second round-trip per friend. */
 export async function listAcceptedFriends(userId) {
   // Two queries because Supabase joins through FKs require explicit
-  // alias hints; this is simpler and the cardinality is small (≤5
-  // for free, modest for Pro).
+  // alias hints; this is simpler and the cardinality is small.
   const { data: edges, error } = await supabase
     .from('friendships')
     .select('requester_id, addressee_id, accepted_at')

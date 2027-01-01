@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { backdropClose } from '../../utils/backdropClose';
 import {
-  AUTO_SOURCES, pickableSources, ruleFor, sourceHasData, proposeAutoLogs, BACKFILL_DAYS, sourceWords,
+  AUTO_SOURCES, pickableSources, ruleFor, setAutoRule, sourceHasData, proposeAutoLogs, BACKFILL_DAYS, sourceWords,
 } from '../../lib/trackers/autoLog';
 import { recoveryProvider } from '../../lib/vitals/recoverySource';
 
@@ -61,18 +61,10 @@ export default function AutoFillModal({ tracker, S, update, onClose, owner = fal
     : 0;
 
   function save() {
-    update(prev => ({
-      ...prev,
-      trackers: (prev.trackers || []).map(t => {
-        if (t.id !== tracker.id) return t;
-        // Removing a rule remembers that it was removed, so a steps rule
-        // attached automatically (applyStepRules) never comes back.
-        if (!sourceId) { const { auto, ...rest } = t; return { ...rest, autoOff: true }; }
-        const n = parseFloat(threshold);
-        const { autoOff, ...rest } = t;
-        return { ...rest, auto: { source: sourceId, threshold: Number.isFinite(n) ? n : null } };
-      }),
-    }));
+    // Removing a rule remembers that it was removed, so a steps rule
+    // attached automatically (applyStepRules) never comes back.
+    const n = parseFloat(threshold);
+    update(prev => setAutoRule(prev, tracker.id, sourceId ? { source: sourceId, threshold: Number.isFinite(n) ? n : null } : null));
     onClose();
   }
 

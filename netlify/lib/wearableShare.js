@@ -65,9 +65,25 @@ function phoneSteps(state, day) {
   return best;
 }
 
-/** ruleFor(tracker).threshold for the steps source (autoLog.js). */
-function stepsThreshold(tracker) {
-  const cfg = tracker && tracker.auto;
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** fillRuleOn and removedTrackers in src/lib/trackers/past.js. */
+function fillRuleOn(t, day, source) {
+  const past = (Array.isArray(t.earlier) ? t.earlier : []).filter(e => isObj(e) && typeof e.to === 'string' && isObj(e.auto) && e.auto.source === source);
+  const then = past.find(e => day <= e.to);
+  if (then) return then.auto;
+  if (isObj(t.auto) && t.auto.source === source) return t.auto;
+  return past.length ? past[past.length - 1].auto : null;
+}
+function removedTrackers(state) {
+  const gone = isObj(state.removedTrackers) ? state.removedTrackers : {};
+  const here = new Set((Array.isArray(state.trackers) ? state.trackers : []).filter(t => isObj(t) && (typeof t.id === 'string' || typeof t.id === 'number')).map(t => String(t.id)));
+  return Object.keys(gone).filter(id => isObj(gone[id]) && !here.has(id)).map(id => ({ ...gone[id], id }));
+}
+
+/** ruleFor(tracker).threshold for the steps source (autoLog.js), by the bar that ticked the day. */
+function stepsThreshold(tracker, day) {
+  const cfg = fillRuleOn(tracker, day, 'steps') || tracker.auto;
   if (!cfg || cfg.source !== 'steps') return STEPS_DEFAULT_THRESHOLD;
   const raw = cfg.threshold;
   if (raw == null || raw === '') return STEPS_DEFAULT_THRESHOLD;
@@ -76,7 +92,7 @@ function stepsThreshold(tracker) {
 }
 
 /** cellFromBand in src/lib/coach/wearableProvenance.js. */
-function cellFromBand(state, day, tracker) {
+function cellFromBand(state, day, tracker, phoneCount = () => phoneSteps(state, day)) {
   if (!tracker) return false;
   const auto = state.logsAuto && state.logsAuto[day] ? state.logsAuto[day][tracker.id] : undefined;
   if (!auto || auto === MANUAL) return false;
@@ -85,9 +101,9 @@ function cellFromBand(state, day, tracker) {
   if (value === undefined || value === null || value === false) return false;
   if (BAND_ONLY_SOURCES.has(auto)) return true;
   if (auto === 'steps') {
-    const phone = phoneSteps(state, day);
+    const phone = phoneCount();
     if (phone == null) return true;
-    if (tracker.type === 'boolean') return !(phone >= stepsThreshold(tracker));
+    if (tracker.type === 'boolean') return !(phone >= stepsThreshold(tracker, day));
     return !(phone >= Number(value));
   }
   if (auto === 'sleep') return rowTouchedByBand(state, day);
@@ -131,23 +147,25 @@ function shareableState(state) {
   const aIn = state.logsAuto && typeof state.logsAuto === 'object' ? state.logsAuto : null;
   const lIn = state.logs && typeof state.logs === 'object' ? state.logs : {};
   if (aIn) {
-    const trackers = new Map((Array.isArray(state.trackers) ? state.trackers : []).filter(Boolean).map(t => [t.id, t]));
+    const trackers = new Map([...(Array.isArray(state.trackers) ? state.trackers : []).filter(Boolean), ...removedTrackers(state)].map(t => [t.id, t]));
     for (const day of Object.keys(aIn)) {
       const marks = aIn[day];
       if (!marks || typeof marks !== 'object') continue;
+      // Which cells go first, then one copy of the day without them (strip.js says why).
+      let phone;
+      const phoneCount = () => (phone === undefined ? (phone = phoneSteps(state, day)) : phone);
+      const gone = new Set();
       for (const id of Object.keys(marks)) {
         const src = marks[id];
-        if (!src || src === MANUAL) continue;
-        if (!cellFromBand(state, day, trackers.get(id) || { id })) continue;
-        logs = logs || { ...lIn };
-        logsAuto = logsAuto || { ...aIn };
-        const cell = { ...(logs[day] || {}) };
-        delete cell[id];
-        if (Object.keys(cell).length) logs[day] = cell; else delete logs[day];
-        const mark = { ...(logsAuto[day] || {}) };
-        delete mark[id];
-        if (Object.keys(mark).length) logsAuto[day] = mark; else delete logsAuto[day];
+        if (src && src !== MANUAL && cellFromBand(state, day, trackers.get(id) || { id }, phoneCount)) gone.add(id);
       }
+      if (!gone.size) continue;
+      const without = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !gone.has(id)));
+      logs = logs || { ...lIn };
+      logsAuto = logsAuto || { ...aIn };
+      const cell = without(lIn[day]), mark = without(marks);
+      if (Object.keys(cell).length) logs[day] = cell; else delete logs[day];
+      if (Object.keys(mark).length) logsAuto[day] = mark; else delete logsAuto[day];
     }
   }
 

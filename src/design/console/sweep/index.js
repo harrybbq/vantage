@@ -17,6 +17,7 @@
  *
  * Overlays (receive the SAME props as the classic component they replace):
  *   ConsolePaywall       PaywallModal's props: { openId, onClose, onManage, onShowToast, onOpenLegal }
+ *   ConsoleHonours       VisionsModal's: { S, onClose }, mounted only while it is open
  *   ConsoleAuth          AuthScreen's props: { onOpenLegal, webInviteOnly }
  *
  * ConsoleAuth renders before there is any state, so it only shows once the
@@ -31,5 +32,6 @@ export const ConsoleAchievements = lazy(() => import('./ConsoleAchievements'));
 export const ConsoleShop = lazy(() => import('./ConsoleShop'));
 export const ConsoleLeaderboard = lazy(() => import('./ConsoleLeaderboard'));
 export const ConsoleFriends = lazy(() => import('./ConsoleFriends'));
+export const ConsoleHonours = lazy(() => import('./HonoursCase'));
 export const ConsolePaywall = lazy(() => import('./ConsolePaywall'));
 export const ConsoleAuth = lazy(() => import('./ConsoleAuth'));

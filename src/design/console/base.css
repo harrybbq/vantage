@@ -324,6 +324,10 @@ html[data-design="console"] .cx-wf-body { flex: 1 1 auto; min-width: 0; min-heig
 /* ── Sheet: bottom sheet < 1024 px, right drawer ≥ 1024 px ──
    Portalled to <body>, which is still under html[data-design]. */
 html[data-design="console"] .cx-sheet-root { position: fixed; inset: 0; z-index: 2000; display: flex; }
+/* One floor (index.css): while a sheet is open, the classic forms and the
+   conversation stand on the sheets' floor, so whichever opened last is on top:
+   Report over a friend's card, a question over the form that asked it. */
+html[data-design="console"] body:has(> .cx-sheet-root) :is(.modal-overlay:not(.consent-overlay), .msg-overlay, .dm-screen) { z-index: 2000; }
 html[data-design="console"] .cx-sheet-root.is-bottom {
   align-items: flex-end;
   justify-content: center;
@@ -415,3 +419,9 @@ html[data-design="console"] .cx-sheet-foot > * { flex: 1 1 auto; }
 html[data-design="console"] .cx-ask .cx-ask-body { margin: 0 0 var(--cx-sp-8); font-size: var(--cx-fs-15); line-height: var(--cx-lh-15); color: var(--cx-mid); max-width: 52ch; }
 html[data-design="console"] .cx-ask .cx-ask-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cx-sp-8); margin-top: var(--cx-sp-12); }
 html[data-design="console"] .cx-ask .cx-ask-buttons .cx-btn { width: 100%; }
+
+/* A workout running on a phone keeps a bar over the tab bar: a strip that
+   offers Undo stands on top of it, or it could not be pressed. */
+@media (max-width: 768px) {
+  html[data-design="console"][data-lifts-mini="bar"] :is(.cx-fd-undo, .cx-gl-undo, .cx-ht-bar) { bottom: calc(var(--cx-shell-tab-h) + var(--cx-shell-tab-pad) + var(--cx-bar-h, 0px) + 76px) !important; }
+}

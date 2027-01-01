@@ -1,5 +1,5 @@
 /**
- * Settings → Appearance → "Design": Classic / New (preview).
+ * Settings → Appearance → "Design": Classic / Console / The climb.
  *
  * Owner-only while the redesign is in progress. Two gates, as every owner
  * surface: SettingsSection imports this lazily behind
@@ -17,12 +17,13 @@
  */
 import { useRef } from 'react';
 import { useIsOwner } from '../hooks/useIsOwner';
-import { withDesign, resolveDesign } from '../lib/design/design';
+import { withDesign, resolveDesign, DESIGN_PICKED_EVENT } from '../lib/design/design';
 import SettingsGroup from '../components/settings/SettingsGroup';
 
 const OPTIONS = [
   { value: 'classic', label: 'Classic' },
-  { value: 'console', label: 'New (preview)' },
+  { value: 'console', label: 'Console' },
+  { value: 'climb', label: 'The climb (new)' },
 ];
 
 export default function DesignSwitch({ S, update, userId }) {
@@ -30,7 +31,10 @@ export default function DesignSwitch({ S, update, userId }) {
   const refs = useRef([]);
   if (!isOwner) return null;
   const current = resolveDesign(S, { allowConsole: true });
-  const pick = value => update(prev => withDesign(prev, value));
+  const pick = value => {
+    window.dispatchEvent(new Event(DESIGN_PICKED_EVENT));   // Settings reopens on this tab in the design picked
+    update(prev => withDesign(prev, value));
+  };
   const onKeyDown = (e, i) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
@@ -41,14 +45,14 @@ export default function DesignSwitch({ S, update, userId }) {
   return (
     <SettingsGroup
       title="Design"
-      desc="Owner preview. Classic is the app as it is today; New is the console redesign while it's being built. Only the look changes, and you can switch back at any time."
+      desc="Only you can see this. Classic is the app before October, Console is the design since then, and The climb is the new one while it's being built. Only the look changes, and you can switch back at any time."
     >
       <div
         role="radiogroup"
         aria-label="Design"
         data-testid="design-switch"
         style={{
-          display: 'inline-flex', gap: 2, padding: 3, maxWidth: '100%', boxSizing: 'border-box',
+          display: 'inline-flex', flexWrap: 'wrap', gap: 2, padding: 3, maxWidth: '100%', boxSizing: 'border-box',
           borderRadius: 9, border: '1px solid var(--border)', background: 'var(--card, rgba(255,255,255,0.04))',
         }}
       >

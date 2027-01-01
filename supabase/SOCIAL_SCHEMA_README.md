@@ -20,7 +20,7 @@ re-created so a re-run reflects edits to the policy bodies.
 | `profiles` | `alter table … add column` for `handle`, `display_name`, `avatar_url`, `level`, `is_searchable`, `last_active_at`. **Existing rows keep their tier**. |
 | `profiles` RLS | Replaces the `own read` policy with `visible read` (self / searchable / friend). Adds `self update` so the client can write the social columns. **Tier remains untouchable from the client.** |
 | `friendships` | New table. Status flow: `pending` → `accepted`. Decline / unfriend = delete row. |
-| `friendships` triggers | Friend cap: `tier='free'` → 5 accepted friends, `pro`/`lifetime` → unlimited. Fires on insert AND update. |
+| `friendships` triggers | Friend cap (5 on Free). **Removed for everyone on 2026-12-30**: run `friends_uncapped_2026_12.sql` after this file. |
 | `public_stats` | New table. Per-user activity payload (heatmap days, streak, recent wins). Friends-only read. |
 | `blocks` | New table. Terminal block prevents new friendship rows in either direction. |
 | `reports` | New table. Insert-only moderation queue. |
@@ -32,21 +32,15 @@ re-created so a re-run reflects edits to the policy bodies.
 - **Does not seed handles**. Users claim handles lazily via the in-app modal. Existing accounts with no handle simply can't be searched until they claim one.
 - **Does not create indexes on `public_stats`**. The table is keyed by `user_id` (PK) — every common query is by user_id and that's covered.
 
-## Friend cap mechanics
+## The friend cap is gone
 
-The cap is enforced two ways:
-
-- **Server-side trigger** — checks both parties' tier on insert and
-  update. A free user at 5 accepted friends cannot have a 6th accepted
-  in either direction. The error message surfaces in the Postgres
-  error which the client maps to a friendly "limit reached / upgrade"
-  message.
-- **Client-side** — `useFriends` reads the count and gates the "Add"
-  button at 5 for free users, with a Pro upsell.
-
-If you change the cap (e.g. raise to 10 to test), update **both** the
-trigger in this file AND the constant in `src/lib/friends/queries.js`
-(`FREE_FRIEND_CAP`).
+Free accounts used to stop at five accepted friends, checked here by two
+triggers and in the client. Since 2026-12-30 friends are free for everyone:
+the client has no limit, and `friends_uncapped_2026_12.sql` takes the two
+triggers off. Until it is run the database still refuses a sixth friend, and
+the client says the server is catching up (`friendlyError` in
+`src/lib/friends/queries.js`). The throttle, blocks, suspension and reports
+are separate and unchanged.
 
 ## Rolling back
 
@@ -79,14 +73,3 @@ Be aware that `drop table` cascades to foreign key references; in
 particular `friendships` references `auth.users(id)` and dropping it
 also drops every friendship row. Take a backup before rolling back in
 production.
-
-## Testing the cap locally
-
-```sql
--- Make a fake free user hit the cap
-update profiles set tier = 'free' where id = '<user-uuid>';
--- Insert 5 accepted rows manually
-insert into friendships (requester_id, addressee_id, status, accepted_at)
-  values ('<user-uuid>', gen_random_uuid(), 'accepted', now());
--- 6th should raise: "Friend limit reached for this account (Free tier: 5 friends)."
-```

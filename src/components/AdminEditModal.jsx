@@ -3,7 +3,7 @@
  *
  * Right-clicking the OVR hero or the coin chip opens this with one of:
  *   target = 'rating'  → edit prestige (0-99), OVR (1-99), and the
- *                        four category ratings (1-99). Writes the
+ *                        three numbers (1-99). Writes the
  *                        canonical profiles columns AND mirrors into
  *                        S.ratings / S.prestige so the UI updates now.
  *   target = 'coins'   → edit S.coins (clamps ≥ 0).
@@ -19,9 +19,10 @@ import { supabase } from '../lib/supabase';
 import { apiUrl } from '../lib/authFetch';
 import { PRESTIGE_MAX } from '../lib/ratings/prestige';
 import { backdropClose } from '../utils/backdropClose';
+import { RATING_IDS, ratingName } from '../lib/ratings/names';
+import Overlay from './ui/Overlay';
 
-// Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
-const CATEGORIES = ['brain', 'fitness', 'social'];
+const CATEGORIES = RATING_IDS;
 
 export default function AdminEditModal({ open, target, userId, S, update, onClose }) {
   const isRating = target === 'rating';
@@ -114,6 +115,7 @@ export default function AdminEditModal({ open, target, userId, S, update, onClos
   }
 
   return (
+    <Overlay>
     <div className="modal-overlay open" {...backdropClose(() => onClose())}>
       <div className="modal" style={{ maxWidth: 420 }}>
         <div style={{
@@ -148,7 +150,7 @@ export default function AdminEditModal({ open, target, userId, S, update, onClos
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               {CATEGORIES.map(c => (
                 <div key={c} className="fg" style={{ marginBottom: 0 }}>
-                  <label style={{ textTransform: 'capitalize' }}>{c}</label>
+                  <label>{ratingName(c)}</label>
                   <input type="number" min="1" max="99" value={form[c]}
                     onChange={e => setForm(f => ({ ...f, [c]: e.target.value }))} />
                 </div>
@@ -170,5 +172,6 @@ export default function AdminEditModal({ open, target, userId, S, update, onClos
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { planPotCompletion, completePot, undoCompletePot, livePots } from './completePot.js';
 import { balanceNow } from './interest.js';
 import { potsNow } from './pots.js';
+import { completeLinked, enterBalance, landPots } from './entries.js';
+import { addContribution } from './contribute.js';
+import { goalDays } from '../ratings/rules.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -109,6 +112,26 @@ const base = () => ({
   const next = completePot(S, 'hol', T);
   eq(next.savingsAccounts, S.savingsAccounts.map(a => a), 'no money, no withdrawals');
   ok(next.savings[1].completedAt === T, 'but it is complete');
+}
+
+// ── A goal finished by its pot is dated, like one ticked by hand ──
+// Without a date it paid its coins and earned the rating nothing.
+{
+  const day = new Date(T).toISOString().slice(0, 10), old = { id: 'done', completed: true, coins: 5 };
+  const S = { ...base(), coins: 1, achievements: [{ id: 'g', name: 'Car', coins: 10, completed: false, createdAt: T - 30 * 86_400_000 }, old] };
+  S.savings[0].achievementId = 'g'; S.savingsAccounts[1].balance = 500;      // 4,500 of 5,000
+  const earns = s => goalDays(s, { first: day, last: day });
+
+  const byAccount = (() => { const next = enterBalance(S, 'easy', 1000, T); return landPots(S, next, T); })();
+  eq([byAccount.achievements[0].completed, byAccount.achievements[0].completedAt, byAccount.coins], [true, T, 11], 'filled by what its accounts hold');
+  eq(earns(byAccount), [day], 'and the rating has a day for it');
+
+  const plain = { ...S, savings: S.savings.map(g => ({ ...g, payFrom: undefined })), savingsAccounts: [] };
+  const t0 = Date.now(), byHand = addContribution(plain, 'car', { id: 'c2', amount: 10 }).achievements[0];
+  ok(byHand.completed && byHand.completedAt >= t0 && byHand.completedAt <= Date.now(), 'filled by hand');
+
+  eq(byAccount.achievements[1], old, 'a goal finished before this keeps exactly what it had: no date is made up for it');
+  ok(completeLinked({ achievements: [old], coins: 0 }, 'done', T).achievements[0] === old, 'even when its own pot fills again');
 }
 
 console.log(`complete pot: ${n} assertions passed`);

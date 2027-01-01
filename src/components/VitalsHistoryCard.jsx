@@ -336,7 +336,7 @@ function WhoopPanel({ S, update, canConnect = true }) {
             <button type="button" className="vitals-ah-btn" disabled={busy} onClick={() => syncNow(7)}>
               {busy ? 'Syncing…' : 'Sync WHOOP'}
             </button>
-            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" disabled={busy} onClick={() => syncNow(30)}>30d</button>
+            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" disabled={busy} onClick={() => syncNow(30)}>Sync 30 days</button>
             {/* When WHOOP has told us the authorisation is spent, retrying
                 does the same thing forever. Reconnecting is the only move
                 that helps, so offer it here rather than making the user
@@ -344,7 +344,7 @@ function WhoopPanel({ S, update, canConnect = true }) {
             {lastError?.reconnect && canConnect && (
               <button type="button" className="vitals-ah-btn" disabled={busy} onClick={connect}>Reconnect WHOOP</button>
             )}
-            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" disabled={busy} onClick={disconnect}>Disconnect</button>
+            <button type="button" className="vitals-ah-btn vitals-ah-btn-danger" disabled={busy} onClick={disconnect}>Disconnect WHOOP</button>
           </>
         )}
         <span className={'vitals-ah-hint' + (lastError ? ' is-error' : '')}>
@@ -507,11 +507,11 @@ function OuraPanel({ S, update, canConnect = true }) {
             <button type="button" className="vitals-ah-btn" disabled={busy} onClick={() => syncNow(7)}>
               {busy ? 'Syncing…' : 'Sync Oura'}
             </button>
-            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" disabled={busy} onClick={() => syncNow(30)}>30d</button>
+            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" disabled={busy} onClick={() => syncNow(30)}>Sync 30 days</button>
             {ouraError?.reconnect && canConnect && (
               <button type="button" className="vitals-ah-btn" disabled={busy} onClick={connect}>Reconnect Oura</button>
             )}
-            <button type="button" className="vitals-ah-btn vitals-ah-btn-alt" disabled={busy} onClick={disconnect}>Disconnect</button>
+            <button type="button" className="vitals-ah-btn vitals-ah-btn-danger" disabled={busy} onClick={disconnect}>Disconnect Oura</button>
           </>
         )}
         <span className={'vitals-ah-hint' + (ouraError ? ' is-error' : '')}>

@@ -43,7 +43,7 @@
  *     and share — the main thing standing in for colour on the ring
  *   · tapping an arc opens its breakdown, which names it too, so touch
  *     (where there is no hover) still has a way through
- *   · the legend always shows all four with name, share and score
+ *   · the legend always shows every one with name, share and score
  *   · 2px of surface between every arc
  *
  * Colour groups the ring; the words identify it. That doubles as the
@@ -51,28 +51,42 @@
  * dark panel, both under the 3:1 line.
  */
 
+import { NUMBER_FULL, WEIGHTS, pointsFor } from './rules.js';
+
 export const RATING_COLOURS = {
   light: { brain: '#c6af4e', finance: '#b7684c', fitness: '#a71756', social: '#742b7f' },
   dark:  { brain: '#aa932e', finance: '#b9694d', fitness: '#be3368', social: '#863c91' },
 };
 
 /**
- * Share of the donut each pillar takes: its rating over the sum of all
- * four. Note this is a different question from the OVR, which is their
- * MEAN — the donut answers "where is my rating coming from", not "how
- * high is it". Four equal pillars give four equal quarters whether they
- * are all 5 or all 90.
+ * How much of your rating each number is: the donut and the percentages
+ * beside it. Worked out the way the rating is (rules.js ovrPoints), or the
+ * page would contradict its own explanation: each number back to the points
+ * behind it, then the best counted in full, the next at half and the last at
+ * about a third. Dividing by the plain total said "53% of your rating" of a
+ * number that was 74% of it.
  *
- * @returns [{ id, value, share }] in the given category order, share 0..1.
+ * Two equal numbers are worth the same, so they share the weights of the two
+ * places they hold. `pct` is whole per cents that add up to 100 (the biggest
+ * remainders round up).
+ *
+ * @returns [{ id, value, share, pct }] in the given category order, share 0..1.
  */
 export function ratingShares(ratings, categories) {
   const vals = categories.map(c => Math.max(0, Number(ratings?.[c.id]) || 0));
-  const total = vals.reduce((a, b) => a + b, 0);
-  return categories.map((c, i) => ({
-    id: c.id,
-    value: vals[i],
-    // A brand-new account can legitimately be all zeros; an even split
-    // is the honest answer there, not four empty arcs.
-    share: total > 0 ? vals[i] / total : 1 / categories.length,
-  }));
+  const places = [...vals].sort((a, b) => b - a);
+  const worth = vals.map(v => {
+    const first = places.indexOf(v), last = places.lastIndexOf(v);
+    let w = 0;
+    for (let i = first; i <= last; i++) w += WEIGHTS[Math.min(i, WEIGHTS.length - 1)];
+    return pointsFor(v, NUMBER_FULL) * (w / (last - first + 1));
+  });
+  const total = worth.reduce((a, b) => a + b, 0);
+  // A brand-new account has nothing yet; an even split is the honest answer
+  // there, not three empty arcs.
+  const share = worth.map(w => (total > 0 ? w / total : 1 / categories.length));
+  const pct = share.map(x => Math.floor(x * 100 + 1e-9));
+  const left = 100 - pct.reduce((a, b) => a + b, 0);
+  share.map((x, i) => [x * 100 - pct[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => { pct[i] += 1; });
+  return categories.map((c, i) => ({ id: c.id, value: vals[i], share: share[i], pct: pct[i] }));
 }

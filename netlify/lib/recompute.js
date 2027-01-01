@@ -1,19 +1,30 @@
 /**
- * Shared rating recompute helper.
+ * The rating, worked out on the server: the number friends, groups and the
+ * boards see. Used by recompute-ratings, prestige-up, snapshot-ratings and
+ * get-leaderboard, so all four do exactly the same sum.
  *
- * Single source-of-truth for the SERVER side of the ratings system,
- * extracted so both:
- *   • netlify/functions/recompute-ratings.js (user-triggered POST)
- *   • netlify/lib/handlers/get-leaderboard.js  (stale-self refresh)
- * call exactly the same maths against the user's raw user_data.state.
+ * ── Two sets of rules live here (2026-12-30) ─────────────────────────
+ * THE RULES are src/lib/ratings/rules.js (Track, Health and Social), the
+ * same file the app runs. This side hands it the evidence, which the SQL
+ * function rating_facts cuts out of the database, and keeps where each
+ * climb started in profiles.rating_climb. See "The new rules" below.
  *
- * The CLIENT side (src/lib/ratings/derive.js) is the second source-of-
- * truth — drift between this file and that one = silent rating bug.
- * See docs/RANKING_SYSTEM.md for the full algorithm and constraints.
+ * THE OLD RULES (Brain, Fitness, Social: everything from "Constants" to
+ * recomputeOld) are kept on purpose, unchanged, for three things: they
+ * answer until supabase/rating_climb_2026_12.sql has been run; they say
+ * what an account's numbers were on the day it moved over, so none goes
+ * down; and they still write prestige_baseline at each prestige, so
+ * deploying the build before this one brings the old numbers back. They
+ * mirror src/lib/ratings/derive.js by hand; check:parity holds the two
+ * together. Change neither.
+ *
+ * docs/RANKING_SYSTEM.md has the rules in full.
  */
 
 const { VISION_XP } = require('./visionXp');
 const { serviceKeyHeaders } = require('./sbKeys');
+const { rulesInstalled } = require('./ratingStep');
+const { pool } = require('./pool');
 const { shareableState } = require('./wearableShare');
 
 // ── Constants (mirror derive.js) ─────────────────────────────────────────
@@ -162,11 +173,13 @@ function achievementPoints(state, category) {
 }
 
 // Mirror of src/lib/trackers/done.js: a number tracker with a daily
-// target (`dailyGoal`) is done at or above it, otherwise at any amount.
-function trackerDone(t, v) {
+// target (`dailyGoal`) is done at or above it, otherwise at any amount. A day
+// before the target was changed keeps the one it had (`earlier`).
+function trackerDone(t, v, day) {
   if (t.type === 'boolean') return !!v;
   const n = Number(v) || 0;
-  const g = Number(t.dailyGoal);
+  const was = Array.isArray(t.earlier) ? t.earlier.find(e => e && day <= e.to) : null;
+  const g = Number(was ? was.dailyGoal : t.dailyGoal);
   return g > 0 ? n >= g : n > 0;
 }
 
@@ -182,7 +195,7 @@ function trackerPoints(state, category, win) {
       const k = ymd(today - i * DAY_MS);
       if (win.min && k < win.min) break;
       const v = logs[k]?.[t.id];
-      if (trackerDone(t, v)) hits++;
+      if (trackerDone(t, v, k)) hits++;
     }
     total += (hits / TRACKER_HISTORY_DAYS) * 10;
   }
@@ -423,8 +436,9 @@ const RATING_STATE_KEYS = [
   'brainScore', 'financeScore', 'fitnessScore', 'socialScore',
   'vitalsLog', 'burnLog',
   // Read by wearableShare to tell an auto-tick from a band apart from
-  // one the user made. Small: { day: { trackerId: source } }.
-  'logsAuto',
+  // one the user made. Small: { day: { trackerId: source } }, and what is
+  // kept of a tracker that was removed (src/lib/trackers/past.js).
+  'logsAuto', 'removedTrackers',
 ];
 const RATING_STATE_SELECT = RATING_STATE_KEYS.map(k => `${k}:state->${k}`).join(',');
 
@@ -447,6 +461,56 @@ async function fetchCreatedAt(userId, { supabaseUrl, serviceKey }) {
   }
 }
 
+/* The old rules walk every day of a state for every tracker in it, and a state
+   is written by its owner, so what they are handed is cut to many times what
+   anybody has. Without this one account could keep the nightly job busy until
+   Netlify stopped it, for everybody. The new rules hold themselves to the
+   same (LIMITS in rules.js). */
+const OLD_LIMITS = { days: 4000, trackers: 200, cells: 200, burns: 100, changes: 100, list: 10_000 };
+const objects = (v, n) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object').slice(0, n) : v);
+function boundedState(state) {
+  const out = { ...state };
+  const firstKeys = (o, n) => { const k = Object.keys(o); return k.length <= n ? o : Object.fromEntries(k.slice(0, n).map(x => [x, o[x]])); };
+  for (const key of ['logs', 'logsAuto', 'vitalsLog', 'burnLog']) {
+    const all = state[key];
+    if (!all || typeof all !== 'object') continue;
+    const days = Object.keys(all).filter(d => DAY_KEY_RE.test(d)).sort().slice(-OLD_LIMITS.days);
+    out[key] = Object.fromEntries(days.map(d => [d, Array.isArray(all[d]) ? all[d].slice(0, OLD_LIMITS.burns)
+      : all[d] && typeof all[d] === 'object' ? firstKeys(all[d], OLD_LIMITS.cells) : all[d]]));
+  }
+  out.trackers = objects(state.trackers, OLD_LIMITS.trackers);
+  if (Array.isArray(out.trackers)) out.trackers = out.trackers.map(t => (Array.isArray(t.earlier) && t.earlier.length > OLD_LIMITS.changes ? { ...t, earlier: t.earlier.slice(-OLD_LIMITS.changes) } : t));
+  const gone = state.removedTrackers;
+  if (gone && typeof gone === 'object') out.removedTrackers = Object.fromEntries(Object.entries(gone).filter(([, r]) => r && typeof r === 'object').slice(-OLD_LIMITS.trackers).map(([id, r]) => [id, Array.isArray(r.earlier) ? { ...r, earlier: r.earlier.slice(-OLD_LIMITS.changes) } : r]));
+  out.achievements = objects(state.achievements, OLD_LIMITS.list);
+  out.savings = objects(state.savings, OLD_LIMITS.list);
+  for (const k of ['trackers', 'achievements', 'savings']) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
+/**
+ * What the old rules make of a state, or `otherwise` when they cannot read it.
+ * They trust its shape, and one saved wrong threw here at every try: that
+ * account could never have moved over. Only the arithmetic goes in `fn`: a
+ * state that could not be FETCHED is another matter, and still throws.
+ */
+function byOldRules(fn, otherwise) {
+  try { return fn(); } catch (e) { console.warn('old rating rules could not read a state:', e.message); return otherwise; }
+}
+
+/** The state keys the old rules read, and nothing else of the state. Throws when it cannot be read. */
+async function readRatingState(userId, { supabaseUrl, serviceKey }) {
+  const stateRes = await fetch(
+    `${supabaseUrl}/rest/v1/user_data?id=eq.${userId}&select=${RATING_STATE_SELECT}`,
+    { headers: serviceKeyHeaders(serviceKey) }
+  );
+  if (!stateRes.ok) throw new Error('state read failed');
+  const row = (await stateRes.json())?.[0] || {};
+  const state = {};
+  for (const k of RATING_STATE_KEYS) if (row[k] != null) state[k] = row[k];
+  return boundedState(state);
+}
+
 /**
  * Everything the rating is computed from, read ONCE: the projected
  * state, the friend count, the prestige row and the macro-day count.
@@ -456,15 +520,7 @@ async function fetchCreatedAt(userId, { supabaseUrl, serviceKey }) {
  */
 async function loadRatingInputs(userId, { supabaseUrl, serviceKey }, { createdAt } = {}) {
   const headers = serviceKeyHeaders(serviceKey);
-
-  const stateRes = await fetch(
-    `${supabaseUrl}/rest/v1/user_data?id=eq.${userId}&select=${RATING_STATE_SELECT}`,
-    { headers }
-  );
-  if (!stateRes.ok) throw new Error('state read failed');
-  const row = (await stateRes.json())?.[0] || {};
-  const state = {};
-  for (const k of RATING_STATE_KEYS) if (row[k] != null) state[k] = row[k];
+  const state = await readRatingState(userId, { supabaseUrl, serviceKey });
 
   const friendsRes = await fetch(
     `${supabaseUrl}/rest/v1/friendships?status=eq.accepted&or=(requester_id.eq.${userId},addressee_id.eq.${userId})&select=requester_id`,
@@ -523,27 +579,12 @@ async function writeRatings(userId, ratings, { supabaseUrl, serviceKey }) {
   return computedAt;
 }
 
-/**
- * End-to-end recompute for one user: read the rating inputs, derive,
- * patch profiles. Used by recompute-ratings.js and get-leaderboard.js.
- * `opts.createdAt` — the account's creation time if the caller already
- * has it (saves an auth round trip).
- *
- * Returns { ratings, computedAt, prestige, baseline, inputs } on success,
- * throws on failure. `baseline` goes back to the app so its local number
- * is net of the last prestige too (S.prestigeBaseline) — without it the
- * app would read 99 while the leaderboard restarted the climb. `inputs`
- * ({ friends, macroDays, createdAt }) are the other things the server
- * counted with and the app cannot see for itself; the app caches them
- * (S.ratingInputs) so its local preview is the same sum as this one.
- * Without them the app counted days before the account existed, with no
- * day or honours cap, and read a climb of 99 while the server said 22.
- */
-async function recomputeUser(userId, env, opts = {}) {
+/** The whole old sum, for a server where the new rules are not on yet. */
+async function recomputeOld(userId, env, opts = {}) {
   const inp = await loadRatingInputs(userId, env, opts);
   const ratings = deriveRatings(inp.state, inp.friends, inp.baseline, inp.macroDays, inp.createdAt);
   const computedAt = await writeRatings(userId, ratings, env);
-  return { ratings, computedAt, prestige: inp.prestige, baseline: inp.baseline, inputs: ratingInputsOf(inp) };
+  return { ratings, computedAt, prestige: inp.prestige, baseline: inp.baseline, inputs: ratingInputsOf(inp), climb: null, step: null };
 }
 
 /** What the app needs to repeat this sum (see recomputeUser). */
@@ -551,30 +592,252 @@ function ratingInputsOf(inp) {
   return { friends: inp.friends || 0, macroDays: inp.macroDays || 0, createdAt: inp.createdAt || null };
 }
 
+/* ══ The new rules ════════════════════════════════════════════════════ */
+
+/** In profiles.ratings beside the numbers: these rules made them. Same as RULES_MARK in rules.js. */
+const RULES_MARK = 2;
+
+/* A CommonJS file cannot `require` an ES module on Lambda, but it may
+   `import()` one, and the bundler follows it. The three functions that are
+   themselves CommonJS are bundled with esbuild for this (netlify.toml); the
+   .mjs ones always are. */
+let rulesModule = null;
+function rules() {
+  if (!rulesModule) {
+    rulesModule = import('../../src/lib/ratings/rules.js').then(m => (m.climbNumbers ? m : m.default));
+    rulesModule.catch(() => { rulesModule = null; });
+  }
+  return rulesModule;
+}
+
+const enc = encodeURIComponent;
+const timeOf = v => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : null; };
+
 /**
- * Recompute, in place, the profiles in `profiles` whose stored rating
- * predates the current formula (ratingsEpoch.js oldFormula) — at most
- * `cap` of them, in parallel. Each recompute reads a JSON-path
- * projection of one state, not the state. Rows that fail keep their
- * stored values. Mutates and returns the profile objects:
- * ratings, ratings_ovr, ratings_computed_at.
+ * Everything the new rules are worked out from, in ONE request: dates, ids,
+ * tracker amounts and targets, an activity's calories and steps, and counts
+ * (supabase/rating_climb_2026_12.sql). Null when the database has
+ * no such function yet, and only then: that keeps the old rules on, for the
+ * app and the boards alike. Any other failure throws, so a bad minute at the
+ * database can never be read as "back to the old rules".
  */
-async function refreshOldFormula(profiles, env, cap = 25) {
-  const { oldFormula } = require('./ratingsEpoch');
-  const stale = (profiles || []).filter(p => p && p.id && p.ratings_ovr != null && oldFormula(p.ratings_computed_at)).slice(0, cap);
+async function readFacts(userId, { supabaseUrl, serviceKey }) {
+  const res = await fetch(`${supabaseUrl}/rest/v1/rpc/rating_facts`, {
+    method: 'POST',
+    headers: serviceKeyHeaders(serviceKey, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ p_user: userId }),
+  });
+  if (res.ok) {
+    const facts = await res.json();
+    if (!facts || facts.v !== 1) throw new Error('rating facts unreadable');
+    return facts;
+  }
+  const body = await res.json().catch(() => null);
+  if (res.status === 404 && body?.code === 'PGRST202') return null;   // PostgREST: no function by that name
+  throw new Error(`rating facts read ${res.status}`);
+}
+
+/* A rating set by hand (admin-set-rating) is nobody's score: it must not be
+   kept as "the number they had". Older ones are known by the time inside. */
+const setByHand = r => !!(r && (r.hand || r.computedAt));
+
+/** The numbers on the profile, as { brain, fitness, social, ovr }, or null when
+ *  there are none, they were set by hand, or they are from before the last prestige. */
+function storedNumbers(profile) {
+  const at = timeOf(profile?.ratings_computed_at), up = timeOf(profile?.prestiged_at), r = profile?.ratings;
+  if (at == null || !r || setByHand(r) || (up != null && at < up)) return null;
+  const n = v => clamp(Number(v) || 1);
+  return { brain: n(r.brain), fitness: n(r.fitness), social: n(r.social), ovr: n(profile.ratings_ovr) };
+}
+
+/**
+ * Where one account stands under the new rules, or null while they are not
+ * on. Reads only; saveStanding writes.
+ *
+ * Three ways an account gets its climb:
+ *   · it has one: use it;
+ *   · it is new since the change and was never rated: it starts from nothing;
+ *   · anyone else moves over now. Each number starts at the higher of what
+ *     it reads today (the old rules, asked one last time, and the number on
+ *     the profile, which is what people have been seeing) and up to fifteen
+ *     points of what was really done since the last prestige. No number can
+ *     go down on the day, OVR included (rules.js startClimb).
+ *
+ * The third also covers the rules having been off for a while: an old build
+ * writes ratings without RULES_MARK, or prestiges someone without touching
+ * their climb, and either is seen here.
+ *
+ * opts.own        the person's own app is asking, so they are here now
+ * opts.createdAt  when the account was made, if the caller holds it
+ */
+async function standing(userId, env, { createdAt = null, own = false, now = Date.now() } = {}) {
+  const facts = await readFacts(userId, env);
+  if (!facts) return null;
+  const R = await rules();
+  const profile = facts.profile || null;
+  const state = facts.state || {};
+  const server = { food: facts.food, friends: facts.friends, weeks: facts.weeks, two: facts.two };
+  const created = createdAt || facts.created_at || null;
+  const raw = profile?.rating_climb || null;
+  const prestiged = timeOf(profile?.prestiged_at);
+
+  let seen = now;
+  if (!own) {
+    // Last about: their own heartbeat (blank when they hide it), or the newest thing they put in.
+    const today = R.dayOf(now);
+    const days = [...R.daysOf(state, server, { first: facts.since, last: today }).keys()].sort();
+    const newest = days.length ? Date.parse(`${days[days.length - 1]}T12:00:00Z`) : 0;
+    seen = Math.min(now, Math.max(newest, timeOf(profile?.last_active_at) || 0, timeOf(created) || 0));
+  }
+
+  let climb = R.cleanClimb(raw);
+  // Prestiged since by a build that knows nothing of climbs.
+  if (climb && prestiged != null && prestiged > (timeOf(climb.at) ?? Infinity)) climb = null;
+  const rated = timeOf(profile?.ratings_computed_at) != null;
+  const marked = !rated || setByHand(profile?.ratings) || profile?.ratings?.rules === RULES_MARK;
+
+  let step = raw?.step || null, fresh = false;
+  if (!climb || !marked) {
+    const { FORMULA_EPOCH_ISO } = require('./ratingsEpoch');
+    const at = new Date(now).toISOString();
+    const isNew = !climb && !rated && !(profile?.prestige > 0) && (timeOf(created) ?? 0) >= Date.parse(FORMULA_EPOCH_ISO);
+    fresh = true;
+    if (isNew) {
+      climb = R.newClimb({ from: R.fromCreation(created), at });
+    } else {
+      // One more read, once in an account's life: the keys the old rules looked at.
+      const whole = await readRatingState(userId, env);
+      const today = byOldRules(() => deriveRatings(whole, facts.friend_count || 0, profile?.prestige_baseline || {}, facts.macro_days || 0, created),
+        { brain: 1, finance: 1, fitness: 1, social: 1, ovr: 1 });
+      const shown = storedNumbers(profile);
+      const old = { ...today };
+      if (shown) for (const k of ['brain', 'fitness', 'social', 'ovr']) old[k] = Math.max(today[k], shown[k]);
+      // A prestige from before its date was kept: the last thirty days.
+      const since = prestiged != null ? R.dayOf(prestiged)
+        : profile?.prestige > 0 ? R.addDays(R.dayOf(now), -30) : R.fromCreation(created);
+      climb = R.startClimb(state, server, { old, since, base: climb, now, seen, at });
+      const by = R.climbNumbers(state, climb, { server, now, seen }).ovr - old.ovr;
+      step = { at, by: Math.max(0, by) };
+    }
+  }
+  return {
+    R, state, server, seen, now, profile, climb, step, fresh,
+    ratings: R.climbNumbers(state, climb, { server, now, seen }),
+    prestige: profile?.prestige || 0,
+    baseline: profile?.prestige_baseline || {},
+    inputs: { friends: facts.friend_count || 0, macroDays: facts.macro_days || 0, createdAt: created },
+    was: raw,
+  };
+}
+
+/** The climb as the column holds it: no dates of anybody's days. */
+const climbRow = (climb, step) => ({ v: climb.v, at: climb.at, from: climb.from, start: climb.start, extra: climb.extra, ...(step ? { step } : {}) });
+/** And as the app caches it (S.ratingClimb): with the dates it cannot see for itself. */
+const climbForApp = (climb, server) => ({
+  v: climb.v, at: climb.at, from: climb.from, start: climb.start, extra: climb.extra,
+  food: server.food || [], friends: server.friends || [], weeks: server.weeks || [], two: server.two || [],
+});
+
+/**
+ * Write a standing to the profile, on condition that the climb there is
+ * still the one it was worked out from. A recompute that read the profile
+ * just before a prestige would otherwise put the old climb, and its 99,
+ * back over the new one. → the time written, or null when it had moved.
+ */
+async function saveStanding(userId, st, { supabaseUrl, serviceKey }) {
+  const computedAt = new Date(st.now).toISOString();
+  if (!st.profile) return computedAt;                     // no profile row yet: nothing to write to, as before
+  const same = !st.was ? '&rating_climb=is.null' : st.was.at ? `&rating_climb->>at=eq.${enc(st.was.at)}` : '';
+  const res = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${userId}${same}&select=id`, {
+    method: 'PATCH',
+    headers: serviceKeyHeaders(serviceKey, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify({
+      ratings: { ...st.ratings, rules: RULES_MARK },
+      ratings_ovr: st.ratings.ovr,
+      ratings_computed_at: computedAt,
+      ...(st.fresh ? { rating_climb: climbRow(st.climb, st.step) } : {}),
+    }),
+  });
+  if (!res.ok) {
+    console.error('recompute: profile patch failed', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    throw new Error('profile patch failed');
+  }
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) && rows.length ? computedAt : null;
+}
+
+/**
+ * End-to-end recompute for one user: read, work out, write the profile.
+ * Used by recompute-ratings.js, snapshot-ratings.js and get-leaderboard.js.
+ * `opts.createdAt`: the account's creation time if the caller already has
+ * it. `opts.own`: true when the person's own app is asking.
+ *
+ * Returns { ratings, computedAt, prestige, baseline, inputs, climb, step },
+ * throws on failure. `climb` goes back to the app, which caches it as
+ * S.ratingClimb and does the same sum with the same file; null tells it the
+ * new rules are not on, and it answers with the old ones. `baseline` and
+ * `inputs` are what the old rules need for that (S.prestigeBaseline,
+ * S.ratingInputs), and are sent either way.
+ */
+async function recomputeUser(userId, env, opts = {}) {
+  for (let i = 0; i < 3; i++) {
+    const st = await standing(userId, env, opts);
+    if (!st) return recomputeOld(userId, env, opts);
+    const computedAt = await saveStanding(userId, st, env);
+    if (computedAt) return { ratings: st.ratings, computedAt, prestige: st.prestige, baseline: st.baseline, inputs: st.inputs, climb: climbForApp(st.climb, st.server), step: st.step };
+  }
+  throw new Error('climb kept moving');
+}
+
+/**
+ * Recompute, in place, the profiles in `profiles` whose stored rating is not
+ * by the current rules: older than the last change (ratingsEpoch.js
+ * oldFormula), or never moved over to the new ones. At most `cap` of them,
+ * a few at a time. Each is one small read (rating_facts) and one write; an
+ * account moving over reads its state's rating keys once as well. Mutates
+ * and returns the profile objects: ratings, ratings_ovr,
+ * ratings_computed_at, step.
+ *
+ * Nobody waits on one account. One that fails, or takes longer than
+ * `eachMs`, keeps its stored values and the rest go on; after `budgetMs`
+ * no more are started. Whoever is left is found again by the next caller.
+ */
+async function refreshOldFormula(profiles, env, { cap = 25, eachMs = 4000, budgetMs = 4000, recompute = recomputeUser } = {}) {
+  const stale = (await needRefresh(profiles, env)).slice(0, cap);
   if (!stale.length) return profiles;
-  const done = await Promise.allSettled(stale.map(p => recomputeUser(p.id, env)));
-  done.forEach((d, i) => {
-    if (d.status !== 'fulfilled') return;
-    const p = stale[i];
-    p.ratings = d.value.ratings;
+  const { results, notReached } = await pool(stale, 8, p => within(eachMs, recompute(p.id, env)), { deadline: Date.now() + budgetMs });
+  const failed = results.filter(d => !d.ok);
+  if (failed.length || notReached) console.warn(`rating refresh: ${failed.length} failed or too slow, ${notReached} left for next time`);
+  results.forEach(d => {
+    if (!d.ok) return;
+    const p = d.item;
+    p.ratings = d.value.climb ? { ...d.value.ratings, rules: RULES_MARK } : d.value.ratings;
     p.ratings_ovr = d.value.ratings.ovr;
     p.ratings_computed_at = d.value.computedAt;
+    if (d.value.step) p.step = d.value.step;
   });
   return profiles;
 }
 
+/** A promise, or an error if it takes longer than `ms`. */
+function within(ms, promise) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`took longer than ${ms} ms`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+/** The ones refreshOldFormula would redo. `ratings` must have been selected. */
+async function needRefresh(profiles, env) {
+  const { oldFormula } = require('./ratingsEpoch');
+  const rated = (profiles || []).filter(p => p && p.id && p.ratings_ovr != null);
+  const stale = rated.filter(p => oldFormula(p.ratings_computed_at));
+  const waiting = rated.filter(p => !oldFormula(p.ratings_computed_at) && !setByHand(p.ratings) && p.ratings?.rules !== RULES_MARK);
+  if (waiting.length && await rulesInstalled(env).catch(() => false)) stale.push(...waiting);
+  return stale;
+}
+
 module.exports = {
-  deriveRatings, derivePoints, recomputeUser, fetchMacroDays, refreshOldFormula,
+  deriveRatings, derivePoints, recomputeUser, fetchMacroDays, refreshOldFormula, needRefresh,
   loadRatingInputs, writeRatings, fetchCreatedAt, ratingInputsOf, RATING_STATE_KEYS,
+  standing, saveStanding, readRatingState, boundedState, byOldRules, climbRow, climbForApp, setByHand, RULES_MARK,
 };

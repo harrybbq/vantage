@@ -4,15 +4,17 @@
  *
  * Privacy boundary (intentional): no source-of-points breakdown for other
  * users. We don't have their raw S, and we wouldn't show it if we did.
- * Only the four category numbers + per-category prestige tier.
+ * Only the three numbers (Track, Health, Social) + their tiers.
  *
  * Explicitly does NOT import or call categoryBreakdown(S, cat) — that
  * function reads raw state, which we don't have here and shouldn't.
  */
 import { ovrTier, categoryTier } from '../lib/ratings/tiers';
+import { ratingName } from '../lib/ratings/names';
 import PrestigeBadge from './PrestigeBadge';
 import { backdropClose } from '../utils/backdropClose';
 import ReportBlockButton from './friends/ReportBlockButton';
+import Overlay from './ui/Overlay';
 
 const COLORS = ['#1a7a4a', '#2563eb', '#7c3aed', '#c2410c', '#0891b2', '#be185d', '#854d0e'];
 function avatarColor(name) {
@@ -35,16 +37,17 @@ function timeAgo(iso) {
 
 // Finance left the rating on 2026-12-14 (lib/ratings/derive.js CATEGORIES).
 const CATEGORIES = [
-  { id: 'brain',   label: 'Brain',   icon: '◉' },
-  { id: 'fitness', label: 'Fitness', icon: '▲' },
-  { id: 'social',  label: 'Social',  icon: '◌' },
+  { id: 'brain',   label: ratingName('brain'),   icon: '◉' },
+  { id: 'fitness', label: ratingName('fitness'), icon: '▲' },
+  { id: 'social',  label: ratingName('social'),  icon: '◌' },
 ];
 
 export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) {
   if (!row) return null;
   const prestige = ovrTier(row.ovr || 1);
   return (
-    <div className="modal-overlay open" {...backdropClose(() => onClose())}>
+    <Overlay>
+    <div className="modal-overlay open cx-sweep-scope" {...backdropClose(() => onClose())}>
       <div className="modal" style={{ maxWidth: 420 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           {row.avatarUrl
@@ -65,7 +68,7 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className={`ovr-num ovr-tier-${prestige.key}`} style={{
+            <div className={`ovr-num ovr-tier-${prestige.key} fr-num`} style={{
               fontFamily: 'var(--serif, Georgia, serif)', fontStyle: 'italic', fontWeight: 700,
               fontSize: 42, lineHeight: 1, letterSpacing: -1,
             }}>{row.ovr}</div>
@@ -83,9 +86,9 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
                 border: '1px solid var(--border)',
                 background: 'var(--card, rgba(255,255,255,0.04))',
               }}>
-                <span style={{ fontSize: 16, color: t.color }}>{c.icon}</span>
+                <span className="fr-num" style={{ fontSize: 16, color: t.color }}>{c.icon}</span>
                 <span style={{ flex: 1, fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 600 }}>{c.label}</span>
-                <span style={{
+                <span className="fr-num" style={{
                   fontFamily: 'var(--mono)', fontSize: 16, fontWeight: 700, color: t.color,
                   minWidth: 32, textAlign: 'right', fontVariantNumeric: 'tabular-nums',
                 }}>{score}</span>
@@ -109,5 +112,6 @@ export default function FriendRatingsModal({ row, onClose, userId, onBlocked }) 
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

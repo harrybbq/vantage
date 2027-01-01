@@ -1,0 +1,338 @@
+/* ════════════════════════════════════════════════════════════════════
+   The first evening and the first week (FirstEvening.jsx, FirstWeek.jsx).
+   Only those two screens import this. Colours are the look's own tokens:
+   --cx-* for the page, --cxd-* (its dark half) on the climbing block.
+   ════════════════════════════════════════════════════════════════════ */
+@keyframes cf-hop { from { transform: translate(-110%, 70%); } }
+html[data-design="console"][data-look] {
+  .cf {
+    --word: var(--cx-display); --sans: var(--cx-sans);
+    font-family: var(--sans); color: var(--cx-text); -webkit-text-size-adjust: 100%;
+    &, & * { box-sizing: border-box; }
+    & :is(h1, h2, p, ul, ol) { margin: 0; padding: 0; list-style: none; letter-spacing: normal; text-transform: none; color: inherit; }
+    & button { margin: 0; font-family: inherit; letter-spacing: normal; text-transform: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    & :is(button, input):focus-visible { outline: 3px solid var(--cx-accent); outline-offset: 2px; }
+  }
+
+  /* ════ Shared pieces ════ */
+  .cf-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px;
+    border: 0; border-radius: 12px; background: none; color: var(--cx-text); font: 600 16px/1.2 var(--sans); white-space: nowrap;
+    &.is-go { background: var(--cx-go); color: var(--cx-on-go); }
+    &:disabled { background: var(--cx-s2); color: var(--cx-muted); cursor: default; }
+  }
+  .cf-box {
+    flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--cx-line-strong); display: grid; place-items: center;
+    &.is-on { background: var(--cx-good-fill); border-color: var(--cx-good-fill); color: var(--cx-on-good); }
+  }
+  .cf-plus { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 11px; background: var(--cx-s3); color: var(--cx-text); display: grid; place-items: center; }
+
+  /* ════ The flight ════ */
+  .cf-fl {
+    --gap: 2px; --r: 8px; --lid: 8px;
+    display: flex; align-items: flex-end; gap: var(--gap); color: var(--cxd-mid);
+  }
+  .cf-ground, .cf-st { position: relative; flex: 1 1 0; min-width: 0; }
+  .cf-ground { height: 0; padding: 0 4px; }
+  .cf-st {
+    display: flex; flex-direction: column; justify-content: space-between; padding: 6px 2px 6px 6px; border-radius: var(--r) 0 0 0;
+    background: var(--cxd-ahead); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--cxd-text) 22%, transparent);
+    font: 500 13px/17px var(--sans);
+    &.is-past { background: var(--cxd-climb); color: var(--cxd-on-accent); font-weight: 600; box-shadow: none; }
+    &.is-now { background: var(--cxd-text); color: var(--cxd-on-go); font-weight: 600; box-shadow: none; }
+    /* the last one: the second colour, and always what is up there */
+    &.is-top { padding-top: calc(var(--lid) + 7px); padding-left: 9px; background: var(--cxd-step); color: #fff; font-weight: 600; box-shadow: inset 0 var(--lid) 0 var(--cxd-text), inset 3.5px 0 0 var(--cxd-text); }
+    /* today's, before you have climbed it */
+    &.is-open:not(.is-top) { box-shadow: inset 0 0 0 2.5px var(--cxd-text); color: var(--cxd-text); }
+  }
+  .cf-st-t { display: block; min-width: 0; font: 600 14px/18px var(--word); }
+  .cf-st-f { display: block; min-width: 0; white-space: nowrap; }
+  .cf-me {
+    position: absolute; z-index: 2; left: 50%; bottom: calc(100% - 1px); transform: translateX(-50%); width: 40px; height: 40px; padding: 0;
+    border: 0; border-radius: 12px 12px 0 0; background: var(--cxd-text); color: var(--cxd-on-go); display: grid; place-items: center;
+    & img { display: block; width: calc(100% - 6px); height: calc(100% - 3px); margin-top: 3px; object-fit: cover; border-radius: 9px 9px 0 0; }
+    & b { font: 600 19px/1 var(--word); }
+  }
+  .cf-me.is-hop { animation: cf-hop .55s cubic-bezier(.3, 1.4, .5, 1) .08s backwards; }
+  /* an honour: a step with a square on it, in the logo's two colours */
+  .cf-honour {
+    display: inline-grid; justify-items: center; width: var(--s); flex: none;
+    &::after { content: ''; width: 100%; height: calc(var(--s) * .32); margin-top: calc(var(--s) * .06); background: var(--cx-climb); border-radius: calc(var(--s) * .1) 0 0 0; }
+    & > i { width: 100%; height: var(--s); border-radius: 17%; background: var(--cx-step); color: #fff; display: grid; place-items: center; }
+  }
+  .cf-st .cf-honour { &::after { background: var(--cxd-climb); } & > i { background: var(--cxd-step); box-shadow: 0 0 0 2px var(--cxd-text); } }
+
+  /* ════ The first evening ════ */
+  /* radius 0: index.css rounds whatever holds the keyboard, and here that is the whole page */
+  .cf-ob { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; border-radius: 0; background: var(--cx-bg); outline: none; }
+  .cf-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* a save that is not landing is said here too (the pill sits under this page otherwise) */
+  &:has(.cf-ob) .save-status-pill { z-index: 9510 !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important; }
+  .cf-ob h1 { font: 600 28px/34px var(--word); letter-spacing: -.02em; text-wrap: balance; }
+
+  .cf-bar {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: calc(env(safe-area-inset-top, 0px) + 4px) 8px 4px 20px; background: var(--cxd-s1); color: var(--cxd-text);
+    & p { font: 400 15px/20px var(--sans); }
+    & button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: 600 15px/20px var(--sans); }
+    & button:focus-visible { outline-color: var(--cxd-accent); }
+  }
+  .cf-ob { --safe: env(safe-area-inset-top, 0px); }
+  .cf-ob.is-rehearsal { --safe: 0px; }
+
+  /* ── what it's for ── */
+  .cf-picks-page { min-height: 100%; display: flex; flex-direction: column; padding: calc(var(--safe) + 22px) 16px 0; }
+  .cf-head {
+    padding: 0 4px;
+    & > p { font: 400 16px/22px var(--sans); color: var(--cx-mid); }
+    & > p:last-child { margin-top: 6px; }
+    & > .cf-hello { margin-bottom: 4px; font: 500 15px/20px var(--sans); }
+  }
+  .cf .cf-picks {
+    flex: 1 1 auto; max-height: 560px; display: flex; flex-direction: column; gap: 8px; margin-top: 18px;
+    & > li { flex: 1 1 88px; display: flex; }
+  }
+  .cf-pick {
+    width: 100%; min-height: 88px; display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px;
+    border: 0; border-radius: 16px; background: var(--cx-s1); color: var(--cx-text); text-align: left;
+    &.is-on { background: var(--cx-go); color: var(--cx-on-go); }
+    & .cf-box.is-on { background: var(--cx-good-fill); }
+  }
+  .cf-pic { flex: none; display: block; width: 116px; min-height: 72px; align-self: stretch; contain: size; border-radius: 10px; background: var(--cx-hero); }
+  .cf-pick-t {
+    flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px;
+    & b { font: 600 19px/25px var(--word); }
+    & small { font: 400 14px/19px var(--sans); color: var(--cx-mid); text-wrap: balance; }
+  }
+  .cf-pick.is-on small { color: inherit; }
+  /* the way on is always on the screen, however short the phone */
+  .cf-foot {
+    position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 12px); background: var(--cx-bg);
+    & > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+    & .is-quiet { padding: 0 8px 0 4px; font-size: 15px; }
+    & > p { padding-top: 8px; text-align: center; font: 400 13px/18px var(--sans); color: var(--cx-muted); }
+  }
+
+  /* ── tick one, and the step it climbs ── */
+  .is-tick > .cf-page, .is-up > .cf-page { display: flex; flex-direction: column; }
+  .cf-sky {
+    position: relative; flex: 1 0 300px; background: var(--cx-hero); color: var(--cxd-text);
+    & h1 { position: absolute; z-index: 2; left: 20px; right: 90px; top: calc(var(--safe) + 64px); }
+    & .cf-fl { position: absolute; inset: auto 0 0; height: 74%; }
+  }
+  .is-up .cf-sky { flex-basis: 330px; }
+  .is-up .cf-sky h1 { right: 80px; top: calc(var(--safe) + 40px); font-size: 40px; line-height: 44px; }
+  .cf .cf-then { position: absolute; z-index: 2; left: 20px; top: calc(var(--safe) + 136px); max-width: 200px; font: 400 17px/23px var(--sans); }
+  .cf-back {
+    position: absolute; z-index: 3; left: 8px; top: calc(var(--safe) + 12px); width: 44px; height: 44px; padding: 0;
+    border: 0; border-radius: 12px; background: none; color: inherit; display: grid; place-items: center;
+  }
+  .cf .cf-sky button:focus-visible { outline-color: var(--cxd-accent); }
+  .is-up .cf-sky {
+    & .cf-st-t { font: 600 22px/26px var(--word); }
+    & .cf-me { width: 60px; height: 58px; border-radius: 18px 18px 0 0; & b { font-size: 27px; } & img { border-radius: 15px 15px 0 0; } }
+  }
+  .cf-do { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  .is-up .cf-do { gap: 14px; }
+  .cf .cf-ask { padding: 0 4px; font: 400 15px/21px var(--sans); color: var(--cx-mid); }
+  .cf-things { display: flex; flex-direction: column; gap: 6px; }
+  .cf-thing {
+    width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 13px 0 16px;
+    border: 0; border-radius: 13px; background: var(--cx-s1); color: var(--cx-text); font: 500 17px/22px var(--sans); text-align: left;
+    & > span:first-child { min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
+    &.is-own { padding-right: 17px; color: var(--cx-mid); }
+    & .cf-btn { min-height: 44px; padding: 0 16px; margin-right: -11px; }
+    &:focus-within:is(form) { box-shadow: inset 0 0 0 2px var(--cx-accent); }
+  }
+  /* longhand, to outweigh hub-dark.css's rule for every input in the dark theme */
+  .cf.cf-ob .cf-page .cf-thing input {
+    flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--cx-text); font: 500 17px/22px var(--sans);
+    &::placeholder { color: var(--cx-muted); opacity: 1; }
+    &:focus { outline: none; }
+  }
+  .cf-days {
+    min-width: 0; margin: 0; padding: 0; border: 0;
+    & legend { padding: 0 4px 8px; font: 500 16px/22px var(--sans); }
+    & > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    & button { height: 50px; padding: 0; border: 0; border-radius: 12px; background: var(--cx-s1); color: var(--cx-text); font: 600 20px/1 var(--word); }
+    & button[aria-pressed="true"] { background: var(--cx-s3); box-shadow: inset 0 0 0 2.5px var(--cx-text); }
+  }
+
+  /* ── the rehearsal's last page ── */
+  .cf-hub { max-width: 1320px; margin: 0 auto; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 24px); & h1 { margin-bottom: 14px; font-size: 22px; line-height: 28px; } }
+
+  /* a short or narrow phone: the picks give way before the button does */
+  @media (max-width: 899px) and (max-height: 790px), (max-width: 374px) {
+    .cf-picks-page { padding-top: calc(var(--safe) + 14px); }
+    .cf-head > p:last-child { margin-top: 4px; font-size: 15px; line-height: 20px; }
+    .cf .cf-picks { gap: 6px; margin-top: 12px; & > li { flex-basis: 74px; } }
+    .cf-pick { min-height: 74px; gap: 12px; padding: 6px 12px 6px 6px; }
+    .cf-pic { width: 88px; min-height: 62px; }
+    .cf-pick-t { & b { font-size: 17px; line-height: 22px; } & small { font-size: 13px; line-height: 17px; } }
+    .cf-foot { padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 8px); & > p { padding-top: 4px; } }
+    .is-up .cf-sky h1 { font-size: 34px; line-height: 38px; }
+    .cf .cf-then { top: calc(var(--safe) + 124px); max-width: 170px; font-size: 16px; line-height: 21px; }
+  }
+
+  /* eight columns on the narrowest phone: "Today" still fits its step */
+  @media (max-width: 374px) { .cf-sky .cf-ground ~ .cf-st:not(.is-top) { padding-left: 4px; font-size: 12px; letter-spacing: -.02em; } }
+
+  @media (min-width: 900px) {
+    .cf-ob h1 { font-size: 48px; line-height: 56px; }
+    .cf-picks-page { max-width: 1296px; margin: 0 auto; padding: 48px 48px 40px; justify-content: center; }
+    .cf-head { & > p, & > .cf-hello { font-size: 19px; line-height: 27px; } }
+    .cf .cf-picks { flex: none; max-height: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 36px; }
+    .cf-pick { position: relative; flex-direction: column; align-items: stretch; height: 100%; gap: 16px; padding: 10px 10px 16px; border-radius: 20px; }
+    .cf-pic { width: 100%; height: auto; min-height: 0; align-self: auto; contain: none; aspect-ratio: 92 / 84; border-radius: 13px; }
+    .cf-pick-t { min-height: 84px; gap: 5px; padding: 0 8px; & b { padding-right: 36px; font-size: 21px; line-height: 32px; white-space: nowrap; } & small { font-size: 15px; line-height: 21px; } }
+    .cf-pick .cf-box { position: absolute; right: 14px; bottom: 71px; width: 30px; height: 30px; }
+    .cf-foot {
+      position: static; margin-top: 30px; padding: 0;
+      & > div { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+      & .cf-btn { min-height: 54px; padding: 0 28px; font-size: 17px; }
+      & > p { padding-top: 12px; text-align: right; font-size: 14px; }
+    }
+    .is-tick > .cf-page, .is-up > .cf-page { flex-direction: row; }
+    .cf-sky, .is-up .cf-sky { flex: 1 1 0; min-height: 100%; min-width: 0; & h1 { left: 56px; right: 38%; top: 92px; font-size: 60px; line-height: 66px; } }
+    .cf-sky .cf-fl { --gap: 4px; --r: 14px; --lid: 14px; height: 66%; }
+    .cf-sky .cf-st { padding: 12px 16px; font-size: 17px; line-height: 22px; &.is-top { padding-top: 26px; padding-left: 20px; } }
+    .cf-back { left: 44px; top: 32px; }
+    .cf .cf-then { left: 56px; top: 236px; max-width: 420px; font-size: 21px; line-height: 29px; }
+    .cf-sky .cf-me { width: 74px; height: 74px; border-radius: 20px 20px 0 0; & b { font-size: 34px; } & img { border-radius: 17px 17px 0 0; } }
+    .is-up .cf-sky { & .cf-st-t { font-size: 34px; line-height: 40px; } & .cf-me { width: 110px; height: 107px; border-radius: 30px 30px 0 0; & b { font-size: 50px; } & img { border-radius: 27px 27px 0 0; } } }
+    .cf-do { flex: 0 0 clamp(420px, 34vw, 540px); justify-content: safe center; gap: 16px; padding: 40px 48px; overflow-y: auto; }
+    .is-up .cf-do { gap: 22px; }
+    .cf .cf-ask { font-size: 18px; line-height: 25px; }
+    .cf-things { gap: 8px; }
+    .cf-thing { min-height: 62px; font-size: 18px; }
+    .cf.cf-ob .cf-page .cf-thing input { font-size: 18px; }
+    .cf-days { & legend { font-size: 18px; } & button { height: 58px; font-size: 23px; } }
+    .cf-hub { padding: 28px 48px 48px; & h1 { font-size: 28px; line-height: 36px; } }
+  }
+
+  /* ════ The Hub's first week: the places and sizes of the week's climb ════ */
+  /* it says what these two say, so they wait until it has gone */
+  .cx-hub:has(.cf-week) :is([data-testid="getting-started"], .cx-hub-cell[data-type="today"]) { display: none !important; }
+  /* no coins yet: the balance waits for the first ones */
+  &:has(.cx-hub .cf-week.is-broke) .cx-shell-coins { display: none; }
+
+  .cf-week { display: flex; flex-direction: column; gap: 14px; }
+  .cf-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+  .cf-lead { min-width: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--cx-hero); color: var(--cxd-text); }
+  .cf-lead button:focus-visible { outline-color: var(--cxd-accent); }
+  .cf-lead-sky { position: relative; flex: 1 1 auto; min-height: 372px; & .cf-fl { --gap: 3px; --r: 9px; --lid: 10px; position: absolute; inset: 14px 0 0; } }
+  .cf-fig {
+    position: absolute; z-index: 2; left: 24px; top: 18px; display: flex; align-items: center; gap: 14px; white-space: nowrap;
+    & > b { font: 600 88px/84px var(--word); letter-spacing: -.02em; }
+    & > span { display: flex; flex-direction: column; font: 600 19px/25px var(--word); }
+    & small { font: 400 15px/21px var(--sans); color: var(--cxd-mid); }
+  }
+  .cf-lead .cf-st { padding: 7px 12px 6px; font-size: 14px; line-height: 20px; &.is-top { padding: 22px 0 6px 14px; } }
+  .cf-lead .cf-st-t { font: 600 17px/22px var(--word); }
+  .cf-prize { display: flex; flex-direction: column; gap: 5px; & small { font: 600 13.5px/18px var(--sans); letter-spacing: -.01em; white-space: nowrap; } }
+  .cf-week .cf-you {
+    width: 56px; height: 56px; border-radius: 15px 15px 0 0;
+    & b { font-size: 26px; } & img { border-radius: 12px 12px 0 0; }
+    & > i { position: absolute; right: -7px; top: -7px; width: 24px; height: 24px; border-radius: 8px; background: var(--cxd-climb); color: var(--cxd-on-accent); box-shadow: 0 0 0 2.5px var(--cx-hero); display: grid; place-items: center; }
+  }
+  /* on the last step you stand inside it: there is nothing above */
+  .cf-week .is-top.is-me {
+    padding-top: 82px;
+    & .cf-me.is-hop { animation: none; }
+    & .cf-you { bottom: auto; top: 20px; left: 14px; transform: none; border-radius: 15px; & img { width: calc(100% - 6px); height: calc(100% - 6px); margin: 0; border-radius: 12px; } & > i { box-shadow: 0 0 0 2.5px var(--cxd-step); } }
+  }
+  .cf-next {
+    display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 74px; padding: 12px 12px 12px 24px; background: var(--cxd-s1);
+    & > span { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+    & small { flex: none; font: 400 15px/21px var(--sans); color: var(--cxd-mid); white-space: nowrap; }
+    & b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 18px/24px var(--sans); }
+    & .cf-btn { flex: none; padding: 0 24px; background: var(--cxd-go); color: var(--cxd-on-go); }
+  }
+  .cf-side { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 14px; min-width: 0; }
+  .cf-tile {
+    min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px;
+    border: 0; border-radius: 18px; background: var(--cx-s1); color: var(--cx-text); text-align: left;
+  }
+  .cf-tile-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 600 18px/24px var(--word); & small { font: 400 15px/20px var(--sans); color: var(--cx-mid); } }
+  .cf-mini {
+    flex: none; display: flex; align-items: flex-end; gap: 2px; width: 88px; height: 52px;
+    & i { flex: 1; border-radius: 3px 0 0 0; background: var(--cx-track); }
+    & i.is-on { background: var(--cx-climb); }
+    & i.is-now { background: var(--cx-text); }
+  }
+  .cf-look-row {
+    flex: none; display: flex; gap: 8px;
+    & button { position: relative; width: 44px; height: 48px; padding: 1px; border: 0; border-radius: 12px; background: none; &::after { content: ''; position: absolute; inset: 0 -3px; } }
+    & button > span { height: 100%; display: flex; align-items: flex-end; gap: 2px; padding: 7px 6px 0; border-radius: 11px; overflow: hidden; }
+    & i { flex: 1; border-radius: 3px 0 0 0; }
+    & button[aria-pressed="true"] > span { box-shadow: 0 0 0 2px var(--cx-s1), 0 0 0 4.5px var(--cx-text); }
+  }
+  .cf-low { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .cf-card {
+    min-width: 0; padding: 16px 20px 18px; border-radius: 18px; background: var(--cx-s1);
+    & > header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+    & h2 { font: 600 18px/24px var(--word); }
+    & > header button, & .cf-all { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px 0 12px; border: 0; background: none; color: var(--cx-mid); font: 500 15px/20px var(--sans); }
+    & .cf-all { padding: 0 4px; }
+  }
+  .cf .cf-rows {
+    display: flex; flex-direction: column; gap: 6px; margin-top: 2px;
+    & > li { min-height: 54px; display: flex; align-items: center; gap: 16px; padding: 4px 12px 4px 16px; border-radius: 12px; background: var(--cx-s2); }
+    & > li > b { flex: 1 1 auto; min-width: 0; font: 500 17px/22px var(--sans); overflow-wrap: anywhere; }
+    & > li > .cf-plus { margin-right: -8px; }
+  }
+  .cf .cf-rows.is-setup {
+    margin-top: 10px;
+    & > li { padding: 0; }
+    & button { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 5px 5px 16px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; }
+    & .cf-tile-t { gap: 0; font: 500 17px/22px var(--sans); }
+  }
+  .cf-row-n {
+    flex: none; font: 400 15px/20px var(--sans); color: var(--cx-mid); & b { font-size: 18px; font-weight: 600; color: var(--cx-text); }
+    &.is-week { min-width: 112px; display: flex; flex-direction: column; gap: 4px; }
+  }
+  .cf-more {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    & button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 11px; border: 0; border-radius: 11px; background: var(--cx-s3); color: var(--cx-text); font: 500 15px/20px var(--sans); white-space: nowrap; }
+  }
+  .cf .cf-soon {
+    margin-top: 2px;
+    & > li { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; font: 400 16px/21px var(--sans); }
+    & > li + li { border-top: 1px solid var(--cx-rule); }
+    & b { font-weight: 600; } & li > span { color: var(--cx-mid); }
+    & em { display: inline-flex; align-items: center; gap: 5px; font: 600 17px/1 var(--word); color: var(--cx-gold); }
+  }
+
+  .cf-week.is-phone {
+    gap: 10px;
+    & .cf-top { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    & .cf-lead-sky { min-height: 214px; & .cf-fl { --gap: 2px; --r: 7px; --lid: 8px; inset: 0; } }
+    & .cf-fig { left: 14px; top: 12px; gap: 9px; & > b { font-size: 60px; line-height: 56px; } & > span { font-size: 17px; line-height: 21px; } & small { font-size: 13px; line-height: 18px; } }
+    & .cf-st { padding: 4px 3px 4px 6px; font-size: 12px; line-height: 16px; &.is-top { padding: 15px 0 4px 7px; } }
+    & .cf-st-t { font-size: 13px; line-height: 17px; }
+    & .cf-prize { gap: 3px; & small { font-size: 12px; line-height: 15px; letter-spacing: -.03em; } & small b { display: block; font: 600 19px/20px var(--word); } }
+    & .cf-you { width: 40px; height: 40px; border-radius: 12px 12px 0 0; & b { font-size: 19px; } & img { border-radius: 9px 9px 0 0; } & > i { right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 6px; } &::after { content: ''; position: absolute; inset: -4px -2px 0; } }
+    & .is-top.is-me { padding-top: 60px; & .cf-you { top: 14px; left: 50%; transform: translateX(-46%); width: 36px; height: 38px; border-radius: 11px; &::after { inset: -4px; } & img { border-radius: 8px; } & > i { display: none; } } }
+    & .cf-next { gap: 10px; min-height: 60px; padding: 7px 7px 7px 14px; & > span { flex-direction: column; align-items: stretch; gap: 0; } & small { font-size: 12.5px; line-height: 16px; } & b { font-size: 17px; line-height: 22px; } & .cf-btn { min-height: 46px; } }
+    & .cf-side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    & .cf-tile { position: relative; overflow: hidden; flex-direction: column; align-items: flex-start; gap: 9px; min-height: 96px; padding: 11px 13px 12px; border-radius: 14px; }
+    & .cf-tile-t { gap: 0; font-size: 16px; line-height: 20px; & small { font-size: 13px; line-height: 18px; } }
+    & .cf-look-row { width: 100%; gap: 6px; margin: -4px 0 -5px; & button { flex: 1; width: auto; min-width: 0; height: 44px; padding: 5px 2px; } & button > span { border-radius: 9px; } }
+    & .cf-mini { position: absolute; right: 0; bottom: 0; width: 72px; height: 50px; }
+    & .cf-low { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    & .cf-card { padding: 0; background: none; & > header { padding: 0 4px; } & h2 { font-size: 17px; } }
+    & .cf-rows > li { border-radius: 13px; background: var(--cx-s1); & > b { font-size: 16px; line-height: 20px; } }
+    & .cf-rows.is-setup .cf-tile-t { font-size: 16px; line-height: 20px; & small { font-size: 13px; line-height: 17px; } }
+    & .cf-row-n { font-size: 13px; & b { font-size: 16px; } }
+    /* one line that slides, so three more things do not push the rest down */
+    & .cf-more { flex-wrap: nowrap; overflow-x: auto; margin: 6px -18px 0; padding: 2px 18px; scrollbar-width: none; & button { flex: none; background: var(--cx-s1); } }
+    & .cf-soon { padding: 2px 14px; border-radius: 14px; background: var(--cx-s1); & > li { grid-template-columns: 78px minmax(0, 1fr) auto; gap: 8px; min-height: 46px; font-size: 14.5px; line-height: 19px; } }
+  }
+
+  /* the narrowest phone: you fit your step, and so does "Today" with the ground beside it */
+  @media (max-width: 374px) {
+    .cf-week.is-phone .cf-you { width: 34px; height: 36px; & b { font-size: 17px; } &::after { inset: -8px -5px 0; } }
+    .cf-week.is-phone .cf-ground ~ .cf-st:not(.is-top) { padding-left: 4px; letter-spacing: -.03em; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cf-me.is-hop { animation: none; } }
+}

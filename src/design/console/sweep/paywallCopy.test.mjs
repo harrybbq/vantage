@@ -4,6 +4,7 @@
  * Run: npm run check:console
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveCapKey, isPaywallId, compareRows, headline, numberWord, gains, questions, ownCounts, FREE_STAYS } from './paywallCopy.js';
 
 const CAPS = {
@@ -62,6 +63,15 @@ t('compareRows: AI scans are never sold as unlimited; themes are free on both si
   assert.equal(th.free, 'Both');
 });
 
+t('the accents row counts what the pickers hold: earned ones are never Pro’s', () => {
+  const src = readFileSync(new URL('../../../components/SettingsSection.jsx', import.meta.url), 'utf8');
+  const list = src.slice(src.indexOf('export const SCHEMES'), src.indexOf('];', src.indexOf('export const SCHEMES'))).split('\n').filter(l => /id: '/.test(l));
+  const pro = list.filter(l => /pro: true/.test(l)).length, free = list.filter(l => !/pro: true|prestige:/.test(l)).length;
+  const row = compareRows(CAPS).find(r => r.key === 'accents');
+  assert.deepEqual([row.free, row.pro], [`${free} + 6 by prestige`, `${free + pro} + your own, 6 by prestige`]);
+  assert.match(gains(CAPS).find(g => g.key === 'accents').sub, new RegExp(`^${numberWord(free + pro)} `, 'i'));
+});
+
 t('headline: the tag names the cap that was hit; the title leads with what Pro gives', () => {
   const tr = headline('trackers', CAPS);
   assert.equal(tr.title, 'Track everything you’re working on');
@@ -105,6 +115,14 @@ t('copy carries no em-dash and no // label', () => {
   assert.ok(!all.includes('//'), 'no // labels');
 });
 
+t('the morning brief is not sold: the console never shows it, only the classic Hub does', () => {
+  const all = JSON.stringify([
+    compareRows(CAPS), gains(CAPS, 'habits', { platform: 'ios' }), questions(),
+    ...Object.keys(CAPS).concat('widgets', 'widgetSizes', 'friends').map(k => headline(k, CAPS)),
+  ]);
+  assert.ok(!/brief/i.test(all));
+});
+
 t('numberWord', () => {
   assert.equal(numberWord(5), 'five');
   assert.equal(numberWord(10), 'ten');
@@ -122,7 +140,7 @@ t('gains: the row that was hit comes first and is marked; limits come from the c
   assert.equal(trip[0].title, 'Every trip you plan'); assert.equal(trip[0].sub, 'Free plans 1 at a time');
   const g = gains(CAPS, 'generic');
   assert.equal(g.filter(x => x.hit).length, 0);
-  assert.deepEqual(g.map(x => x.key), ['limits', 'widgets', 'brief', 'accents']);
+  assert.deepEqual(g.map(x => x.key), ['limits', 'widgets', 'accents']);
   // AI scans: its own row, first, and never "unlimited"
   const ai = gains(CAPS, 'aiScans');
   assert.equal(ai[0].key, 'aiScans'); assert.match(ai[0].sub, /fair daily limit instead of 3 a week/i);
@@ -135,13 +153,12 @@ t('gains: the row that was hit comes first and is marked; limits come from the c
 
 t('questions: answered for the store the person uses; no refund promised by us', () => {
   const ios = questions('the App Store');
-  assert.equal(ios.length, 5);
+  assert.equal(ios.length, 4);
   assert.match(ios.find(x => /cancel/.test(x.q)).a, /the App Store under Subscriptions/);
   assert.match(ios.find(x => /refund/.test(x.q)).a, /through Apple, so refunds are theirs/);
   assert.match(questions('Google Play').find(x => /refund/.test(x.q)).a, /through Google/);
   assert.match(questions().find(x => /refund/.test(x.q)).a, /Apple or Google/);
   assert.match(ios.find(x => /rating/.test(x.q)).a, /^No\./);
-  assert.match(ios.find(x => /brief/.test(x.q)).a, /only after you’ve agreed/);
   assert.match(FREE_STAYS, /Both themes/);
 });
 

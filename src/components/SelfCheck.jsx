@@ -75,7 +75,7 @@ function pad2(n) { return String(n).padStart(2, '0'); }
  *   eyebrow                  — mono uppercase label (e.g. 'BRAIN CHECK')
  *   completeEyebrow          — eyebrow shown on the result screen
  *   feedsLabel               — line under the big number on the result
- *                              screen (e.g. 'feeds your Brain rating')
+ *                              screen (e.g. 'feeds your Track number')
  *   resultBlurb              — paragraph under feedsLabel
  */
 export default function SelfCheck({

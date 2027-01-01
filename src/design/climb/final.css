@@ -1,0 +1,149 @@
+/* ════ Over climb.css, and heavier than it: pages that load their own sheet are met by weight, not by order. ════ */
+html[data-design="console"][data-look] body {
+  /* ── the week's flight ── */
+  .cx-wc-u { font: 500 14px/20px var(--cx-sans); } .cx-wc-paid { display: inline-flex; align-items: center; gap: 4px; } .cx-wc-paid svg { flex: none; } .cx-wc-paid em { font: inherit; font-style: normal; }
+  .is-phone .cx-wc-n small.is-two { white-space: normal; width: 60px; line-height: 16px; }
+  .cx-wc-goal small { font: 500 14px/20px var(--cx-sans); margin-top: 6px; }
+  .is-phone .cx-wc-goal small { font: 500 12px/15px var(--cx-sans); margin-top: 2px; white-space: nowrap; }
+  .cx-wc-fill { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 5px 0 0 9px; background: var(--cxd-text); color: var(--cxd-on-go, var(--cx-on-go)); border-radius: 0; font: 500 13px/17px var(--cx-sans); white-space: nowrap; overflow: hidden; } .cx-wc-day.is-top.is-today .cx-wc-d { position: relative; z-index: 1; color: var(--cxd-on-go, var(--cx-on-go)); } .cx-wc-fill small { font: inherit; } .is-phone .cx-wc-fill { font-size: 12px; padding-left: 7px; } .is-phone .cx-wc-paid { gap: 3px; } .is-phone .cx-wc-fill .cx-wc-paid { letter-spacing: -.01em; } @media (max-width: 379px) { .is-phone .cx-wc-paid svg { display: none; } }
+
+  /* ── one face, one step ── */
+  .cx-dt .cx-face { flex: none; } .cx-dt-who { gap: 9px; }
+  .cx-dt-pr { color: var(--cx-gold); font: 600 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); letter-spacing: 0; }
+  .cx-dt .cx-dt-ovr { width: 52px; } .cx-dt.has-cats :is(th, td):not(.cx-dt-pos, .cx-dt-l, .cx-dt-name) { padding-left: 20px; }
+
+  /* ── readings on the Hub: the Vitals page's squares on its band ── */
+  .cx-vb-lane { position: relative; display: block; height: 40px; }
+  .cx-vb-lane > u { position: absolute; left: 0; right: 0; top: 26%; height: 48%; border-radius: 4px; background: var(--cx-s3); }
+  .cx-vb-lane > i { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 1.6px; background: var(--cx-climb); }
+  .cx-vb-lane > i.is-now { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 3.4px; background: var(--cx-text); }
+}
+html[data-design="console"][data-look] body { .cx-hub-take-card .cx-hub-fc { border: 0; padding: 8px 0 0; background: none; }
+}
+html[data-design="console"][data-look] body {
+  .cx-rc-pt { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 15px; }
+  /* the next one is the one to aim for: halfway to a climbed step, under the full lid. What lies beyond it is quiet. */
+  /* the group's foot: what it added up to, then, under a rule, the two things you rarely need, one at each side */
+  .cx-dt-order { margin: 0 0 -4px; font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-muted); }
+}
+html[data-design="console"][data-look] body {
+  /* card styles: each swatch shows its own finish, a locked one its lock */
+  .cx-hub-cs-swatch { position: relative; display: grid; place-items: center; width: 44px !important; height: 32px !important; border-radius: 7px; background-color: var(--cx-s3); color: var(--cx-mid); }
+  .cx-hub-cs-swatch[data-cx-card="rule"] { box-shadow: inset 0 5px 0 var(--cx-climb) !important; } .cx-hub-cs-swatch[data-cx-card="rule"] svg { margin-top: 5px; }
+  .cx-hub-cs-swatch[data-cx-card="gilt"] { border: 2px solid var(--cx-gold) !important; }
+}
+html[data-design="console"][data-look] body .cx-hub-addbar { position: relative; z-index: 1; }
+
+/* ════ The old forms (new goal, new habit, add a reward, add a friend, the full ratings) in the design's own colours and type.
+   The same bridge the pages use (sweep.css .cx-sweep-scope), laid over the old modal. ════ */
+html[data-design="console"][data-look] body .modal-overlay {
+  --display: var(--cx-display);
+  --serif: var(--cx-display);           /* phone titles: var(--serif, Georgia) !important */
+  --mono: var(--cx-sans);
+  --sans: var(--cx-sans);
+  --body: var(--cx-sans);
+  --text: var(--cx-text);
+  --text-mid: var(--cx-mid);
+  --text-muted: var(--cx-muted);
+  --border: var(--cx-line);
+  --border-lt: var(--cx-line);
+  --os-border: var(--cx-line);
+  --os-border-md: var(--cx-line);
+  --os-border-hi: var(--cx-line-strong);
+  --os-surface: var(--cx-s1);
+  --card: var(--cx-s1);
+  --surface: var(--cx-s1);
+  --surface2: var(--cx-s2);
+  --surface-deep: var(--cx-s2);
+  --bg-base: var(--cx-bg);
+  --bg-raised: var(--cx-s1);
+  --bg-overlay: var(--cx-s2);
+  --cream: var(--cx-s1);
+  --em-text: var(--cx-accent);
+  --gold-text: var(--cx-gold);
+  --gold-hi-text: var(--cx-gold);
+  --fs-floor: 12px;
+  --text-xs: 12px;
+  --radius-sm: var(--cx-r-cell);
+  --radius-md: var(--cx-r-panel);
+  --radius-lg: var(--cx-r-panel);
+  --radius-xl: var(--cx-r-panel);
+  --shadow-xs: var(--cx-shadow);
+  --shadow-sm: var(--cx-shadow);
+  --shadow-md: var(--cx-shadow);
+  --shadow-lg: var(--cx-shadow);
+  --accent-glow: var(--cx-shadow);
+  --accent-glow-hi: var(--cx-shadow);
+  --accent-line: var(--cx-line);
+  --accent-line-soft: var(--cx-line);
+  --accent-line-mid: var(--cx-line-strong);
+  --border-card: 1px solid var(--cx-line);
+  --border-widget: 1px solid var(--cx-line);
+  --border-input: 1px solid var(--cx-line-strong);
+  --border-modal: 1px solid var(--cx-line);
+  --grad: var(--cx-bg);
+  font-family: var(--cx-sans);
+  color: var(--cx-text);
+  --em: var(--cx-climb); --em-hi: var(--cx-climb); --em-on: var(--cx-on-accent); --border-modal: 0;
+}
+html[data-design="console"][data-look] body {
+  .modal-overlay { background: rgba(0, 0, 0, .62) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .modal-overlay .modal { background: var(--cx-bg) !important; border: 0 !important; box-shadow: none !important; color: var(--cx-text) !important; font-family: var(--cx-sans) !important; border-radius: 20px; }
+  .modal-overlay .modal :is(h2, h3) { font: 600 22px/28px var(--cx-display) !important; color: var(--cx-text) !important; letter-spacing: 0 !important; font-style: normal !important; text-transform: none !important; }
+  .modal-overlay .modal .fg label, .modal-overlay .modal :is(.handle-claim-label, .af-eyebrow, [class*="eyebrow"], [class*="label"]) { font: 500 14px/20px var(--cx-sans) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--cx-mid) !important; }
+  .modal-overlay .modal :is(input:not([type=checkbox]):not([type=radio]):not([type=color]), select, textarea) { background: var(--cx-s2) !important; border: 0 !important; border-radius: 11px !important; color: var(--cx-text) !important; font-family: var(--cx-sans) !important; min-height: 44px; box-shadow: none; }
+  .modal-overlay .modal :is(input, textarea)::placeholder { color: var(--cx-muted); opacity: 1; }
+  .modal-overlay .modal .btn:not(.btn-primary) { background: var(--cx-s3) !important; color: var(--cx-text) !important; border: 0 !important; box-shadow: none !important; }
+  .modal-overlay .modal .btn { font: 600 15px/20px var(--cx-sans) !important; border-radius: 12px !important; min-height: 46px; letter-spacing: 0 !important; text-transform: none !important; }
+  .modal-overlay .modal :is(.habit-kind-seg button, .habit-opt-sec) { background: var(--cx-s1); border: 0; border-radius: 12px; } .modal-overlay .modal .habit-kind-seg button.is-on { background: var(--cx-s3); box-shadow: inset 0 0 0 2px var(--cx-text); }
+  .modal-overlay .modal :is(p, span, div, small, b, button) { font-family: var(--cx-sans); }
+  /* chosen, and there to be chosen: classic wrote white on its accent, and a grey, and both are too faint on a look's own colours */
+  .modal-overlay .modal .hol-modal-tab { color: var(--cx-mid); border: 0; background: var(--cx-s1); border-radius: 10px; min-height: 44px; }
+  .modal-overlay .modal .hol-modal-tab.is-active { background: var(--cx-s3); color: var(--cx-text); box-shadow: inset 0 0 0 2px var(--cx-text); }
+  .modal-overlay .modal [aria-labelledby="also-counts-for"] button { background: var(--cx-s1) !important; border: 0 !important; border-radius: 10px !important; color: var(--cx-text) !important; }
+  .modal-overlay .modal [aria-labelledby="also-counts-for"] button[aria-pressed="true"] { background: var(--cx-s3) !important; box-shadow: inset 0 0 0 2px var(--cx-text); }
+  .modal-overlay .modal .report-reason-chip { background: var(--cx-s2); border-color: transparent; color: var(--cx-text); border-radius: 10px; min-height: 40px; }
+  .modal-overlay .modal .report-reason-chip.selected { background: var(--cx-s3); color: var(--cx-text); border-color: var(--cx-text); }
+}
+
+/* ── the full ratings, in the page's own type and one colour: the ring is gone, the card above it already draws the climb ── */
+html[data-design="console"][data-look] body .cx-hub-ratings {
+  .ratings-ledger { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+  .ratings-ledger * { font-family: var(--cx-sans) !important; letter-spacing: 0 !important; text-transform: none !important; font-style: normal !important; text-shadow: none !important; }
+  .ratings-ledger-head { border: 0 !important; padding: 0 0 6px !important; } .ratings-ledger-eyebrow { font: 400 15px/21px var(--cx-sans) !important; color: var(--cx-mid) !important; }
+  .prestige-up-cta { min-height: 48px; border: 0; border-radius: 12px; background: var(--cx-go); color: var(--cx-on-go); font: 600 16px/22px var(--cx-sans) !important; }
+  .ratings-ledger-donut-wrap > :not(.prestige-up-cta) { display: none !important; } .ratings-ledger-donut-wrap { min-height: 0 !important; margin: 0 !important; padding: 0 !important; }
+  .ratings-ledger-legend { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; } .ratings-legend-row { display: flex !important; align-items: center; gap: 12px; min-height: 58px; padding: 8px 16px !important; border: 0 !important; border-radius: 14px; background: var(--cx-s1) !important; color: var(--cx-text) !important; }
+  .ratings-legend-idx, .ratings-legend-chip { display: none !important; } .ratings-legend-label { font: 600 17px/23px var(--cx-display) !important; color: var(--cx-text) !important; } .ratings-legend-share { margin-left: auto; font: 400 14px/20px var(--cx-sans) !important; color: var(--cx-muted) !important; } .ratings-legend-share::after { content: ' of your rating'; } .ratings-legend-score { min-width: 40px; text-align: right; font: 600 26px/30px var(--cx-display) !important; color: var(--cx-text) !important; }
+  .ratings-ledger-focus { border: 0 !important; margin-top: 12px; display: flex; flex-direction: column; gap: 6px; } .ratings-focus-row { border-radius: 14px; background: var(--cx-s1) !important; border: 0 !important; padding: 12px 16px !important; } .ratings-focus-k { color: var(--cx-mid) !important; font: 400 14px/20px var(--cx-sans) !important; } .ratings-focus-v { color: var(--cx-text) !important; font: 600 16px/22px var(--cx-sans) !important; } .ratings-focus-step { color: var(--cx-mid) !important; font: 400 14px/20px var(--cx-sans) !important; }
+}
+html[data-design="console"][data-look] body .modal-overlay .modal .ratings-next-step { background: var(--cx-s1); border: 0; border-radius: 12px; } html[data-design="console"][data-look] body .modal-overlay .modal * { letter-spacing: 0 !important; text-transform: none !important; }
+html[data-design="console"][data-look] body .modal-overlay .modal .af-search, html[data-design="console"][data-look] body .modal-overlay .modal :is([class*="search"], [class*="handle-row"], [class*="input-wrap"]):has(> input) { background: var(--cx-s2) !important; border: 0 !important; border-radius: 11px; }
+
+/* ════ What the contrast check found on the older screens ════ */
+html[data-design="console"][data-look] body {
+  [cmdk-group-heading] { color: var(--cx-muted) !important; } [cmdk-item] { background: none !important; } [cmdk-item][data-selected="true"] { background: var(--cx-s3) !important; } [cmdk-item] span { color: var(--cx-text); }
+  .cx-hub-pick:disabled, .cx-hub-pick[aria-disabled="true"], .cx-hub-pick { opacity: 1 !important; } .cx-hub-pick:disabled { background: none !important; box-shadow: inset 0 0 0 1.5px var(--cx-s2); } .cx-hub-pick:disabled :is(.cx-hub-pick-s, .cx-hub-pick-sz, .cx-num, b) { color: var(--cx-muted); }
+  .is-next :is(.cx-hub-rw-at, .cx-hub-rw-kind, .cx-hub-rw-d, small), .cx-hub-cs-opt.is-on .cx-hub-cs-hint { color: var(--cx-text) !important; }
+  .cx-hub-rw .cx-dt-pr, .cx-hub-rw-pv, .cx-hub-rw li { opacity: 1 !important; }
+  .cx-hub-fr.is-on .cx-hub-fr-st { color: var(--cx-text); }
+  .cx-sweep-classic-settings .m-profile-btn-danger { color: var(--cx-danger) !important; border-color: var(--cx-danger) !important; }
+  .settings-group-danger button { background: none !important; } .settings-group-danger button, .settings-group-danger button span { color: var(--cx-danger) !important; }
+  .cx-sweep-classic-settings :is(.tp-level-red, .tp-level-amber, .tp-level-green, .tp-level).is-active { color: var(--cx-text) !important; background: var(--cx-s3) !important; box-shadow: inset 0 0 0 2px var(--cx-text); } .tp-level { color: var(--cx-mid) !important; }
+  .settings-group label span[style*="color"] { color: inherit !important; } .settings-group button span[style*="opacity"] { opacity: 1 !important; color: var(--cx-mid); }
+  .lb-panel :is(.lb-primary, .lb-rank) { color: var(--cx-text) !important; } .lb-panel .lb-secondary { color: var(--cx-good) !important; }
+  .lb-panel .prestige-badge { background: none !important; border: 0 !important; color: var(--cx-gold) !important; box-shadow: none !important; }
+}
+
+html[data-design="console"][data-look] body .cx-btn--primary:hover:not(:disabled) { background: var(--cx-go); color: var(--cx-on-go); }
+
+/* ── logging food on a desktop: the old panel, in the design's type and colours ── */
+html[data-design="console"][data-look] body .lfp {
+  --mono: var(--cx-sans); --display: var(--cx-display); --lf-base: var(--cx-s1); --lf-raised: var(--cx-s1); --lf-over: var(--cx-bg); --lf-deep: var(--cx-s2); --lf-dim: var(--cx-muted); --lf-accInk: var(--cx-on-go); --lf-accSoft: var(--cx-s3); --lf-gold: var(--cx-gold); --lf-track: var(--cx-track); --lf-ink: var(--cx-text); --lf-ink2: var(--cx-mid); --lf-muted: var(--cx-muted); --lf-hair: var(--cx-rule); --lf-hair2: var(--cx-s3); --lf-acc: var(--cx-text); 
+  background: var(--cx-bg) !important; border: 0 !important; color: var(--cx-text);
+}
+html[data-design="console"][data-look] body .lfp input { background: transparent !important; }
+html[data-design="console"][data-look] body [class^="lfp"], html[data-design="console"][data-look] body [class*=" lfp"] { font-family: var(--cx-sans) !important; letter-spacing: 0 !important; text-transform: none !important; }
+
+html[data-design="console"][data-look] body .cx-rc-flight .is-top .cx-wc-up { display: flex; flex-direction: column; align-items: center; gap: 5px; align-self: stretch; margin: 0 -7px 0 -5px; }
+html[data-design="console"][data-look] body .cx-shell-coins-today.is-down { color: var(--cx-muted); }

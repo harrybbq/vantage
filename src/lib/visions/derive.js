@@ -6,9 +6,9 @@
  * definitions.js (caps at 365 iterations); everything else is O(n) on
  * habits/achievements/trackers, all of which are tiny lists.
  *
- * Level/XP was retired in 2026-10: honours stay, and their `xp` values
- * still weight the ratings (lib/ratings/derive.js, netlify/lib/
- * visionXp.js), but there is no level to derive or show any more.
+ * Level/XP was retired in 2026-10, and honours stopped moving the ratings
+ * on 2026-12-30. They are kept for their own sake; `xp` still counts under
+ * the rules before then (lib/ratings/derive.js, netlify/lib/visionXp.js).
  * Prestige is the long-term goal (lib/ratings/prestigeRewards.js).
  */
 
@@ -53,11 +53,14 @@ export function newlyUnlockedIds(S) {
 // The Finance category's own honours, retired with it from the rating on
 // 2026-12-14 (the savings ones are MONEY_HONOURS). Shown only once earned.
 export const RETIRED_HONOURS = Object.freeze(new Set(['check-finance', 'finance-30', 'finance-100']));
+// The self-checks went with the old rules (2026-12-30): nothing offers one
+// once the new ones are on, so their honours show only if already earned.
+export const CHECK_HONOURS = Object.freeze(new Set(['check-brain', 'check-fitness', 'check-social']));
 
 export function shownVisions(S, money = moneyNow()) {
   const stamped = (S && S.visions) || {};
   return VISIONS.filter(v => stamped[v.id]
-    || ((money || !MONEY_HONOURS.has(v.id)) && !RETIRED_HONOURS.has(v.id)));
+    || ((money || !MONEY_HONOURS.has(v.id)) && !RETIRED_HONOURS.has(v.id) && !(S && S.ratingClimb && CHECK_HONOURS.has(v.id))));
 }
 
 export function deriveVisionState(S) {

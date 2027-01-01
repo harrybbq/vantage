@@ -18,6 +18,7 @@ import { FLOOR_MACROS } from '../data/trainingProgramme';
 import { wasSaid, markSaid } from '../lib/diet/goalSaid';
 import { isKnownFood, isFloor } from '../lib/diet/foodDay';
 import { ask } from '../lib/ask';
+import { refreshDaySummary } from '../lib/diet/daySummary';
 
 /** A food goal is announced for today only, and once a day on this device
  *  (it used to be said again on every visit to the page). */
@@ -313,6 +314,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   const [showFoodSearch, setShowFoodSearch] = useState(false);
   const [knownFood, setKnownFood] = useState(null);   // a food with its own numbers, for the host's short add (addView)
   const [foodPrefill, setFoodPrefill] = useState(null);
+  const [editing, setEditing] = useState(null);       // a logged row being corrected, in the same form
   const [goalsOpen, setGoalsOpen] = useState(false);
   const goalHitRef = useRef({});
   const desktop = useDesktop();
@@ -455,11 +457,14 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
   const calConsumed = summary?.calories || 0;
   const otherMacros = macros.filter(m => m.name !== 'Calories');
 
+  // The page and the Hub's cards both show the targets: tell them both.
+  const targetsChanged = () => { reload(); refreshDaySummary(userId); };
+
   async function handleSaveMacro(id, data) {
     await supabase.from('nutrition_macros').update(data).eq('id', id);
     setEditingId(null);
     setMenuMacro(null);
-    reload();
+    targetsChanged();
   }
 
   async function handleDeleteMacro(macro, { asked = false } = {}) {
@@ -468,7 +473,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
     if (!asked && !(await ask({ title: `Delete the ${macro.name} target?`, yes: 'Delete', danger: true, classic: `Delete "${macro.name}" macro?` }))) return;
     await supabase.from('nutrition_macros').delete().eq('id', macro.id);
     setMenuMacro(null);
-    reload();
+    targetsChanged();
   }
 
   async function handleMove(macro, dir) {
@@ -481,14 +486,14 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
       supabase.from('nutrition_macros').update({ display_order: macro.display_order }).eq('id', swap.id),
     ]);
     setMenuMacro(null);
-    reload();
+    targetsChanged();
   }
 
   async function handleAddMacro(form) {
     const maxOrder = macros.reduce((m, x) => Math.max(m, x.display_order), 0);
     await supabase.from('nutrition_macros').insert({ user_id: userId, ...form, display_order: maxOrder + 1 });
     setShowAddSheet(false);
-    reload();
+    targetsChanged();
   }
 
   if (loading) return null;
@@ -540,6 +545,7 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
           valueOf={m => getMacroValue(summary, m)}
           onLogFood={() => setShowFoodSearch(true)}
           onQuickAdd={quickAdd}
+          onEditEntry={entry => { setEditing(entry); setShowFoodSheet(true); }}
           onRemoveEntry={removeEntry}
           onRestoreEntry={restoreEntry}
           onDate={onDate}
@@ -731,9 +737,15 @@ export default function NutritionSection({ userId, S, selectedDate, calYear, cal
           userId={userId}
           logDate={date}
           prefill={foodPrefill}
+          entry={editing}
           onSaveMeal={saveMeal}
-          onClose={() => { setShowFoodSheet(false); setFoodPrefill(null); }}
-          onSaved={() => { recalcSummary(date); reload(); }}
+          onClose={() => { setShowFoodSheet(false); setFoodPrefill(null); setEditing(null); }}
+          onSaved={async changed => {
+            // A corrected row is worked out before the day is read again; the
+            // totals come from the rows, so it is counted once whatever it was.
+            if (changed) { await recalcSummary(changed.log_date); freq.refresh(); } else recalcSummary(date);
+            reload();
+          }}
         />
       )}
     </div>

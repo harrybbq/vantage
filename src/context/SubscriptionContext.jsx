@@ -11,6 +11,7 @@ export const SubscriptionContext = createContext({
   isFree: true,
   hasPro: false,
   proPlan: null,
+  proSince: null,
   isMonthly: false,
   isAnnual: false,
   proIsLive: false,

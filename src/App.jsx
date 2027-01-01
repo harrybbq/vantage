@@ -21,6 +21,7 @@ import { OWNER_SURFACES_IN_BUILD } from './lib/native/ownerSurfaces';
 import { parseSecurityLink } from './lib/security/deepLink';
 import { SCHEMES, applyScheme, applyTheme, resolveEffectiveTheme, schemeFromHex, currentAccentHex } from './components/SettingsSection';
 import { useApplyDesign, DesignProvider } from './hooks/useDesign';
+import { isConsoleFamily, DESIGN_PICKED_EVENT } from './lib/design/design';
 import { isNewCohort } from './lib/account/cohort';
 // Console redesign mount points (src/design/console/README.md). Each area's
 // entry module is owned by that area's agent; null = classic renders.
@@ -28,10 +29,14 @@ import DesignSlot from './design/DesignSlot';
 import { ConsoleHub } from './design/console/hub';
 import { ConsoleTrack, ConsoleHoliday } from './design/console/track';
 import {
-  ConsoleHabits, ConsoleSettings, ConsoleAchievements, ConsoleShop, ConsoleLeaderboard, ConsoleFriends,
+  ConsoleHabits, ConsoleSettings, ConsoleAchievements, ConsoleShop, ConsoleLeaderboard, ConsoleFriends, ConsoleHonours,
   ConsolePaywall, ConsoleAuth,
 } from './design/console/sweep';
 import { ownCounts } from './design/console/sweep/paywallCopy';
+// The climb (src/design/climb/README.md): its own screens, where drawn. null = the console's.
+import { ClimbHub, ClimbSettings, ClimbPaywall, ClimbShell, ClimbOnboarding, ClimbOverlay } from './design/climb';
+import { useTryLook, forgetTriedLook } from './lib/design/tryLook';
+import { forgetLooksMet } from './design/climb/looks/met';
 // Console chrome (SHELL): sidebar, top bar, phone app bar, tab bar, More.
 // Lazy, so classic never downloads it.
 const ConsoleShell = lazy(() => import('./design/console/shell/ConsoleShell'));
@@ -66,7 +71,8 @@ import { meaningfulEvidence } from './lib/state/meaningful';
 import Onboarding from './components/onboarding/Onboarding';
 import { pickById, markInvited } from './lib/onboarding/onboarding';
 import { shareInvite } from './lib/onboarding/shareInvite';
-import { ONBOARDING_DO_EVENT } from './lib/onboarding/bus';
+import { ONBOARDING_DO_EVENT, ADD_TRACKER } from './lib/onboarding/bus';
+import { withoutExamples } from './lib/trackers/examples';
 import { OPEN_PAYWALL_EVENT } from './lib/paywallBus';
 import { useDeviceCalendar } from './hooks/useDeviceCalendar';
 import { withDeviceEvents } from './lib/calendar/device';
@@ -91,7 +97,11 @@ import MobileAppBar from './components/mobile/MobileAppBar';
 import { registerPushToken, handleIncomingPush } from './lib/push/handlers';
 import NotificationPermissionPrompt, { hasAskedPushPrePrompt } from './components/NotificationPermissionPrompt';
 import BootSequence from './components/BootSequence';
-import { compressImageDataUrl } from './lib/image/compress';
+import { compressImageDataUrl, compressBackground } from './lib/image/compress';
+import {
+  pageKey, pictureOn, fxOn, classicKey, classicFxKey, sharedWith, pagesWithPictures, roomFor, fits, nameList,
+  withPicture, withoutPicture, withShared, withFx,
+} from './lib/backgrounds/pages';
 import WidgetBoundary from './components/WidgetBoundary';
 import SaveStatusPill from './components/SaveStatusPill';
 import { clearLocalUserData } from './lib/state/clearLocal';
@@ -235,7 +245,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       'Your latest changes haven\'t reached the cloud yet. Sign out anyway and discard them?'
     )) return;
     await onSignOut();
-    if (!loadError) await clearLocalUserData(userId);
+    if (!loadError) { await clearLocalUserData(userId); forgetTriedLook(); forgetLooksMet(); }
   }
   const { atLimit } = useTierLimits();
   const { hasPro } = useSubscriptionContext();
@@ -244,21 +254,32 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // extra events cannot be saved — see lib/calendar/device.js. `S`
   // itself, and every write, stays exactly as it was.
   const deviceEvents = useDeviceCalendar(hasPro);
-  const calendarS = useMemo(() => withDeviceEvents(S, deviceEvents), [S, deviceEvents]);
   const { isOwner, checked: ownerChecked } = useIsOwner(userId);
   // ── Design switch (console redesign foundation; src/design/console/README.md) ──
   // 'classic' | 'console' from S.design. Accounts created from the Nov 2026
   // cut-over on default to console (lib/account/cohort.js); for earlier
   // accounts it stays an owner preview until the launch flip. Sets <html data-design> + the console accent vars; provided
   // to the tree below via <DesignProvider>. Must stay above any early return.
+  const trying = useTryLook();   // a look worn until midnight (climb only; a note on this device, never in S)
   const design = useApplyDesign(S, {
     isOwner,
     accent: currentAccentHex(S),
+    second: S.colorScheme === 'custom' ? S.customStep || null : null,   // their own top step (climb only)
+    trying: SCHEMES.find(s => s.id === trying?.id)?.em || null,
     theme: resolveEffectiveTheme(S.theme || 'cream-pro'),
     createdAt: userCreatedAt,
   });
   // ── end design switch ──
-  const isConsole = design === 'console';
+  const isConsole = isConsoleFamily(design);
+  const isClimb = design === 'climb';
+  // The climb leaves out the two example trackers an account was made with
+  // and never used (lib/trackers/examples.js). A view, like the calendar's
+  // above: S keeps them, every write goes to S, and every other design
+  // shows them.
+  const viewS = useMemo(() => (isClimb ? withoutExamples(S) : S), [isClimb, S]);
+  const calendarS = useMemo(() => withDeviceEvents(viewS, deviceEvents), [viewS, deviceEvents]);
+  const Shell = (isClimb && ClimbShell) || ConsoleShell;
+  const Welcome = (isClimb && ClimbOnboarding) || Onboarding;
   const reduceMotion = useReducedMotion();
   const pm = !isConsole ? pageMotion : (reduceMotion ? consoleMotionStill : consoleMotion);
   // Passive WHOOP sync — refreshes vitals/burn whenever the app opens or
@@ -331,13 +352,24 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     if (OWNER_SURFACES_IN_BUILD && parseSecurityLink(window.location.search)) return 'upgrade';
     return 'hub';
   });
+  // The owner's switch swaps the whole Settings page. Land on the tab the
+  // switch is on, so the way back is still in front of them.
+  useEffect(() => {
+    const go = () => setSettingsTab({ tab: 'appearance', n: Date.now() });
+    window.addEventListener(DESIGN_PICKED_EVENT, go);
+    return () => window.removeEventListener(DESIGN_PICKED_EVENT, go);
+  }, []);
   const [openModal, setOpenModal] = useState(null);
   const [coinToast, setCoinToast] = useState({ message: '', type: '', visible: false });
   const [localDataExists, setLocalDataExists] = useState(() => hasLocalStorageData());
   const [noBanner, setNoBanner] = useState(() => localStorage.getItem('vb4_no_banner') === '1');
-  // Backgrounds now live in synced state (S.backgrounds) so they follow
-  // the account across devices. See the migration effect below.
-  const backgrounds = S.backgrounds || {};
+  // Backgrounds live in synced state (S.backgrounds) so they follow the
+  // account across devices (see the migration effect below), a picture a
+  // page: lib/backgrounds/pages.js has the keys and the rules. Classic's
+  // pages keep their own tab, so they say which one is open (`onView`).
+  const [classicView, setClassicView] = useState({});
+  const setTrackView = useCallback(v => setClassicView(prev => (prev.track === v ? prev : { ...prev, track: v })), []);
+  const setGoalsView = useCallback(v => setClassicView(prev => (prev.achievements === v ? prev : { ...prev, achievements: v })), []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [legalPage, setLegalPage] = useState(null);
@@ -364,8 +396,15 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const bgInputRef = useRef(null);
   const coinToastTimer = useRef(null);
 
-  // Apply stored colour scheme once state loads
+  // Apply stored colour scheme once state loads. While a look is being
+  // tried (climb only) the older sheets' accent follows it too.
+  const triedScheme = isClimb ? trying?.id || null : null;
+  const wasTrying = useRef(false);
   useEffect(() => {
+    const tried = triedScheme && SCHEMES.find(s => s.id === triedScheme);
+    if (tried) { wasTrying.current = true; applyScheme(tried); return; }
+    if (wasTrying.current && !S.colorScheme) applyScheme(SCHEMES[0]);
+    wasTrying.current = false;
     if (S.colorScheme === 'custom' && S.customColor) {
       applyScheme(schemeFromHex(S.customColor));
     } else if (S.colorScheme) {
@@ -373,7 +412,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       if (scheme) applyScheme(scheme);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [S.colorScheme, S.customColor]);
+  }, [S.colorScheme, S.customColor, triedScheme]);
 
   // One-time migration: backgrounds used to be stored device-locally in
   // localStorage('vb4_bg'). Move any found into the synced state so they
@@ -487,11 +526,11 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   const [honourIds, setHonourIds] = useState([]);
   const prePromptWaiting = useRef(false);
   const showVisionToast = (msg, isEarn, duration) => {
-    if (isConsole) return;
+    if (isConsole || design === 'wait') return;   // 'wait': the climb's styles are on their way, and it shows the moment
     showCoinToast(msg, isEarn, duration, { label: 'See all', onClick: () => setVisionsOpen(true) });
   };
-  const visionState = useVisions(S, update, showVisionToast, id => {
-    if (isConsole) {
+  const visionState = useVisions(viewS, update, showVisionToast, id => {
+    if (isConsole || design === 'wait') {
       haptic('HEAVY');
       setHonourIds(prev => (prev.includes(id) ? prev : [...prev, id]));
       if (!hasAskedPushPrePrompt()) prePromptWaiting.current = true;
@@ -612,7 +651,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     // open the paywall modal instead of the add modal.
     const baseId = typeof id === 'string' ? id.split(':')[0] : id;
     const cap = MODAL_CAPS[baseId];
-    if (cap && atLimit(cap.key, cap.count(S))) {
+    if (cap && atLimit(cap.key, cap.count(viewS))) {
       setOpenModal(`paywall:${cap.key}`);
       return;
     }
@@ -629,6 +668,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // (handleOpenModal, so free-tier caps still apply). Friends shares the
   // invite link instead and returns shareInvite's result.
   function onboardingDo(id, from) {
+    if (id === ADD_TRACKER) { handleOpenModal('addTrackerModal'); return undefined; }
     const p = pickById(id);
     if (!p) return undefined;
     onboardingGo(p.first.section, p.first.sub);
@@ -739,41 +779,58 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
     bgInputRef.current?.click();
   }
 
+  // The page in front of you, and what is behind it. The console's own
+  // tabs say which view of a route is open; classic's say it themselves.
+  // The trips route is Track › Calendar there, so it wears the calendar's
+  // picture unless one was saved for it.
+  const bgRoute = isConsole && activeSection === 'holiday' && !S.backgrounds?.holiday ? 'track' : activeSection;
+  const bgPage = pageKey(bgRoute, bgRoute === activeSection ? (isConsole ? subTab : classicView)[bgRoute] : null);
+  const behind = pictureOn(S.backgrounds, bgPage);
+  // Until we have heard whether this is the owner, a write treats Money as a page someone can see.
+  const bgOpts = { isOwner: isOwner || !ownerChecked };
+  // What the background sheet says about it, in words: whose picture it
+  // is, and whether there is room for another.
+  const bgInfo = useMemo(() => (!isConsole ? null : {
+    from: behind.from,
+    others: nameList(sharedWith(S.backgrounds, bgPage, { isOwner })),
+    full: !roomFor(S, bgPage, { isOwner }),
+    elsewhere: nameList(pagesWithPictures(S.backgrounds, bgPage, { isOwner }), 3),
+    onShared: behind.back ? () => update(prev => withShared(prev, bgPage)) : null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [isConsole, S.backgrounds, bgPage, isOwner, behind.from, behind.back]);
+
   // Open the crop modal after the user picks an image; the modal's
   // confirm callback is what actually writes to S.backgrounds. cropTarget
-  // captures the section (rather than reading activeSection later) so the
-  // saved crop lands where the user picked it even if they navigate
-  // while the modal is open.
-  const [cropTarget, setCropTarget] = useState(null); // { section, src } | null
+  // captures the page (rather than reading it later) so the saved crop
+  // lands where the user picked it even if they navigate while the modal
+  // is open. Classic still sets the picture for its whole section.
+  const [cropTarget, setCropTarget] = useState(null); // { key, src } | null
   function handleBgFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const section = activeSection;
+    const key = isConsole ? bgPage : classicKey(S.backgrounds, bgPage);
     const reader = new FileReader();
-    reader.onload = ev => setCropTarget({ section, src: ev.target.result });
+    reader.onload = ev => setCropTarget({ key, src: ev.target.result });
     reader.readAsDataURL(file);
     e.target.value = '';
   }
   async function handleBgCropConfirm(croppedDataUrl) {
     if (!cropTarget) return;
-    const { section } = cropTarget;
-    // The crop has already been rendered at output size; still pass
-    // through the compressor as a safety net (clamps long edge + JPEG).
-    const compressed = await compressImageDataUrl(croppedDataUrl);
-    update(prev => ({
-      ...prev,
-      backgrounds: { ...(prev.backgrounds || {}), [section]: compressed },
-    }));
+    const { key } = cropTarget;
+    const photo = await compressBackground(croppedDataUrl);
     setCropTarget(null);
+    if (!photo) { showCoinToast('That picture couldn’t be read. Try another one.', false); return; }
+    // Asked before the picker opens too (the sheet); a big one can still not fit.
+    if (!fits(S, key, photo, bgOpts)) {
+      showCoinToast('Your pictures have reached their limit. Take one off another page first.', false);
+      return;
+    }
+    update(prev => withPicture(prev, key, photo, bgOpts));
   }
 
   function handleRemoveBg() {
-    const section = activeSection;
-    update(prev => {
-      const bgs = { ...(prev.backgrounds || {}) };
-      delete bgs[section];
-      return { ...prev, backgrounds: bgs };
-    });
+    const key = isConsole ? bgPage : classicKey(S.backgrounds, bgPage);
+    update(prev => withoutPicture(prev, key, bgOpts));
   }
 
   // Escape key to cancel connect
@@ -804,7 +861,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // The console has its own attribute (data-cx-photo, console/shell.css):
   // classic's plates target classic markup, which console pages partly
   // reuse, so sharing one attribute would plate the wrong things.
-  const hasPhoto = !!backgrounds[activeSection];
+  const hasPhoto = !!behind.photo;
   const photoBehind = !isConsole && hasPhoto;
   const consolePhoto = isConsole && hasPhoto;
   useEffect(() => {
@@ -824,7 +881,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   // it puts up after a fresh sign-in) knows when there is an app to show.
   useEffect(() => { if (!loading) onReady?.(); }, [loading, onReady]);
 
-  if (loading) {
+  if (loading || design === 'wait') {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text-muted)', fontFamily: 'var(--mono)', fontSize: '13px', letterSpacing: '2px' }}>
         LOADING...
@@ -943,21 +1000,18 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
   }
 
   const showBanner = !noBanner && (justMigrated || localDataExists);
-  const currentBg = backgrounds[activeSection];
-  /* Dim and blur for the backdrop, per section for the same reason the
+  const currentBg = behind.photo;
+  /* Dim and blur for the backdrop, per page for the same reason the
      image is: a value that jumped when you changed page would read as a
-     bug. New key, defaults to nothing, so an account that has never
-     touched it looks exactly as it always has. */
-  const bgFx = { dim: 0, blur: 0, ...((S.bgFx || {})[activeSection] || {}) };
-  const setBgFx = next => update(prev => ({
-    ...prev,
-    bgFx: { ...(prev.bgFx || {}), [activeSection]: { dim: 0, blur: 0, ...next } },
-  }));
+     bug. Defaults to nothing, so an account that has never touched it
+     looks exactly as it always has. */
+  const bgFx = fxOn(S.bgFx, bgPage);
+  const setBgFx = next => update(prev => withFx(prev, isConsole ? bgPage : classicFxKey(prev, bgPage), next));
 
   // SectionProps — the one prop bag every console section slot receives
   // (src/design/console/README.md). Add to it; never rename a key.
   const sectionProps = {
-    S: calendarS, update, hydrated, userId, userEmail, isMobile, isOwner, hasPro, visionState,
+    S: calendarS, update, hydrated, userId, userEmail, isMobile, isOwner, hasPro, visionState, createdAt: userCreatedAt,
     navigate, activeSection,
     onOpenModal: handleOpenModal,
     onOpenPaywall: (id = 'generic') => handleOpenModal(`paywall:${id}`),
@@ -1030,10 +1084,11 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
           <div className="cx-bg-photo-dim" aria-hidden="true" style={{ background: `rgba(0,0,0,${(bgFx.dim / 100).toFixed(3)})` }} />
         )}
         <Suspense fallback={null}>
-          <ConsoleShell
+          <Shell
             {...sectionProps}
             background={currentBg || null}
             bgFx={bgFx}
+            bgInfo={bgInfo}
             onChangeBg={handleChangeBgClick}
             onRemoveBg={handleRemoveBg}
             onBgFx={setBgFx}
@@ -1134,7 +1189,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         {activeSection === 'hub' && (
           <motion.div key="hub" {...pm}>
             <WidgetBoundary variant="section" name="hub">
-            <DesignSlot use={ConsoleHub} props={sectionProps}>
+            <DesignSlot use={ConsoleHub} climb={ClimbHub} props={sectionProps}>
             {isMobile ? (
               <MobileHubSection
                 S={S}
@@ -1157,7 +1212,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             <WidgetBoundary variant="section" name="achievements">
             <DesignSlot use={ConsoleAchievements} props={sectionProps}>
             <Suspense fallback={null}>
-              <AchievementsSection S={S} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenVisions={() => setVisionsOpen(true)} />
+              <AchievementsSection S={S} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenVisions={() => setVisionsOpen(true)} onView={setGoalsView} />
             </Suspense>
             </DesignSlot>
             </WidgetBoundary>
@@ -1168,7 +1223,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             <WidgetBoundary variant="section" name="track">
             <DesignSlot use={ConsoleTrack} props={sectionProps}>
             <Suspense fallback={null}>
-              <TrackSection S={calendarS} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} userId={userId} requestedTab={trackTab} />
+              <TrackSection S={calendarS} update={update} active onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} userId={userId} requestedTab={trackTab} onView={setTrackView} />
             </Suspense>
             </DesignSlot>
             </WidgetBoundary>
@@ -1231,7 +1286,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         {activeSection === 'settings' && (
           <motion.div key="settings" {...pm}>
             <WidgetBoundary variant="section" name="settings">
-            <DesignSlot use={ConsoleSettings} props={sectionProps}>
+            <DesignSlot use={ConsoleSettings} climb={ClimbSettings} props={{ ...sectionProps, savedS: S }}>
             <SettingsSection S={S} update={update} active userId={userId} userEmail={userEmail} onSignOut={handleExplicitSignOut} requestedTab={settingsTab} onOpenLegal={setLegalPage} onOpenPalette={() => setPaletteOpen(true)} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenVisions={() => setVisionsOpen(true)} onOpenSchedule={isOwner ? () => navigate('upgrade') : null} />
             </DesignSlot>
             </WidgetBoundary>
@@ -1274,10 +1329,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
             <WidgetBoundary variant="section" name="friends">
             <DesignSlot use={ConsoleFriends} props={sectionProps}>
             <Suspense fallback={null}>
-            <MobileFriendsSection
-              userId={userId}
-              onUpgrade={() => handleOpenModal('paywall:friends')}
-            />
+            <MobileFriendsSection userId={userId} />
             </Suspense>
             </DesignSlot>
             </WidgetBoundary>
@@ -1290,7 +1342,7 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* Modals */}
       <Modals
         openModal={openModal}
-        S={S}
+        S={viewS}
         update={update}
         onClose={handleCloseModal}
         onOpen={handleOpenModal}
@@ -1300,17 +1352,18 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         onNavigate={navigate}
       />
 
-      <DesignSlot use={ConsolePaywall} props={{
+      <DesignSlot use={ConsolePaywall} climb={ClimbPaywall} props={{
         openId: openModal,
         // How many of the capped thing exist now, so the console sheet can
         // say "5 of 5". Read-only; null for ids that are not a counted cap.
-        count: paywallCount(openModal, S),
+        count: paywallCount(openModal, viewS),
         // The person's own counts for the top of the sheet. Read-only.
-        mine: typeof openModal === 'string' && openModal.startsWith('paywall:') ? ownCounts(S, openModal.slice('paywall:'.length)) : null,
+        mine: typeof openModal === 'string' && openModal.startsWith('paywall:') ? ownCounts(viewS, openModal.slice('paywall:'.length)) : null,
         onClose: handleCloseModal,
         onManage: () => { handleCloseModal(); navigate('settings'); },
         onShowToast: showCoinToast,
         onOpenLegal: setLegalPage,
+        ...(isClimb ? { S, update, createdAt: userCreatedAt } : null),   // the climb's sheet draws their own Hub in the look
       }}>
       <PaywallModal
         openId={openModal}
@@ -1359,11 +1412,14 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         navigate={navigate}
         openModal={handleOpenModal}
         S={S}
+        userId={userId}
+        onOpenHonours={() => setVisionsOpen(true)}
         sections={isConsole}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <CookieBanner onOpenLegal={setLegalPage} />
-      <InstallPrompt engaged={hydrated && hasLoggedSomething(meaningfulEvidence(S))} />
+      {/* It asks once per browser. In the climb the first tick is made on the first evening's own page, which covers it: wait for the Hub. */}
+      <InstallPrompt engaged={hydrated && (!isClimb || !!S.tutorialCompleted) && hasLoggedSomething(meaningfulEvidence(S))} />
       {AdminEditModal && isOwner && (
         <Suspense fallback={null}>
           <AdminEditModal
@@ -1376,11 +1432,12 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
           />
         </Suspense>
       )}
-      <VisionsModal
-        open={visionsOpen}
-        S={S}
-        onClose={() => setVisionsOpen(false)}
-      />
+      {/* The honours, one catalogue a design: from the rating card, search, a notice and Recent alike. */}
+      {visionsOpen && (
+        <DesignSlot use={ConsoleHonours} props={{ S, onClose: () => setVisionsOpen(false) }}>
+          <VisionsModal open S={S} onClose={() => setVisionsOpen(false)} />
+        </DesignSlot>
+      )}
       {cropTarget && (
         <BackgroundCropModal
           src={cropTarget.src}
@@ -1426,8 +1483,11 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
       {/* Onboarding — "pick what it's for, then do the first thing".
           Shows once for new accounts (the old tours' flag, so nobody who
           finished one sees it), replayable from Settings. Same component
-          in both designs. */}
-      <Onboarding
+          in both designs; the climb has its own (design/climb/first), and
+          until its file is here a plain page stands in, so nobody's first
+          sight of Vantage is a Hub that is then covered up. */}
+      <Suspense fallback={isClimb && S.tutorialCompleted == null ? <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 9500, background: 'var(--cx-bg)' }} /> : null}>
+      <Welcome
         S={S}
         update={update}
         visible={!S.tutorialCompleted}
@@ -1435,7 +1495,16 @@ function Board({ userId, userEmail, userCreatedAt = null, onSignOut, initialSett
         paused={!!openModal}
         onGo={onboardingGo}
         onDo={id => onboardingDo(id, 'overlay')}
+        {...(isClimb ? { navigate, onShowCoinToast: showCoinToast, createdAt: userCreatedAt } : null)}
       />
+      </Suspense>
+      {/* The climb's own overlays: the bar while a look is being tried, and what opens from it. */}
+      {isClimb && ClimbOverlay && (
+        <Suspense fallback={null}>
+          <ClimbOverlay S={S} update={update} userId={userId} createdAt={userCreatedAt} hasPro={hasPro} isMobile={isMobile} navigate={navigate}
+            activeSection={activeSection} busy={!!openModal} onOpenModal={handleOpenModal} onShowCoinToast={showCoinToast} onOpenLegal={setLegalPage} />
+        </Suspense>
+      )}
       {/* "Blocked" + who to talk to, after any block (item 113). */}
       <BlockedNoticeHost />
     </MutesProvider>

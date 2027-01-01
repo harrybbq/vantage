@@ -5,6 +5,7 @@ import {
 } from './dmModel.js';
 import { messageTextProblem, MESSAGE_FILTERED_TEXT } from '../moderation/messageFilter.js';
 import { safetyErrorKind, SUSPENDED_SHORT } from '../moderation/notices.js';
+import { tellWrote } from '../ratings/bus.js';
 
 /**
  * Direct-message data layer. 1:1 messaging between accepted friends;
@@ -198,6 +199,7 @@ export async function sendMessage(fromId, toId, body, { replyTo = null } = {}) {
     if (kind) throw safetyError(mapError(error), kind);
     throw new Error(mapError(error, 'Could not send.'));
   }
+  tellWrote();   // Social counts a day you both write (lib/ratings/rules.js)
   return data;
 }
 

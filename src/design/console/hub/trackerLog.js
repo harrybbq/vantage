@@ -15,6 +15,7 @@
 import { getWeekKey, countWeekLogs, trackerWeeklyCoins } from '../../../utils/helpers';
 import { recalcStreaks } from '../../../utils/streaks';
 import { markManual } from '../../../lib/trackers/autoLog';
+import { metEarlier } from '../../../lib/trackers/edit';
 
 export function applyTrackerChange(prev, trackerId, newVal, today, fx = {}) {
   const tracker = (prev.trackers || []).find(t => t.id === trackerId);
@@ -45,7 +46,7 @@ export function applyTrackerChange(prev, trackerId, newVal, today, fx = {}) {
       fx.onToast?.('+' + reward + ' ⬡ — ' + t.name + ' weekly goal!', true);
       fx.onGoal?.();
       next = { ...next, [awardKey]: true, coins: (next.coins || 0) + reward, coinHistory };
-    } else if (count < t.weeklyTarget && already) {
+    } else if (count < t.weeklyTarget && already && !metEarlier(t, newLogs, today)) {
       const coinHistory = [
         { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: Date.now() },
         ...(next.coinHistory || []),

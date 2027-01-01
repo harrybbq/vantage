@@ -1,63 +1,271 @@
-# Vantage — Ranking / Ratings System (context for Claude)
+# Vantage — the rating
 
-This file explains how the **OVR + category ratings** work end-to-end so an
-agent can reason about or modify them safely. Hand this to Claude alongside a
-task. Keep it in sync if you change the logic.
+How the **three numbers and OVR** work end to end, so they can be reasoned
+about or changed safely. Keep it in step with the code.
 
-> **Golden rule:** the rating algorithm lives in **TWO places that must stay
-> bit-for-bit identical** — the client `src/lib/ratings/derive.js` and the
-> server `netlify/lib/recompute.js`. They run in separate module
-> graphs (Vite bundle vs Netlify function) so the code is duplicated, not
-> imported. **Any change to one MUST be mirrored in the other**, or friends see
-> different numbers than the user (a silent rating bug).
+> **The rules changed on 2026-12-30** (owner: "New rules, called Track,
+> Health and Social"). They are ONE file, `src/lib/ratings/rules.js`, run by
+> the app and by the Netlify functions alike. The rules before them are kept,
+> unchanged, in `derive.js` and `netlify/lib/recompute.js` (§9), because they
+> answer until the SQL has been run, they say what an account's numbers were
+> on the day it moved over, and going back to an older build goes back to
+> them. Don't edit those two.
 
 ---
 
-## 1. What the system produces
+## 1. What it produces
 
-Four **category ratings** + one **OVR composite**, each an integer **1–99**:
+Three numbers and one overall, each a whole number from **1 to 99**:
 
-- `brain`, `finance`, `fitness`, `social` (1–99 each) — where your points
-  came from: what you are best at, what to work on
-- `ovr` (1–99) — from your points across ALL four, weighted: best category
-  in full, then ×0.5, ×0.35, ×0.25 (`BREADTH_WEIGHTS`). Not the mean
-  (until 2026-10-21 it was, and anyone who skipped a category was held
-  under 20 for life). Progress in any category raises it.
-
-Stored in two places:
-
-| Where | Field | Purpose |
+| Name on screen | Stored id | Grows from |
 |---|---|---|
-| Client state | `S.ratings = { brain, finance, fitness, social, ovr, computedAt }` | What the **user** sees. Recomputed locally (debounced) by `useRatings`. |
-| Supabase `profiles` | `ratings` (jsonb) + `ratings_ovr` (int) | What **friends** see. Written only by the server recompute function. |
+| **Track** | `brain` | ticks, calendar, goals |
+| **Health** | `fitness` | food, vitals, activity, gym, habits |
+| **Social** | `social` | messages both ways, friends, league weeks |
+| **OVR** ("rating" in the climb) | `ovr` | all three |
 
-**Trust boundary:** `S.ratings` is local and tamperable — editing it only
-changes the user's own view. Friends read `profiles.ratings_ovr`, which is
-derived server-side from raw `user_data.state`. So gaming must be prevented in
-the *derivation*, not by trusting the client.
+`finance` is retired and always reads 1. The ids never changed: they are in
+every account's `S.ratings`, `profiles.ratings`, `rating_snapshots` and on
+every tracker. `src/lib/ratings/names.js` is the one place an id becomes a
+name; `names.test.mjs` fails the build if the old words come back.
 
----
+| Where | Field | Who sees it |
+|---|---|---|
+| Client state | `S.ratings` | The **person**. Worked out locally, seconds after a tick |
+| `profiles` | `ratings` (jsonb), `ratings_ovr`, `ratings_computed_at` | **Everyone else**. Written only by the server |
 
-## 2. Data flow
-
-```
-user edits state ──► useRatings (1.5s debounce)
-                       ├─► deriveRatings(S)         → writes S.ratings (instant local view)
-                       └─► POST /.netlify/functions/recompute-ratings (JWT)
-                              └─► reads raw user_data.state via service role
-                              └─► deriveRatings(state)  (same algorithm)
-                              └─► PATCH profiles.{ratings, ratings_ovr, ratings_computed_at}
-```
-
-`recompute-ratings.js` also reads the user's **accepted friend count** from the
-`friendships` table for the social rating (the client passes `friendCount` via
-`ctx`).
+**Trust boundary:** `S.ratings` can be edited by anyone with the console open,
+and only they see it. The server works from the saved state and its own
+tables. Gaming is prevented in the rules, not by trusting the client.
 
 ---
 
-## 3. The maths
+## 2. The rules
 
-### 3a. Points → rating curve (`toRating`) — since 2026-10-21
+In one line: **each tab has a number; use a tab on a day and its number goes up.**
+
+| Number | What counts | Points | Cap |
+|---|---|---|---|
+| Track | Tick any tracker, with or without a category | 1 for the day | 1 a day |
+| | Add an event, a multi-day event or a trip (the day it is ADDED) | the same 1 | |
+| | Finish a goal, whatever it is about | 3 | 2 a week (Mon to Sun), and at least 7 days after it was made |
+| Health | Log any food, weight, sleep or resting heart rate, activity, or a gym session | 1 for the day | 1 a day |
+| | A day at least one habit was kept (clean, or inside its budget) | ½, on top | ½ a day however many habits; finished days only; up to 7 days after you were last about |
+| Social | You and a friend both write on the same day | 1 for the day | 1 a day |
+| | A new friend | 2 | the first 4 a climb |
+| | A settled league week with your group, if you used the app on 3 of its days | 2 | 1 a week |
+| Shared | Tick a tracker marked Health or Social | ⅔ to Track and ⅔ to that number | only if nothing better fills the day |
+
+- **A day is judged by what was asked THEN.** Changing any of these leaves
+  every day behind it alone, because the old answer is written down first, by
+  one function each; `targets.test.mjs` joins them to the rating and fails if
+  anything writes one another way.
+
+  | Change | Kept as | Written by |
+  |---|---|---|
+  | A tracker's daily target or days a week | `tracker.earlier` | `editTracker` |
+  | Its auto-fill rule or bar | `tracker.earlier[].auto` | `setAutoRule` |
+  | Removing it | `S.removedTrackers[id]`, no name | `removeTracker` |
+  | A habit's budget, or Quit to Cut down and back | `habit.earlier` | `setBudget`, `toCut`, `toQuit` |
+  | An event made several days, or one again | its own `createdAt` | `bornWith` |
+
+  The old rules follow the first two on both sides. Changing "Also counts for"
+  does re-split past days, and the form says so.
+- **Nothing decays.** A day off is a day the number stands still. A number can
+  only fall when something it rests on is removed: a friend or a habit
+  deleted, a goal or an event deleted, a group left. A removed tracker's days
+  stay as they were (one removed before 30 December 2026 left no record, and
+  its ticks count for Track at any amount).
+- **Everything counts from the last prestige**, and from the account's
+  creation before the first one.
+- **WHOOP and Oura readings never count** (item 124): `shareableView` takes
+  them out first. Self-checks, honours, coins and savings are not in it.
+- **A budget week nobody logged anything in** pays nothing until its owner
+  says they had none (`cutdown.js` `silent`), then all of it.
+- **Days** are the state's own day keys; a moment in time is its UTC day, on
+  both sides. Tomorrow's date is let through, for time zones ahead of UTC.
+
+**Points to numbers**
+
+```
+number = floor(1 + 98 × min(1, points / bar)^0.75), 1 to 99
+each number:  bar = 106.25 (170 / 1.6)
+OVR:          bar = 170, points = best + ½ next + 0.35 last (+ the climb's `extra`)
+```
+
+Rounded down, so 99 means full. A number at 99 keeps feeding OVR: **never tell
+anyone it has stopped counting.** Points are added in sixths, as whole
+numbers, so the two sides agree exactly.
+
+`ladder.test.mjs` lives whole lives through the rules: a committed person
+prestiges about every 101 to 104 days, someone who only trains 135, one tick a
+day 185, three days a week 266. A committed first month reads 41.
+
+---
+
+## 3. A climb, and who knows what
+
+`profiles.rating_climb` (server-owned; no client grant) says where the climb began:
+
+```
+{ v: 1, at, from, start: { brain, fitness, social }, extra, step: { at, by } }
+```
+
+- `from` the last day that does not count: the day of the last prestige.
+- `start`, `extra` what each number, and OVR, set out with. Zero after a
+  prestige; on the day the rules changed, whatever keeps a number from falling.
+- `step` how far OVR moved when this account came over to the new rules, and
+  when. The league and the weekly board take it off (§6).
+
+The app gets the same thing, plus the dates that live in tables, as
+`S.ratingClimb`: `{ …, food: [day], friends: [day], weeks: [Monday], two: [day] }`.
+With those it does the server's sum itself. **`S.ratingClimb` null means the
+server has not said the new rules are on, and the old ones answer.**
+
+```
+a tick ─► useRatings (1.5 s) ─► climbNumbers(S, S.ratingClimb) ─► S.ratings
+       └► (30 s) POST recompute-ratings
+              ├─ rpc rating_facts(user): dates, ids, amounts and counts, one read
+              ├─ climbNumbers(the same rules file)
+              ├─ PATCH profiles, if the climb there is still the one it read
+              └─ { ratings, prestige, climb, … } ─► adoptRating(S)
+```
+
+Food is not in S: `bus.js` puts the day into the cached climb at once. A sent
+message, or one received, asks the server again.
+
+**Bounds.** A state is written by its owner, and the server works out other
+people's boards and the nightly snapshot in the same few seconds. So `LIMITS`
+in `rules.js` says how much of anything is looked at (many times what anybody
+has), the SQL hands over no more, and the old rules get a cut-down state too
+(`boundedState`). `rules.test.mjs` holds the time and throws malformed states
+at it. The nightly job writes everyone who is ready first, then gives each
+account still to be worked out a few seconds; one that fails or is slow misses
+its own snapshot and nobody else's.
+
+**Load:** one RPC (about 5 kB back) and one PATCH a recompute; it was six
+requests. An account moving over reads its rating keys once more, and so does
+a prestige.
+
+---
+
+## 4. The day the rules changed, for each account
+
+`standing()` in `netlify/lib/recompute.js`, the first time an account is
+worked out with the SQL in:
+
+- **New since the change, never rated:** starts from nothing.
+- **Anyone else:** each number starts at the higher of what it read (the old
+  rules one last time, and the number on the profile, which is what people
+  had been seeing) and what was really done since the last prestige under the
+  new rules, held to 15 points. OVR is topped up by `extra` if the three
+  alone would read lower. **No number goes down.**
+
+The mark `rules: 2` inside `profiles.ratings` says which rules made it. A
+rating without it, or a prestige later than the climb, means an old build
+answered in between: the account moves over again, still never downwards. A
+rating set by hand (`admin-set-rating`, `hand: true`) is never kept as earned.
+
+**Order, and it is not optional:**
+
+1. `supabase/wipe_guard_2026_12.sql` (the safety copies; needs no deploy).
+2. `supabase/rating_climb_2026_12.sql`.
+3. Deploy, the same day. **Never before 2.** Without it nothing breaks and
+   nothing is lost, since the old rules go on answering on both sides, but the
+   new forms already save trackers and goals with no category and say every
+   tick counts, and the old rules pay those nothing. If it happens, run 2 at
+   once.
+
+**Going back:** deploy the build before. `prestige_baseline` is still
+written at every prestige for exactly this.
+
+---
+
+## 5. Prestige
+
+At a server-side OVR of 99 (`prestige-up.js`), once every 7 days: `prestige`
++1, `prestiged_at`, a new `rating_climb` from today with nothing in it, and
+the numbers, in one conditional write. Nothing of the person's is touched.
+`profiles.prestige_baseline` is still written (the old rules' raw points) for
+going back.
+
+- Lifetime sort key: `profiles.lifetime_rating` = `prestige × 100 + ratings_ovr`.
+- Names and colours: `src/lib/ratings/prestige.js`, `prestigeRewards.js`.
+
+### Tiers (display only)
+
+`src/lib/ratings/tiers.js` → `ovrTier(ovr)` maps the OVR to a glow band. Purely
+cosmetic (colour + label), does not affect any score:
+
+| OVR | Tier |
+|---|---|
+| 0–19 | Bronze |
+| 20–39 | Silver |
+| 40–59 | Gold |
+| 60–79 | Emerald |
+| 80–89 | Diamond |
+| 90–99 | Ruby |
+
+(Distinct from the 3-tier **Starting / Mid / Elite** scale `RatingsPanel.jsx`
+uses beside each number.)
+
+---
+
+## 6. Leagues and the weekly board
+
+`netlify/lib/ratingsEpoch.js`. `climbSince(now, then, prestigedAt, thenAt, step)`:
+a prestige in between counts as the climb to 99 plus the climb since; the
+account's own step to new rules is taken off. `FORMULA_EPOCH_ISO` keeps
+snapshots from before the last change off the boards: **set it to the deploy
+day whenever the sums change** (`ratingsEpoch.test.mjs` fails if it is older
+than the rules).
+
+---
+
+## 7. Changing something
+
+1. Change `rules.js`, and only there. Say what it does in `rules.test.mjs`.
+2. `node src/lib/ratings/ladder.test.mjs`: does the ladder still have a shape,
+   and can it be gamed? For a new source ask: can it be had cheaply and at
+   once? If so give it a cap, an age, or two people.
+3. If it needs a fact the database does not hand over yet, add it to
+   `rating_facts` as a date, an id or a count, and run
+   `node scripts/rating-facts/test.mjs` (needs Postgres 16).
+4. Every number moves at once, so decide what happens to the numbers people
+   have (§4), and set `FORMULA_EPOCH_ISO`.
+5. `todayLine.js` promises what the rules pay. Keep it true.
+
+---
+
+## 8. Key files
+
+| File | Role |
+|---|---|
+| `src/lib/ratings/rules.js` | The rules. Both sides |
+| `src/lib/ratings/names.js` | Id to name |
+| `src/lib/ratings/todayLine.js` | One line a number: what would move it today |
+| `src/lib/ratings/adopt.js`, `bus.js`, `src/hooks/useRatings.js` | The app's side |
+| `netlify/lib/recompute.js` | The server's side, and the old rules |
+| `netlify/lib/ratingStep.js`, `ratingsEpoch.js`, `leagues.js` | Measuring a week fairly |
+| `supabase/rating_climb_2026_12.sql` | `rating_facts`, `profiles.rating_climb` |
+| `src/lib/ratings/derive.js` | The old rules, app side |
+| `netlify.toml` | `node_bundler = "esbuild"` for the three CommonJS functions that run the rules |
+
+Tests: `rules`, `ladder`, `todayLine`, `names`, `ctx`, `profile` in
+`src/lib/ratings/`; `netlify/lib/recompute.test.mjs`, `ratingsEpoch.test.mjs`;
+`scripts/check-ratings-parity.mjs` (the old rules' two copies);
+`scripts/rating-facts/test.mjs` (the SQL, by hand).
+
+---
+
+## 9. The old rules, as they were
+
+Brain, Finance, Fitness and Social, in force until 2026-12-30: `derive.js` in
+the app, `netlify/lib/recompute.js` on the server, held together by
+`npm run check:parity`. After a prestige both took `profiles.prestige_baseline`
+(cached as `S.prestigeBaseline`) off the raw points.
+
+### 9a. Points → rating curve (`toRating`) — since 2026-10-21
 
 ```js
 toRating(points, full) = clamp(round(1 + 98 × min(1, points / full)^0.75), 1, 99)
@@ -74,7 +282,7 @@ year — `src/lib/ratings/ladder.test.mjs` simulates those people through the
 real code and prints the numbers. The weights are monotone: more points
 anywhere never lowers OVR.
 
-### 3b. Per-category composition (raw points before `toRating`)
+### 9b. Per-category composition (raw points before `toRating`)
 
 ```
 brainPts   = selfCheck + days×1 + trackers30d       + ach×2.5 + visions
@@ -98,7 +306,7 @@ work.
 calories within [50%, 130%] of the CURRENT Calories goal (accepted
 approximation).
 
-### 3c. The point sources
+### 9c. The point sources
 
 | Source | Function | Max / shape |
 |---|---|---|
@@ -115,7 +323,7 @@ Key constants (both files): `DAY_MS`, `TIME_SPACING_MS = 7 days`,
 
 ---
 
-## 4. Anti-gaming rules (important)
+### 9d. Anti-gaming, under the old rules
 
 The whole point: ratings should reflect sustained real activity, not bursts.
 
@@ -149,91 +357,3 @@ The whole point: ratings should reflect sustained real activity, not bursts.
 If you add a new point source, ask: *can a user inflate it cheaply and
 instantly?* If yes, gate it (history window, time-spacing, diminishing returns,
 or a hard cap) **in `deriveRatings`** so the server enforces it.
-
----
-
-## 4b. Prestige (competitive reset, lifetime standing)
-
-OVR stays 0–99. At **canonical OVR 99** the user may **prestige** (explicit,
-user-confirmed, server-validated): `profiles.prestige += 1` (cap 99) and the
-competitive climb restarts — **no user data is wiped**.
-
-- Mechanism: `prestige-up.js` snapshots the user's current **raw per-category
-  points** (`derivePoints` in `netlify/lib/recompute.js`) into
-  `profiles.prestige_baseline`; `recomputeUser` then derives ratings from
-  `max(0, rawPts − baseline)`. Each prestige overwrites (not adds to) the
-  baseline, so every climb starts from zero.
-- Cooldowns / self-check results / achievements / logs are untouched —
-  competitive reset only.
-- The client subtracts the same baseline: `recompute-ratings` and
-  `prestige-up` return it, `useRatings` caches it as `S.prestigeBaseline`
-  (additive key; server-cache, ignored by the wipe guard) and passes it to
-  `deriveRatings(S, { baseline })`. Before 2026-10-21 the client was
-  un-baselined — harmless while nobody could prestige, wrong once a
-  committed user does it every three months.
-- **Weekly numbers across a prestige** (`netlify/lib/ratingsEpoch.js`
-  `climbSince`): a prestige between two snapshots counts as the climb to 99
-  plus the climb since, for the weekly board and the group leagues. The
-  7-day prestige cooldown keeps it to one per week. The same file holds
-  `FORMULA_EPOCH_ISO`: snapshots from before the last formula change are
-  not compared — bump it to the DEPLOY day whenever the maths changes.
-- Lifetime sort key: `profiles.lifetime_rating` (generated column,
-  `prestige*100 + ratings_ovr`). All-time leaderboards sort by it.
-- Display: "Prestige 4" in words, "P4" on badges, coloured by band (until
-  2026-10-21 badges read "GREEN IV", a numeral that restarted per colour) —
-  `src/lib/ratings/prestige.js` (bands config) + `PrestigeBadge.jsx` +
-  `.prestige-*` CSS. Bands: P1-9 forest green, 10-19 yellow, 20-29 indigo,
-  30-39 red, 40-49 burgundy, 50-59 purple, 60-69 ocean, 70-79 cyan,
-  80-89 gold, 90-99 crimson. P0 = no badge.
-- `S.prestige` is a display-only local cache (fed by the recompute response);
-  the server enforces everything.
-
-## 5. Prestige tiers (display only — NOT part of the maths)
-
-`src/lib/ratings/tiers.js` → `ovrTier(ovr)` maps the OVR to a glow band. Purely
-cosmetic (colour + label), does not affect any score:
-
-| OVR | Tier |
-|---|---|
-| 0–19 | Bronze |
-| 20–39 | Silver |
-| 40–59 | Gold |
-| 60–79 | Emerald |
-| 80–89 | Diamond |
-| 90–99 | Ruby |
-
-(Distinct from the 3-tier **Starting / Mid / Elite** scale `RatingsPanel.jsx`
-uses to label individual category bars.)
-
----
-
-## 6. Key files
-
-| File | Role |
-|---|---|
-| `src/lib/ratings/derive.js` | **Client** algorithm. Source of truth #1. |
-| `netlify/functions/recompute-ratings.js` | **Server** algorithm — must mirror derive.js exactly. Source of truth #2. |
-| `src/hooks/useRatings.js` | Debounced recompute + server sync trigger. |
-| `src/lib/ratings/tiers.js` | Prestige tier bands (cosmetic). |
-| `src/components/RatingsPanel.jsx` | The "Ledger" UI: OVR hero + 4 category rows + tap-to-explain breakdown. `categoryBreakdown(S, cat)` (in derive.js) drives the modal. |
-| `src/components/SelfCheck.jsx` + `BrainCheck/FinanceCheck/FitnessCheck/SocialCheck.jsx` | The 16-question self-checks feeding `*Score` points. |
-| `src/lib/visions/definitions.js` | The unforgeable vision milestones. |
-| `supabase/ratings_schema.sql` | `profiles.ratings` + `ratings_ovr` columns + index. |
-
----
-
-## 7. Gotchas / invariants for an agent
-
-- **Mirror derive.js ↔ netlify/lib/recompute.js on every change.** Different
-  module graphs; no shared import. Drift = friends see wrong numbers.
-  `npm run check:parity` (part of the build) runs both, fresh and after a
-  prestige, and fails past one point.
-- The server reads vision xp from the mirrored table in
-  `netlify/lib/visionXp.js`. If you change vision weighting, reconcile both.
-- Change the curve or any weight → re-run `npm run check:ladder` (it prints
-  days per prestige) and bump `FORMULA_EPOCH_ISO` in
-  `netlify/lib/ratingsEpoch.js` to the deploy day.
-- Never trust `S.ratings` for anything authoritative; the server value on
-  `profiles` is canonical for friend-facing display.
-- `friendCount` is only available server-side (from `friendships`); the client
-  passes it through `ctx.friendCount` where known.

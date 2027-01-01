@@ -21,6 +21,7 @@
 import { supabase } from '../supabase';
 import { refreshDaySummary } from './daySummary';
 import { mealForTime } from './logMath';
+import { tellFoodDay } from '../ratings/bus';
 
 const RECENT_TTL = 60_000;
 let recentCache = { userId: null, at: 0, items: null };
@@ -137,6 +138,7 @@ export async function logFoodEntry(userId, row, { timeoutMs = 8000 } = {}) {
 
   recentCache = { userId: null, at: 0, items: null };
   refreshDaySummary(userId);
+  tellFoodDay(day, rows.length);   // Health counts the day (lib/ratings/rules.js)
   return { id, day, summary: sum };
 }
 

@@ -1,8 +1,9 @@
 /**
  * Vision definitions — system-tracked milestones, shown to users as
- * "Honours". Each one's `xp` is a WEIGHT for the ratings (lib/ratings/
- * derive.js, mirrored in netlify/lib/visionXp.js); it is never shown,
- * and there is no Level any more (retired 2026-10). Each definition is a pure { check(S) → bool }
+ * "Honours". Each one's `xp` was a WEIGHT for the ratings until 2026-12-30
+ * and still is for the rules before then (lib/ratings/derive.js, mirrored
+ * in netlify/lib/visionXp.js); now it only orders them, easiest first. It
+ * is never shown, and there is no Level any more (retired 2026-10). Each definition is a pure { check(S) → bool }
  * predicate; the visions runtime stamps `unlockedAt` the first time a
  * predicate flips true and never un-stamps after.
  *
@@ -46,17 +47,23 @@ function completedAchievementCount(S) {
   return (S.achievements || []).filter(a => a.completed).length;
 }
 
+// The device's calendar day, `i` days before `today`: the key a tick is
+// saved under. (toISOString() is UTC, so east of Greenwich, and in Britain
+// all summer, local midnight is still the day before: an honour for seven
+// days in a row landed a day late.)
+const localKey = (today, i) => {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 // Walk backward from today, count consecutive days with at least one
 // truthy log entry. Caps at 365 to bound runtime.
 function consecutiveLogDays(S) {
   const logs = S.logs || {};
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
   let streak = 0;
   for (let i = 0; i < 365; i++) {
-    const d = new Date(today.getTime() - i * DAY_MS);
-    const ymd = d.toISOString().slice(0, 10);
-    const day = logs[ymd];
+    const day = logs[localKey(today, i)];
     if (!day) break;
     const hasLog = Object.values(day).some(v => v !== false && v !== 0 && v != null && v !== '');
     if (!hasLog) break;
@@ -73,12 +80,8 @@ function hadPerfectTrackerWeek(S) {
   if (trackers.length === 0) return false;
   const logs = S.logs || {};
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
   const days = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today.getTime() - i * DAY_MS);
-    days.push(logs[d.toISOString().slice(0, 10)] || {});
-  }
+  for (let i = 0; i < 7; i++) days.push(logs[localKey(today, i)] || {});
   return trackers.every(t => {
     const total = days.reduce((sum, day) => {
       const v = day[t.id];
@@ -137,6 +140,18 @@ function categoryLogDays(S, category) {
     }
   }
   return days;
+}
+
+/**
+ * Days on which anything at all was ticked: what the two Track honours
+ * count since 2026-12-30, when every tracker began to count toward Track.
+ * Only once the server has said those rules are on (S.ratingClimb). Under the
+ * rules before them an honour is worth points, and a stamp for days nobody
+ * had counted would have raised the very number an account moves over with.
+ */
+function trackDays(S) {
+  if (!S.ratingClimb) return categoryLogDays(S, 'brain');
+  return Object.values(S.logs || {}).filter(day => Object.values(day || {}).some(v => v !== false && v !== 0 && v != null && v !== '')).length;
 }
 
 /** Has the category's self-check been taken? */
@@ -365,17 +380,22 @@ export const VISIONS = [
      milestone in each of the four. All of them count data the app
      already keeps — no new state, no migration. The tracker ones count
      lifetime days, not a rolling window, because a milestone should be
-     about having been at it rather than being on it this month. */
+     about having been at it rather than being on it this month.
+
+     2026-12-30: the ratings are Track, Health and Social now (the ids
+     here stay), honours no longer move them, and the self-checks have
+     gone with the old rules: their three honours show only once earned
+     (visions/derive.js). The words say what is counted, by those names. */
 
   { id: 'check-brain',   category: 'brain',   title: 'Know Your Number',
-    desc: 'Took the Brain self-check.',       icon: '🧠', xp: 75,
+    desc: 'Took the reasoning self-check.',       icon: '🧠', xp: 75,
     check: S => tookCheck(S, 'brainScore') },
   { id: 'brain-30',      category: 'brain',   title: 'Thirty Sharp',
-    desc: 'Logged a Brain tracker on thirty days.',  icon: '📖', xp: 200,
-    check: S => categoryLogDays(S, 'brain') >= 30 },
+    desc: 'Ticked a tracker on thirty days.',  icon: '📖', xp: 200,
+    check: S => trackDays(S) >= 30 },
   { id: 'brain-100',     category: 'brain',   title: 'Hundred Sharp',
-    desc: 'Logged a Brain tracker on a hundred days.', icon: '🎓', xp: 500,
-    check: S => categoryLogDays(S, 'brain') >= 100 },
+    desc: 'Ticked a tracker on a hundred days.', icon: '🎓', xp: 500,
+    check: S => trackDays(S) >= 100 },
 
   { id: 'check-finance', category: 'finance', title: 'Books Open',
     desc: 'Took the Finance self-check.',     icon: '📊', xp: 75,
@@ -388,23 +408,23 @@ export const VISIONS = [
     check: S => categoryLogDays(S, 'finance') >= 100 },
 
   { id: 'check-fitness', category: 'fitness', title: 'Baseline Set',
-    desc: 'Took the Fitness self-check.',     icon: '🏃', xp: 75,
+    desc: 'Took the exercise self-check.',     icon: '🏃', xp: 75,
     check: S => tookCheck(S, 'fitnessScore') },
   { id: 'fitness-30',    category: 'fitness', title: 'Thirty Moved',
-    desc: 'Logged a Fitness tracker on thirty days.', icon: '💪', xp: 200,
+    desc: 'Ticked a Health tracker on thirty days.', icon: '💪', xp: 200,
     check: S => categoryLogDays(S, 'fitness') >= 30 },
   { id: 'fitness-100',   category: 'fitness', title: 'Hundred Moved',
-    desc: 'Logged a Fitness tracker on a hundred days.', icon: '🥇', xp: 500,
+    desc: 'Ticked a Health tracker on a hundred days.', icon: '🥇', xp: 500,
     check: S => categoryLogDays(S, 'fitness') >= 100 },
 
   { id: 'check-social',  category: 'social',  title: 'Taking Stock',
-    desc: 'Took the Social self-check.',      icon: '🫂', xp: 75,
+    desc: 'Took the social self-check.',      icon: '🫂', xp: 75,
     check: S => tookCheck(S, 'socialScore') },
   { id: 'social-30',     category: 'social',  title: 'Thirty Together',
-    desc: 'Logged a Social tracker on thirty days.',  icon: '☎️', xp: 200,
+    desc: 'Ticked a Social tracker on thirty days.',  icon: '☎️', xp: 200,
     check: S => categoryLogDays(S, 'social') >= 30 },
   { id: 'social-100',    category: 'social',  title: 'Hundred Together',
-    desc: 'Logged a Social tracker on a hundred days.', icon: '🎉', xp: 500,
+    desc: 'Ticked a Social tracker on a hundred days.', icon: '🎉', xp: 500,
     check: S => categoryLogDays(S, 'social') >= 100 },
 ];
 

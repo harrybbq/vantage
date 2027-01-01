@@ -18,9 +18,10 @@ import { VISIONS_BY_ID } from '../../../lib/visions/definitions';
 import { shownVisions } from '../../../lib/visions/derive';
 import { resultCopy } from '../../../lib/league/lastWeek';
 import './notices.css';
+import { useDesign } from '../../../hooks/useDesign';
 
 /** The honour mark: a diamond whose top is the logo's top step. */
-function HonourMark() {
+export function HonourMark() {
   return (
     <svg className="cx-moment-mark" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
       <circle className="cx-moment-ring" cx="36" cy="36" r="30" />
@@ -71,8 +72,9 @@ export function HonourMoment({ ids, S, onClose, onSeeAll }) {
 }
 
 export function LeagueMoment({ found, paid = 0, onClose, onSeeTable }) {
+  const { isClimb } = useDesign();
   if (!found?.result) return null;
-  const c = resultCopy(found.result, { groupName: found.groupName, groups: found.groups });
+  const c = resultCopy(found.result, { groupName: found.groupName, groups: found.groups, overall: isClimb ? '' : 'OVR' });   // the climb has no "OVR": the line above says what climbed
   return (
     <Sheet className="cx-moment" placement="bottom" width={480} testId="league-moment" onClose={onClose}
            eyebrow={c.eyebrow} title={c.title}

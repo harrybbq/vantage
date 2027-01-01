@@ -79,7 +79,7 @@ function RewardsModal({ S, onClose }) {
           </div>
 
           <p style={{ ...mono, color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.55 }}>
-            Reach OVR 99 and prestige to unlock the next reward. Your rating climbs again from the floor; nothing else is wiped. Rewards are earned, so Pro does not include the prestige-only accents.
+            Reach OVR 99 and prestige to unlock the next reward. Your rating climbs again from the floor; nothing else is wiped. Rewards are earned, so Pro does not include any of them.
           </p>
 
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '52vh', overflowY: 'auto' }}>

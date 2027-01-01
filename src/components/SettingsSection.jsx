@@ -23,6 +23,7 @@ import { privacyOn, privacyToggle } from '../lib/friends/privacy';
 import StayingSafeCard from './settings/StayingSafeCard';
 import { SETTINGS_FOCUS } from '../lib/support';
 import { replay as replayOnboarding } from '../lib/onboarding/onboarding';
+import { useDesign } from '../hooks/useDesign';
 
 // Owner-only Apple Health Shortcut panel — compiled out of native builds
 // (lib/native/ownerSurfaces.js); null there, so the branch below drops.
@@ -78,10 +79,11 @@ export function schemeFromHex(hex) {
 // lib/ratings/prestigeRewards.js, shared by both designs):
 //   • no flag        → free for everyone (green / blue / slate)
 //   • prestige: N    → earned by reaching Prestige N. Purple / Sunset /
-//                      Rose (P1 / P3 / P5) used to come from an honour:
-//                      an honour stamped before the cut-off still unlocks
-//                      its accent, and Pro keeps these three. Moss, Lagoon
-//                      and Ultramarine are prestige-only (not Pro).
+//                      Rose (P1 / P3 / P5) used to come from an honour,
+//                      or with Pro: an honour stamped before the cut-off
+//                      still unlocks its accent, and an account that had
+//                      Pro before the change keeps the three. Nobody else
+//                      gets an earned accent with Pro.
 //   • pro: true      → Pro only
 // The selected accent is always usable. Plus the custom colour (Pro only).
 export const SCHEMES = [
@@ -536,6 +538,14 @@ function initialTab() {
   return /[?&](whoop|oura)=/.test(window.location.search) ? 'tools' : 'appearance';
 }
 
+/** What replaying does: in the climb it is a rehearsal of the first evening (design/climb/first). */
+function ReplayWords() {
+  const { isClimb } = useDesign();
+  return isClimb
+    ? 'See what a new account sees on its first evening. It is a rehearsal: it says at the top what it saves, and nothing you tick in it is kept.'
+    : 'Change what you use Vantage for, and do the first thing for anything new. Your hub and everything you\'ve added stay as they are.';
+}
+
 export default function SettingsSection({ S, update, active, userId, userEmail, onSignOut, requestedTab, onOpenLegal, onOpenPalette, onOpenShortcuts, onOpenVisions, onOpenSchedule }) {
   const [deleting, setDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -564,7 +574,7 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
   // Resolved, not raw — someone still carrying a retired `cream`/`dark`
   // should see the card they actually landed on marked active.
   const currentTheme = resolveEffectiveTheme(S.theme || 'cream-pro');
-  const { hasPro } = useSubscriptionContext();
+  const { hasPro, proSince } = useSubscriptionContext();
 
   function handleThemeChange(themeId) {
     if (!THEMES.some(x => x.id === themeId)) return;
@@ -574,7 +584,7 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
 
   function handleSchemeChange(scheme) {
     // Pro accent or not-yet-earned prestige accent — gated.
-    if (accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, active: (S.colorScheme || 'green') === scheme.id }).locked) return;
+    if (accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, proSince, active: (S.colorScheme || 'green') === scheme.id }).locked) return;
     applyScheme(scheme);
     update(prev => ({ ...prev, colorScheme: scheme.id }));
   }
@@ -698,15 +708,16 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
         <>
         <SettingsGroup
           title="Colour scheme"
-          desc="An accent colour applied across the whole app. ✦ accents unlock by reaching a prestige; 🔒 accents are Pro."
+          desc="An accent colour applied across the whole app. ✦ accents are earned by reaching a prestige, and Pro doesn't include them; 🔒 accents are Pro."
         >
           <div className="scheme-grid">
             {SCHEMES.map(scheme => {
               const isActive = currentScheme === scheme.id;
               // Availability (accentAccess, shared with console): prestige
-              // unlocks the earned accents (an old honour or Pro keeps the
-              // original three); the active scheme is always allowed.
-              const access = accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, active: isActive });
+              // unlocks the earned accents (an old honour, or having had
+              // Pro before the change, keeps the original three); the
+              // active scheme is always allowed.
+              const access = accentAccess(scheme, { visions: S.visions, prestige: S.prestige, hasPro, proSince, active: isActive });
               const proLocked = access.locked && access.by === 'pro';
               const visionLocked = access.locked && access.by === 'prestige';
               const locked = access.locked;
@@ -1050,7 +1061,7 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
         {/* Visions catalogue — milestones the user can chase. */}
         <SettingsGroup
           title="Honours"
-          desc="See every system milestone and which ones you've unlocked. Each feeds your category ratings."
+          desc="See every honour and which ones you have earned."
         >
           <button
             type="button"
@@ -1125,7 +1136,7 @@ export default function SettingsSection({ S, update, active, userId, userEmail, 
         {/* Welcome (onboarding replay) */}
         <SettingsGroup
           title="Welcome"
-          desc="Change what you use Vantage for, and do the first thing for anything new. Your hub and everything you've added stay as they are."
+          desc={<ReplayWords />}
         >
           <button
             type="button"

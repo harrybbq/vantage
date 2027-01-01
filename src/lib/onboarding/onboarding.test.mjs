@@ -80,4 +80,18 @@ t('updaters are additive: only onboarding / tutorialCompleted change', () => {
   assert.equal(markInvited(S), S, 'already invited → unchanged');
 });
 
+t('day1: written by the climb’s first evening only, once, and it outlives a replay', () => {
+  assert.equal('day1' in setPicks(fresh(), ['habits'], 1, { scoped: true }).onboarding, false, 'October’s tour never writes it');
+  const S = setPicks(fresh(), ['habits'], 1, { scoped: true, day1: '2027-03-18' });
+  assert.equal(S.onboarding.day1, '2027-03-18');
+  assert.equal(setPicks(S, ['goals'], 2, { day1: '2027-04-01' }).onboarding.day1, '2027-03-18', 'kept the first time');
+  assert.equal(setPicks(replay(finishOverlay(S)), ['goals'], 3, { scoped: true }).onboarding.day1, '2027-03-18');
+  assert.deepEqual(Object.keys(setPicks(fresh(), [], 1, { scoped: true, day1: '2027-03-18' }).onboarding).sort(), ['day1', 'hidden', 'pickedAt', 'picks', 'scoped']);
+});
+
+t('a replay can be told from a first evening: finished once reads false, never finished has no answer', () => {
+  assert.equal(fresh().tutorialCompleted, undefined);
+  assert.equal(replay(finishOverlay(fresh())).tutorialCompleted, false);
+});
+
 console.log(`onboarding: ${n} tests passed`);

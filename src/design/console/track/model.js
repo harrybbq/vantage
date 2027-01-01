@@ -80,6 +80,15 @@ export function rowBands(days, layout) {
 }
 
 /**
+ * How many lanes a day must leave clear above its own events: down to the
+ * lowest bar that crosses THAT day. It was the whole week's count, so one
+ * trip at the weekend pushed Monday's events down for nothing.
+ */
+export function lanesOn(bands, col) {
+  return bands.reduce((n, b) => (b.from <= col && col <= b.to ? Math.max(n, b.lane + 1) : n), 0);
+}
+
+/**
  * Events and bar lanes for any run of dates (a month grid with its
  * spill-over days, or a week crossing a month end): { events: {iso:[…]},
  * layout: {iso:{lanes}} }, built from eventsInMonth/barLayout per month.
@@ -135,7 +144,7 @@ export function trackerCompletion(S, iso) {
   const trackers = (S && S.trackers) || [];
   const day = (S && S.logs && S.logs[iso]) || {};
   let done = 0;
-  for (const t of trackers) if (trackerDone(t, day[t.id])) done++;
+  for (const t of trackers) if (trackerDone(t, day[t.id], iso)) done++;
   return { done, total: trackers.length };
 }
 

@@ -38,6 +38,7 @@
  * Pure. No React, no network.
  */
 import { ruleFor, MANUAL } from '../trackers/autoLog.js';
+import { fillRuleOn } from '../trackers/past.js';
 
 /** Auto-fill sources that only a band can produce. */
 export const BAND_ONLY_SOURCES = new Set(['workout', 'strain', 'recovery', 'burn']);
@@ -75,8 +76,10 @@ export function phoneSteps(S, day) {
  * @param {object} S        app state
  * @param {string} day      the logs key the cell lives under
  * @param {object} tracker
+ * @param {function} phoneCount  the day's phoneSteps, for a caller that asks
+ *                               about many cells of one day and reads it once
  */
-export function cellFromBand(S, day, tracker) {
+export function cellFromBand(S, day, tracker, phoneCount = () => phoneSteps(S, day)) {
   if (!tracker) return false;
   const auto = S && S.logsAuto && S.logsAuto[day] ? S.logsAuto[day][tracker.id] : undefined;
   if (!auto || auto === MANUAL) return false;
@@ -85,12 +88,13 @@ export function cellFromBand(S, day, tracker) {
   if (value === undefined || value === null || value === false) return false;
   if (BAND_ONLY_SOURCES.has(auto)) return true;
   if (auto === 'steps') {
-    const phone = phoneSteps(S, day);
+    const phone = phoneCount();
     // No phone count that day: a band filled it — or the reading has
     // gone and the source cannot be shown, which is treated the same.
     if (phone == null) return true;
     if (tracker.type === 'boolean') {
-      const rule = ruleFor(tracker);
+      // By the bar that ticked it, not one set since.
+      const rule = ruleFor({ auto: fillRuleOn(tracker, day, 'steps') || tracker.auto });
       const bar = rule && rule.threshold != null ? rule.threshold : 0;
       return !(phone >= bar);
     }

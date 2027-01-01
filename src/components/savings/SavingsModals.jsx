@@ -8,6 +8,7 @@
  * Every write is additive on `prev` (a new goal, a changed goal, one
  * goal removed by its own Delete), exactly as before the move.
  */
+import { ask } from '../../lib/ask';
 import { useState, useRef, useEffect } from 'react';
 import Icon from '../Icon';
 import { Modal } from '../Modals';
@@ -218,8 +219,8 @@ function EditSavingsGoalModal({ openId, onClose, savings, achievements, onEdit, 
     });
     onClose(openId);
   }
-  function handleDelete() {
-    if (!window.confirm('Delete this savings goal? Contribution history will be lost. This cannot be undone.')) return;
+  async function handleDelete() {
+    if (!(await ask({ title: 'Delete this savings goal?', body: 'What you have paid into it goes from its history. This can’t be undone.', yes: 'Delete the goal', danger: true, classic: 'Delete this savings goal? Contribution history will be lost. This cannot be undone.' }))) return;
     onDelete(goalId);
     onClose(openId);
   }

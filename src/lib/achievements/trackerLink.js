@@ -43,7 +43,7 @@ export function weekStart(t) {
  *  tracker at its daily target — any amount when it has none. Its
  *  `goal` is a MONTHLY figure and is never read as a daily one. */
 function hitOn(tracker, logs, key) {
-  return trackerDone(tracker, logs?.[key]?.[tracker.id]);
+  return trackerDone(tracker, logs?.[key]?.[tracker.id], key);
 }
 
 /** Normalise a stored link; null if it is not a usable one. */

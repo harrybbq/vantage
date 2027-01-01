@@ -20,11 +20,14 @@ import InviteModal from './InviteModal';
 import GroupCrest from './GroupCrest';
 import ReportBlockButton from '../friends/ReportBlockButton';
 import { ask } from '../../lib/ask';
+import { ratingName } from '../../lib/ratings/names';
+import { zoneNote } from '../../lib/league/moves';
+import { useOverallWord } from '../../hooks/useOverallWord';
 
 const CATS = [
-  { id: 'fitness', label: 'Fitness', color: '#1a7a4a' },
-  { id: 'brain',   label: 'Brain',   color: '#2563eb' },
-  { id: 'social',  label: 'Social',  color: '#7c3aed' },
+  { id: 'fitness', label: ratingName('fitness'), color: '#1a7a4a' },
+  { id: 'brain',   label: ratingName('brain'),   color: '#2563eb' },
+  { id: 'social',  label: ratingName('social'),  color: '#7c3aed' },
 ];
 
 const AVATAR_COLORS = ['#1a7a4a', '#2563eb', '#7c3aed', '#c2410c', '#0891b2', '#be185d', '#854d0e'];
@@ -40,21 +43,14 @@ const ordinal = n =>
   n == null ? '—' : n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 const ZONE = {
-  promoted: {
-    tone: 'up', glyph: '▲', title: 'In the promotion places',
-    note: up => `Hold a top-three finish and the group moves up to ${up}.`,
-  },
-  relegated: {
-    tone: 'down', glyph: '▼', title: 'In the relegation places',
-    note: down => `The bottom three drop to ${down} when the week closes.`,
-  },
-  held: {
-    tone: 'flat', glyph: '●', title: 'Safe — but not climbing',
-    note: () => 'Nothing moves from here. Third place is what changes that.',
-  },
+  promoted: { tone: 'up', glyph: '▲', title: 'In the promotion places' },
+  relegated: { tone: 'down', glyph: '▼', title: 'In the relegation places' },
+  held: { tone: 'flat', glyph: '●', title: 'Safe — but not climbing' },
 };
 
-export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKick, onSetCrest, onRemoveCrest, busy }) {
+/** `quiet`: your own first week in the climb, when your number is not said yet (lib/ratings/quietWeek.js). */
+export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKick, onSetCrest, onRemoveCrest, busy, quiet = false }) {
+  const overall = useOverallWord(true);
   const [inviteOpen, setInviteOpen] = useState(false);
   const group = data?.group;
   const members = data?.members || [];
@@ -70,9 +66,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
   const divisions = data.divisions || [];
   const nameOf = num => divisions.find(d => d.num === num)?.name || 'Iron';
   const zone = ZONE[group.zone] || ZONE.held;
-  const zoneNote = group.zone === 'promoted' ? zone.note(nameOf(group.division - 1))
-    : group.zone === 'relegated' ? zone.note(nameOf(group.division + 1))
-    : zone.note();
+  const note = zoneNote({ zone: group.zone, division: group.division, groups: group.of, up: nameOf(group.division - 1), down: nameOf(group.division + 1) });
 
   return (
     <>
@@ -112,7 +106,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             </div>
             <div className="grp-hero-score">
               <div className="grp-hero-num">+{group.score}</div>
-              <div className="grp-hero-lbl">OVR climbed this week</div>
+              <div className="grp-hero-lbl">{overall} climbed this week</div>
             </div>
           </div>
 
@@ -120,7 +114,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             <span className="grp-zone-glyph" aria-hidden="true">{zone.glyph}</span>
             <div className="grp-zone-body">
               <div className="grp-zone-title">{zone.title}</div>
-              <div className="grp-zone-note">{zoneNote}</div>
+              <div className="grp-zone-note">{note}</div>
             </div>
             <div className="grp-zone-pos">
               <div className="grp-zone-posnum">{ordinal(group.position)}</div>
@@ -128,10 +122,10 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             </div>
           </div>
 
-          {/* Where the week came from. These four are category points,
-              which do NOT add up to the OVR figure above — OVR weights
-              each member's best category in full and the rest less
-              (lib/ratings/derive.js). Labelled as such rather than
+          {/* Where the week came from. These three are the numbers' own
+              points, which do NOT add up to the OVR figure above — OVR
+              weights each member's best number in full and the rest less
+              (lib/ratings/rules.js). Labelled as such rather than
               quietly not adding up. */}
           <div className="grp-split">
             <div className="grp-rule">
@@ -203,7 +197,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             <button type="button" className="btn btn-sm" onClick={() => setInviteOpen(true)}>Invite</button>
           </div>
           <div className="grp-mrow grp-mhead">
-            <div>#</div><div>Member</div><div>OVR</div><div>Share of the climb</div><div className="grp-num">Climb</div>
+            <div>#</div><div>Member</div><div>{overall}</div><div>Share of the climb</div><div className="grp-num">Climb</div>
           </div>
           {members.map((m, i) => {
             const idle = !m.counted;
@@ -233,7 +227,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
                       }}>×</button>
                   )}
                 </div>
-                <div className="grp-movr">{m.ovr}</div>
+                <div className="grp-movr">{quiet && m.userId === data.selfId ? '–' : m.ovr}</div>
                 <div className="grp-mbar">
                   <i style={{ width: `${Math.round(((m.counted || 0) / maxClimb) * 100)}%` }}
                      className={top3 ? 'is-top' : undefined} />
@@ -245,7 +239,7 @@ export default function GroupBoard({ data, onLeave, onRename, onRotateCode, onKi
             );
           })}
           <p className="grp-foot-note">
-            The group's score is the sum of every member's OVR growth since Monday — {data.seats} seats,
+            The group's score is the sum of every member's {overall === 'OVR' ? 'OVR' : 'rating'} growth since Monday — {data.seats} seats,
             so a quiet member costs the group nothing but adds nothing.
           </p>
         </div>

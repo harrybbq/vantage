@@ -130,10 +130,24 @@ function stopTicker() {
   TICKER.raf = 0;
 }
 
-// Obstacles draw in danger red so the course reads at a glance.
-function drawObstacle(ctx, o, groundY, red) {
+// Obstacles draw in danger red so the course reads at a glance. In the
+// climb design red is kept for a problem, so there they are solid blocks
+// in the look's own colour (`block`), with the logo's one round corner.
+// The sizes are KINDS either way: only the paint differs.
+function drawObstacle(ctx, o, groundY, red, block) {
   const k = KINDS[o.kind];
   ctx.save();
+  if (block) {
+    const x = o.x - k.w / 2, y = groundY - k.h, h = o.kind === 'line' ? 3 : k.h, r = Math.min(3, h / 2);
+    ctx.fillStyle = block;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.lineTo(x + k.w, y); ctx.lineTo(x + k.w, y + h);
+    ctx.closePath(); ctx.fill();
+    if (o.kind === 'line') ctx.fillRect(x + k.w - 3, y, 3, k.h);   // the post it hangs from
+    ctx.restore();
+    return;
+  }
   ctx.strokeStyle = red;
   ctx.fillStyle = red;
   ctx.lineWidth = 1.6;
@@ -358,14 +372,20 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
       const theme = document.documentElement.getAttribute('data-theme') || '';
       const dark = theme.includes('dark') ||
         (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const v = (name, other) => s.getPropertyValue(name).trim() || other;
       palette = {
-        line: s.getPropertyValue('--border').trim() || '#ddd',
-        gold: s.getPropertyValue('--gold').trim() || '#c8970a',
+        line: v('--border', '#ddd'),
+        gold: v('--gold', '#c8970a'),
         red:  dark ? '#e2685c' : '#c0392b',
-        ink:  s.getPropertyValue('--text-muted').trim() || '#8a8175',
-        em:   s.getPropertyValue('--em').trim() || '#1a7a4a',
-        amber: s.getPropertyValue('--strike-amber').trim() || '#d99114',
+        ink:  v('--text-muted', '#8a8175'),
+        em:   v('--em', '#1a7a4a'),
+        amber: v('--strike-amber', '#d99114'),
+        block: null,
       };
+      // The climb dyes the lane with its look: the hills, the grass and the obstacles.
+      if (document.documentElement.dataset.look) {
+        palette = { ...palette, line: v('--cx-lane-line', palette.line), gold: v('--cx-gold', palette.gold), ink: v('--cx-muted', palette.ink), em: v('--cx-climb', palette.em), block: v('--cx-line-strong', palette.red) };
+      }
     };
     readPalette();
     const mo = new MutationObserver(readPalette);
@@ -537,7 +557,7 @@ export default function HabitRunner({ progress, days, colour, done, endless = fa
         }
 
         for (const m of st.markers) drawFlag(ctx, m.x, groundY, palette.amber);
-        for (const o of st.obstacles) drawObstacle(ctx, o, groundY, palette.red);
+        for (const o of st.obstacles) drawObstacle(ctx, o, groundY, palette.red, palette.block);
 
         for (const q of st.particles) {
           const a = 1 - q.age / q.life;

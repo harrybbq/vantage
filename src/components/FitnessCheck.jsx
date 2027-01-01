@@ -10,6 +10,7 @@
  */
 
 import SelfCheck from './SelfCheck';
+import { ratingName } from '../lib/ratings/names';
 
 const TEST_VERSION = 1;
 
@@ -105,10 +106,10 @@ export default function FitnessCheck({ S, update, onClose }) {
       stateKey="fitnessScore"
       testVersion={TEST_VERSION}
       questions={QUESTIONS}
-      eyebrow="FITNESS CHECK"
+      eyebrow="EXERCISE CHECK"
       completeEyebrow="FITNESS KNOWLEDGE SELF-CHECK · COMPLETE"
-      feedsLabel="feeds your Fitness rating"
-      resultBlurb="This isn't medical or training advice — it's a one-off snapshot of general exercise-science knowledge used to seed the Fitness category of your OVR."
+      feedsLabel={`feeds your ${ratingName('fitness')} number`}
+      resultBlurb="This isn't medical or training advice, only a one-off snapshot of general exercise-science knowledge."
     />
   );
 }

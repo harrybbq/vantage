@@ -3,13 +3,18 @@
  * user_data row. Browser-only (Image + canvas).
  */
 
+import { squeeze } from '../backgrounds/size';
+import { PICTURE_MAX } from '../backgrounds/pages';
+
 /**
  * Downscale a base64/data-URL image to a sane size so syncing it in the
  * state blob doesn't bloat every save. Max 1600px on the long edge,
  * JPEG @ 0.72. Resolves to a data URL (or the original on failure).
  *
- * Used for backgrounds, where keeping the original on a decode failure
- * is the right call — the user just picked it and can see it.
+ * Used for the backgrounds moved out of localStorage (App's one-time
+ * migration), where keeping the original on a decode failure is the right
+ * call: it is the only copy. A newly picked one goes through
+ * compressBackground below.
  */
 export function compressImageDataUrl(dataUrl, max = 1600, quality = 0.72) {
   return new Promise(resolve => {
@@ -27,6 +32,46 @@ export function compressImageDataUrl(dataUrl, max = 1600, quality = 0.72) {
       img.onerror = () => resolve(dataUrl);
       img.src = dataUrl;
     } catch { resolve(dataUrl); }
+  });
+}
+
+/**
+ * A page's background, ready to store: WebP where the browser can write
+ * it (Safari hands back a PNG instead, which is noticed), JPEG where it
+ * can't, stepped down until it is about 120 kB (lib/backgrounds/size.js).
+ * New pictures only: one already saved is never squeezed again.
+ *
+ * Resolves null when the picture can't be decoded. The caller says so;
+ * keeping the original would put a camera's several megabytes in the
+ * state.
+ */
+export function compressBackground(dataUrl, max = PICTURE_MAX) {
+  return new Promise(resolve => {
+    try {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          if (!img.width || !img.height) { resolve(null); return; }
+          let type = 'image/webp';
+          resolve(squeeze((edge, quality) => {
+            const scale = Math.min(1, edge / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff';                       // a see-through picture on white, not on JPEG's black
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const out = canvas.toDataURL(type, quality);
+            if (type === 'image/jpeg' || out.startsWith('data:image/webp')) return out;
+            type = 'image/jpeg';
+            return canvas.toDataURL(type, quality);
+          }, max));
+        } catch { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    } catch { resolve(null); }
   });
 }
 

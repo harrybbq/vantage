@@ -16,10 +16,10 @@
  */
 import { useMemo } from 'react';
 import { shownVisions } from '../../../lib/visions/derive';
+import { ratingName } from '../../../lib/ratings/names';
 import Icon from '../../../components/Icon';
 import { Sheet } from '../ui';
 
-const CAT_LABEL = { brain: 'Brain', finance: 'Finance', fitness: 'Fitness', social: 'Social' };
 const CAT_GLYPH = { brain: 'book-open', finance: 'trending-up', fitness: 'dumbbell', social: 'users' };
 
 /** A Lucide glyph for an honour, from what it measures. Pure. */
@@ -64,7 +64,7 @@ export default function HonoursCase({ S, onClose }) {
         <div className="cx-sweep-honours-sum">
           <p className="cx-t13 cx-mid">
             <span className="cx-num cx-gold">{earned}</span> of <span className="cx-num">{total}</span> earned.
-            {' '}Each one is checked against what you've logged and feeds your ratings.
+            {' '}Each one is checked against what you've logged.
           </p>
           <div className="cx-sweep-bar is-gold" aria-hidden="true"><i style={{ width: `${total ? (earned / total) * 100 : 0}%` }} /></div>
         </div>
@@ -84,7 +84,7 @@ export default function HonoursCase({ S, onClose }) {
                 <div className="cx-sweep-tile-desc">{v.desc}</div>
                 <div className="cx-sweep-tile-foot">
                   {v.category && <span className={`cx-sweep-dot is-${v.category}`} aria-hidden="true" />}
-                  <span>{v.category ? CAT_LABEL[v.category] : 'All round'}</span>
+                  <span>{v.category ? ratingName(v.category) : 'All round'}</span>
                   {on && <span className="cx-sweep-tile-date">{fmtDate(stamp.unlockedAt)}</span>}
                 </div>
               </li>

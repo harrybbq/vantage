@@ -16,6 +16,8 @@ import { markManual, isAutoFilled, autoProvenance, ruleLabel, ruleChip, sourceBy
 import AutoFillModal from './track/AutoFillModal';
 import { recoveryProvider } from '../lib/vitals/recoverySource';
 import { trackerDone, trackerStep, dailyGoalOf, fmtTrackerValue } from '../lib/trackers/done';
+import { metEarlier, weeklyTargetOf } from '../lib/trackers/edit';
+import { removeTracker, saveDay } from '../lib/trackers/past';
 import { useIsOwner } from '../hooks/useIsOwner';
 import { OWNER_SURFACES_IN_BUILD } from '../lib/native/ownerSurfaces';
 import { openInDeviceCalendar } from '../lib/calendar/deviceSource';
@@ -587,10 +589,11 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
   function saveLog() {
     const key = selectedKey;
     if (!key) return;
-    const logData = {};
+    const logData = {}, onForm = [];
     trackers.forEach(t => {
       const el = document.getElementById('log-' + t.id);
       if (!el) return;
+      onForm.push(t.id);
       if (t.type === 'boolean') { if (el.checked) logData[t.id] = true; }
       else { const v = parseFloat(el.value); if (!isNaN(v) && v !== 0) logData[t.id] = v; }
     });
@@ -601,7 +604,8 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
       // 1. Save the log entry
       const newLogs = { ...prev.logs };
       const before = prev.logs?.[key] || {};
-      if (Object.keys(logData).length) newLogs[key] = logData;
+      const dayLog = saveDay(before, logData, onForm);
+      if (Object.keys(dayLog).length) newLogs[key] = dayLog;
       else delete newLogs[key];
 
       let next = { ...prev, logs: newLogs };
@@ -610,7 +614,7 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
       // Marking the whole day would mean that opening the panel to type
       // one number froze every rule on that day — including the tick a
       // wearable had not reported yet.
-      const changed = trackers.filter(t => before[t.id] !== logData[t.id]).map(t => t.id);
+      const changed = trackers.filter(t => before[t.id] !== dayLog[t.id]).map(t => t.id);
       next = markManual(next, key, changed);
 
       // 2. Recalculate streaks
@@ -623,22 +627,23 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
         // Capped at read time (trackerWeeklyCoins) — a value stored before
         // the 50-coin cap, or edited into state, can't pay more.
         const reward = trackerWeeklyCoins(t);
-        if (!t.weeklyTarget || !reward) return;
+        const want = weeklyTargetOf(t, key);
+        if (!want || !reward) return;
         const weekKey = getWeekKey(key);
         const awardKey = 'awarded_' + t.id + '_' + weekKey;
         const count = countWeekLogs(newLogs, t.id, key, t);
         const alreadyAwarded = !!next[awardKey];
 
-        if (count >= t.weeklyTarget && !alreadyAwarded) {
+        if (count >= want && !alreadyAwarded) {
           const coins = (next.coins || 0) + reward;
           const coinHistory = [
-            { type: 'earn', label: t.name + ' weekly goal (' + t.weeklyTarget + 'x)', amount: reward, ts: Date.now() },
+            { type: 'earn', label: t.name + ' weekly goal (' + want + 'x)', amount: reward, ts: Date.now() },
             ...(next.coinHistory || []),
           ];
           onShowCoinToast('+' + reward + ' ⬡ — ' + t.name + ' weekly goal!', true);
           fireGoal();
           next = { ...next, [awardKey]: true, coins, coinHistory };
-        } else if (count < t.weeklyTarget && alreadyAwarded) {
+        } else if (count < want && alreadyAwarded && !metEarlier(t, newLogs, key)) {
           const coins = Math.max(0, (next.coins || 0) - reward);
           const coinHistory = [
             { type: 'refund', label: t.name + ' weekly goal reversed', amount: -reward, ts: Date.now() },
@@ -869,7 +874,7 @@ function CalendarView({ S, update, onShowCoinToast, nutritionMonthData, userId }
   );
 }
 
-export default function TrackSection({ S, update, active, onOpenModal, onShowCoinToast, userId, requestedTab }) {
+export default function TrackSection({ S, update, active, onOpenModal, onShowCoinToast, userId, requestedTab, onView }) {
   const [nutritionMonthData, setNutritionMonthData] = useState({});
   const [tab, setTab] = useState('trackers');
   // Which tracker's auto-fill rule is being edited, if any.
@@ -897,6 +902,8 @@ export default function TrackSection({ S, update, active, onOpenModal, onShowCoi
     if (!TRACK_TABS.some(t => t.id === requestedTab.tab)) return;
     setTab(requestedTab.tab);
   }, [requestedTab]);
+  // Tell App which tab is open: a page's own background follows it (lib/backgrounds/pages.js).
+  useEffect(() => { onView?.(tab); }, [tab, onView]);
 
   return (
     <section id="track" className={`section${active ? ' active' : ''}`}>
@@ -967,7 +974,7 @@ export default function TrackSection({ S, update, active, onOpenModal, onShowCoi
                 trackers={S.trackers}
                 logs={S.logs}
                 streaks={S.streaks || {}}
-                onDelete={id => update(prev => ({ ...prev, trackers: prev.trackers.filter(t => t.id !== id) }))}
+                onDelete={id => update(prev => removeTracker(prev, id))}
                 onOpenModal={onOpenModal}
                 update={update}
                 onOpenAuto={setAutoFor}

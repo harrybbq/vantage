@@ -14,7 +14,6 @@ import FriendsPrestigeSource from './FriendsPrestigeSource';
 import { useFriends } from '../../lib/friends/useFriends';
 import { getFriendPublicStats, reportSnapshot } from '../../lib/friends/queries';
 import { listConversations } from '../../lib/friends/messages';
-import { useSubscriptionContext } from '../../context/SubscriptionContext';
 import { subscribeDMs, getRealtimeState, onRealtimeState } from '../../lib/friends/realtime';
 import { loadPartnerFacts } from '../../lib/friends/inboxPeople';
 import { buildInbox, bumpConversation, clearUnread } from '../../lib/friends/dmView';
@@ -25,6 +24,7 @@ import ConversationList, { FriendsTabs } from './ConversationList';
 import Overlay from '../ui/Overlay';
 import './friends-dm.css';
 import { ask } from '../../lib/ask';
+import { useOpenSoon } from '../../lib/openSoon';
 
 /** Remembered per viewer: which tab the rail opens on. */
 const TAB_KEY = 'vantage.friends.tab';
@@ -73,9 +73,8 @@ function readOnlyNoteFor(row) {
  * loaded and whenever it changes — the hub's Getting started card reads
  * it, so the host doesn't run a second friends query of its own.
  */
-export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layout = 'rail', onFriendCount = null, tab: tabIn = null, hideTabs = false, peopleView: People = null, cardSheet: CardSheet = null }) {
-  const { hasPro } = useSubscriptionContext();
-  const friends = useFriends(userId, hasPro);
+export default function FriendsRail({ userId, panelSlot = null, layout = 'rail', onFriendCount = null, tab: tabIn = null, hideTabs = false, peopleView: People = null, cardSheet: CardSheet = null }) {
+  const friends = useFriends(userId);
   const friendCount = friends.friends.length;
   useEffect(() => {
     if (!friends.loading && typeof onFriendCount === 'function') onFriendCount(friendCount);
@@ -225,6 +224,9 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
   function handleSelect(id) {
     setSelectedId(prev => (prev === id ? null : id));
   }
+
+  // A friend picked in search: their card, once they are on the list.
+  useOpenSoon('friend', !friends.loading, id => { if (friends.friends.some(f => f.id === id)) setSelectedId(id); });
 
   // "Message this friend" — on the hub the friend panel already holds the
   // conversation, so it opens that; elsewhere it opens the conversation
@@ -651,13 +653,11 @@ export default function FriendsRail({ userId, onUpgrade, panelSlot = null, layou
 
       <AddFriendModal
         open={showAddModal}
-        atCap={friends.atCap}
         pendingIds={pendingIds}
         friendIds={friendIds}
         onSearch={friends.search}
         onSend={async (toUserId) => { await friends.send(toUserId); }}
         onClose={() => setShowAddModal(false)}
-        onUpgrade={onUpgrade}
       />
 
       <ReportFriendModal

@@ -6,12 +6,13 @@ import AddMobileWidgetModal from './mobile/AddMobileWidgetModal';
 import { appPresetToLink, visibleAppPresets } from '../data/appPresets';
 import { applyRelapse, relapseFloor } from '../lib/habits/relapse';
 import { WEEKLY_COINS_MAX } from '../utils/helpers';
-import { toCut, toQuit, isoDay } from '../lib/habits/cutdown';
+import { toCut, toQuit, setBudget, isoDay } from '../lib/habits/cutdown';
 import { landingLine } from '../lib/habits/landing';
 import { STARTER_LADDER } from '../lib/habits/ladder';
 import { startFor, beginAt } from '../lib/habits/start';
 import { relapseCategory } from '../lib/coach/safety';
 import { targetFromName } from '../lib/trackers/done';
+import { readDay, wantByPatch } from '../lib/achievements/wantBy';
 import PrimePicker from './widgets/prime/PrimePicker';
 import { isSuperseded } from '../lib/hub/primeBlocks';
 import { useSubscriptionContext } from '../context/SubscriptionContext';
@@ -28,6 +29,10 @@ import {
   emptyHolidayForm, HolidayTabBar, BasicsFields, ItineraryFields, BudgetFields, HOLIDAY_TABS,
 } from './holiday/HolidayFormTabs';
 import { ask } from '../lib/ask';
+import Overlay, { useOnTop } from './ui/Overlay';
+import { ratingName } from '../lib/ratings/names';
+import { GOALS_A_WEEK, GOAL_AGE_DAYS } from '../lib/ratings/rules';
+import { useDesign } from '../hooks/useDesign';
 
 /**
  * ImageField — URL input plus, on mobile, a photo-library picker.
@@ -89,18 +94,26 @@ function ImageField({ label, value, onChange, max = 900, placeholder, id }) {
   );
 }
 
-export function Modal({ id, openId, onClose, children, style, className = '' }) {
+/** One thing, two names: classic says achievement, item and holiday; both newer designs say goal, reward and trip. */
+function Say({ classic, now }) { return useDesign().isConsole ? now : classic; }
+
+/** The box every form here is drawn in: always mounted, shown while `open`, and on top of whatever it was opened from. */
+function ModalBox({ open, onBackdrop, id, className = '', style, children }) {
+  const ref = useRef(null);
+  useOnTop(ref, open);
   return (
-    <div
-      className={`modal-overlay${openId === id ? ' open' : ''}`}
-      id={id}
-      {...backdropClose(() => onClose(id))}
-    >
-      <div className={`modal ${className}`} style={style}>
-        {children}
+    <Overlay>
+      <div ref={ref} className={`modal-overlay${open ? ' open' : ''}`} id={id} {...backdropClose(onBackdrop)}>
+        <div className={`modal ${className}`} style={style}>
+          {children}
+        </div>
       </div>
-    </div>
+    </Overlay>
   );
+}
+
+export function Modal({ id, openId, onClose, children, style, className = '' }) {
+  return <ModalBox open={openId === id} onBackdrop={() => onClose(id)} id={id} className={className} style={style}>{children}</ModalBox>;
 }
 
 // ── Add Widget picker ──
@@ -300,33 +313,33 @@ const PRESET_EMOJIS = [
   '🤝','📈','🍎','⚽','🎵','🧗','🦋','🌱','🔥','👑',
 ];
 
-// Ranked-category options (F5 Sprint 3). Stored on each achievement
-// and tracker; powers the per-category rating in src/lib/ratings.
-const CATEGORY_OPTIONS = [
-  { id: 'general', label: 'General',  desc: 'Not tied to a category — won\'t count toward ratings.' },
-  { id: 'brain',   label: 'Brain',    desc: 'Knowledge, cognition, learning.' },
-  // Finance left the rating on 2026-12-14: offered only to an item that
-  // already has it, so editing one never silently changes its category.
-  { id: 'finance', label: 'Finance',  desc: 'No longer counts toward ratings.', retired: true },
-  { id: 'fitness', label: 'Fitness',  desc: 'Movement, health, physical practice.' },
-  { id: 'social',  label: 'Social',   desc: 'Friends, connection, community.' },
-];
-
-function CategoryPicker({ value, onChange }) {
+/**
+ * What a tracker counts toward besides Track (lib/ratings/rules.js). Every
+ * tracker counts toward Track, with nothing to choose; this is for the ones
+ * that are about your health or other people, whose tick is shared with that
+ * number. Tapping the chosen one again clears it. Stored as `category`, with
+ * the ids it always had: 'general' for neither.
+ *
+ * Goals had this picker too, until 2026-12-30. A finished goal counts toward
+ * Track whatever it is about, so there is nothing to pick; the category an
+ * older one was given stays on it.
+ */
+function AlsoCountsFor({ value, onChange }) {
+  const on = value === 'fitness' || value === 'social' ? value : null;
   return (
     <div className="fg">
-      <label>Category</label>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {CATEGORY_OPTIONS.filter(c => !c.retired || value === c.id).map(c => {
-          const active = (value || 'general') === c.id;
+      <label id="also-counts-for">Also counts for</label>
+      <div role="group" aria-labelledby="also-counts-for" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {['fitness', 'social'].map(id => {
+          const active = on === id;
           return (
             <button
-              key={c.id}
+              key={id}
               type="button"
-              onClick={() => onChange(c.id)}
-              title={c.desc}
+              aria-pressed={active}
+              onClick={() => onChange(active ? 'general' : id)}
               style={{
-                padding: '6px 12px', borderRadius: 6,
+                padding: '6px 16px', minHeight: 44, borderRadius: 6,
                 fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)',
                 letterSpacing: 0.6, fontWeight: 600,
                 cursor: 'pointer',
@@ -335,12 +348,12 @@ function CategoryPicker({ value, onChange }) {
                 color: active ? 'var(--em-text)' : 'var(--text)',
                 transition: 'all .12s',
               }}
-            >{c.label}</button>
+            >{ratingName(id)}</button>
           );
         })}
       </div>
       <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: 6 }}>
-        {(CATEGORY_OPTIONS.find(c => c.id === (value || 'general')) || {}).desc}
+        {on ? `Each tick is shared between ${ratingName('brain')} and ${ratingName(on)}.` : `Every tick counts toward ${ratingName('brain')}.`}
       </div>
     </div>
   );
@@ -451,13 +464,24 @@ function linkForSave(draft, prevLink, now = Date.now()) {
   return { ...clean, since: same && prevLink.since ? prevLink.since : now };
 }
 
+/** A day you'd like it done by. Optional, and only shown back to you (lib/achievements/wantBy.js). */
+function WantByField({ id, value, onChange }) {
+  return (
+    <div className="fg">
+      <label htmlFor={id}>I’d like it done by <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span></label>
+      <input id={id} type="date" value={value} onChange={e => onChange(e.target.value)} />
+    </div>
+  );
+}
+
 function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
-  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', link: null, wantBy: '' });
   function submit() {
     if (!form.name) return;
     const link = linkForSave(form.link, null);
     onAdd({
       ...(link ? { link } : {}),
+      ...wantByPatch(form.wantBy),
       id: 'a' + Date.now(),
       name: form.name,
       desc: form.desc,
@@ -466,15 +490,15 @@ function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
       y: 40 + Math.random() * 260,
       completed: false,
       coins: clampCoins(form.coins),
-      category: form.category || 'general',
+      category: 'general',
       createdAt: Date.now(),
     });
-    setForm({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+    setForm({ name: '', desc: '', icon: '', coins: '', link: null, wantBy: '' });
     onClose('addAchievementModal');
   }
   return (
     <Modal id="addAchievementModal" openId={openId} onClose={onClose}>
-      <h3>New Achievement</h3>
+      <h3><Say classic="New Achievement" now="New goal" /></h3>
       <div className="fg"><label>Title</label><input type="text" placeholder="e.g. Run a half marathon" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
       <div className="fg"><label>Description</label><input type="text" placeholder="e.g. Build emergency fund" value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))} /></div>
       <div className="fg">
@@ -496,16 +520,16 @@ function AddAchievementModal({ openId, onClose, onAdd, trackers }) {
         </div>
         <input type="text" placeholder="Or type a custom emoji…" maxLength={2} value={form.icon} onChange={e => setForm(f => ({ ...f, icon: e.target.value }))} />
       </div>
-      <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" placeholder="e.g. 50" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per achievement.</span></div>
-      <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
+      <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" placeholder="e.g. 50" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per <Say classic="achievement" now="goal" />.</span></div>
       <TrackerLinkFields trackers={trackers} value={form.link} onChange={link => setForm(f => ({ ...f, link }))} />
+      <WantByField id="ach-add-by" value={form.wantBy} onChange={wantBy => setForm(f => ({ ...f, wantBy }))} />
       {/* The spacing rule, stated at the moment it starts applying.
           Hiding it made the rating feel arbitrary to anyone who noticed
           their completions weren't moving it. */}
       <div className="ach-rule-note">
-        Coins pay out the moment you complete this. Rating credit starts
-        7 days after you create it — the first 8 count in full, and each
-        one after that is worth a little less.
+        Coins pay out the moment you complete this. Finish it at least
+        {' '}{GOAL_AGE_DAYS} days after you make it and it is worth three days of
+        {' '}{ratingName('brain')} on your rating too, up to {GOALS_A_WEEK} goals a week.
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addAchievementModal')}>Cancel</button>
@@ -523,7 +547,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
   const achId = isOpen ? openId.split(':')[1] : null;
   const ach = achId ? (achievements || []).find(a => a.id === achId) : null;
 
-  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', category: 'general', link: null });
+  const [form, setForm] = useState({ name: '', desc: '', icon: '', coins: '', link: null, wantBy: '' });
 
   // Sync form when the target achievement changes (i.e. modal opens
   // for a new id). Don't sync on every render — that wipes user edits.
@@ -534,8 +558,8 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
         desc: ach.desc || '',
         icon: ach.icon || '',
         coins: ach.coins != null ? String(ach.coins) : '',
-        category: ach.category || 'general',
         link: ach.link && ach.link.trackerId ? { ...ach.link } : null,
+        wantBy: readDay(ach.wantBy) || '',
       });
     }
   }, [achId]);
@@ -549,9 +573,10 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
       desc: form.desc.trim(),
       icon: form.icon || ach.icon || '🏆',
       coins: clampCoins(form.coins),
-      category: form.category || 'general',
+      // `category` is left out: whatever the goal was filed under stays on it.
       // null clears it — an unlinked achievement goes back to a manual tick.
       link: linkForSave(form.link, ach.link),
+      ...wantByPatch(form.wantBy, ach.wantBy),
     });
     onClose(openId);
   }
@@ -564,7 +589,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
 
   return (
     <Modal id={openId} openId={openId} onClose={onClose}>
-      <h3>Edit Achievement</h3>
+      <h3><Say classic="Edit Achievement" now="Edit goal" /></h3>
       <div className="fg"><label>Title</label><input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
       <div className="fg"><label>Description</label><input type="text" value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))} /></div>
       <div className="fg">
@@ -586,8 +611,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
         </div>
         <input type="text" placeholder="Or type a custom emoji…" maxLength={2} value={form.icon} onChange={e => setForm(f => ({ ...f, icon: e.target.value }))} />
       </div>
-      <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per achievement.</span></div>
-      <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
+      <div className="fg"><label>⬡ Coin Reward on Completion</label><input type="number" min="0" max={MAX_ACH_COINS} value={form.coins} onChange={e => setForm(f => ({ ...f, coins: e.target.value }))} /><span style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>Max {MAX_ACH_COINS.toLocaleString()} ⬡ per <Say classic="achievement" now="goal" />.</span></div>
       {!ach.completed && (
         <TrackerLinkFields
           trackers={trackers}
@@ -596,6 +620,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
           relinking={!(ach.link && form.link && ach.link.trackerId === form.link.trackerId && ach.link.mode === form.link.mode)}
         />
       )}
+      {!ach.completed && <WantByField id="ach-edit-by" value={form.wantBy} onChange={wantBy => setForm(f => ({ ...f, wantBy }))} />}
       {ach.completed && (
         <div style={{
           padding: '10px 12px', borderRadius: '8px', marginBottom: '12px',
@@ -603,7 +628,7 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text)',
           lineHeight: 1.5,
         }}>
-          This achievement is completed. Editing the coin reward won't refund or re-award coins —
+          This <Say classic="achievement" now="goal" /> is completed. Editing the coin reward won't refund or re-award coins —
           that's intentional so historical reward totals stay honest.
         </div>
       )}
@@ -642,7 +667,7 @@ function AddTrackerModal({ openId, onClose, onAdd }) {
   }
   return (
     <Modal id="addTrackerModal" openId={openId} onClose={onClose}>
-      <h3>New Tracker</h3>
+      <h3><Say classic="New Tracker" now="New tracker" /></h3>
       <div className="fg"><label>Name</label><input type="text" placeholder="e.g. Gym Session" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
       <div className="fg">
         <label>Type</label>
@@ -663,7 +688,7 @@ function AddTrackerModal({ openId, onClose, onAdd }) {
       </div>
       <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '6px' }}>Hit the weekly target to earn coins every week.</div>
       <div style={{ borderTop: '1px solid var(--border-lt)', margin: '14px 0' }}></div>
-      <CategoryPicker value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
+      <AlsoCountsFor value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addTrackerModal')}>Cancel</button>
         <button className="btn btn-primary" onClick={submit}>Add</button>
@@ -810,7 +835,7 @@ function AddShopModal({ openId, onClose, onAdd, categories = [] }) {
 
   return (
     <Modal id="addShopModal" openId={openId} onClose={onClose}>
-      <h3>Add Item</h3>
+      <h3><Say classic="Add Item" now="Add a reward" /></h3>
       <div className="fg">
         <label htmlFor="shop-add-url">Link (optional — paste to auto-fill)</label>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -819,7 +844,7 @@ function AddShopModal({ openId, onClose, onAdd, categories = [] }) {
         </div>
         <div id="shop-add-status" role="status" style={{ fontFamily: 'var(--mono)', fontSize: '12px', color: status.startsWith('✓') ? 'var(--em-text)' : 'var(--text-muted)', marginTop: '5px', minHeight: '16px' }}>{status}</div>
       </div>
-      <div className="fg"><label htmlFor="shop-add-name">Item Name</label><input id="shop-add-name" type="text" placeholder="e.g. AirPods Pro" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+      <div className="fg"><label htmlFor="shop-add-name"><Say classic="Item Name" now="What it is" /></label><input id="shop-add-name" type="text" placeholder="e.g. AirPods Pro" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
       <div className="fg"><label htmlFor="shop-add-price">Price (optional)</label><input id="shop-add-price" type="text" placeholder="£149.99" value={form.price} onChange={e => setForm(f => applyPrice(f, e.target.value))} /></div>
       <ImageField id="shop-add-image" label="Image (optional)" placeholder="Auto-filled from link, or paste directly" max={600} value={form.imageUrl} onChange={v => setForm(f => ({ ...f, imageUrl: v }))} />
       <div className="fg">
@@ -848,7 +873,7 @@ function AddShopModal({ openId, onClose, onAdd, categories = [] }) {
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addShopModal')}>Cancel</button>
-        <button className="btn btn-primary" onClick={submit}>Add Item</button>
+        <button className="btn btn-primary" onClick={submit}><Say classic="Add Item" now="Add reward" /></button>
       </div>
     </Modal>
   );
@@ -894,8 +919,8 @@ function EditShopModal({ openId, onClose, shopItems, categories = [], onEdit, on
   }
   return (
     <Modal id={openId} openId={openId} onClose={onClose}>
-      <h3>Edit Item</h3>
-      <div className="fg"><label htmlFor="shop-edit-name">Item Name</label><input id="shop-edit-name" type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+      <h3><Say classic="Edit Item" now="Edit reward" /></h3>
+      <div className="fg"><label htmlFor="shop-edit-name"><Say classic="Item Name" now="What it is" /></label><input id="shop-edit-name" type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
       <div className="fg"><label htmlFor="shop-edit-price">Price (optional)</label><input id="shop-edit-price" type="text" placeholder="£149.99" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} /></div>
       <div className="fg"><label htmlFor="shop-edit-url">Link (optional)</label><input id="shop-edit-url" type="url" placeholder="https://..." value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))} /></div>
       <ImageField id="shop-edit-image" label="Image (optional)" placeholder="https://..." max={600} value={form.imageUrl} onChange={v => setForm(f => ({ ...f, imageUrl: v }))} />
@@ -938,7 +963,7 @@ function AddCategoryModal({ openId, onClose, onAdd }) {
   }
   return (
     <Modal id="addCategoryModal" openId={openId} onClose={onClose}>
-      <h3>New Category</h3>
+      <h3><Say classic="New Category" now="New category" /></h3>
       <div className="fg"><label>Category Name</label><input type="text" placeholder="e.g. Clothes, Tech, Books" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} /></div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addCategoryModal')}>Cancel</button>
@@ -998,7 +1023,7 @@ function AddHolidayModal({ openId, onClose, onAdd, S }) {
   }
   return (
     <Modal id="addHolidayModal" openId={openId} onClose={onClose} style={{ maxWidth: '480px' }}>
-      <h3>Plan a Holiday</h3>
+      <h3><Say classic="Plan a Holiday" now="Plan a trip" /></h3>
       <HolidayTabBar tab={tab} setTab={setTab} counts={{ itinerary: (form.items || []).length }} />
       <div className="hol-modal-body">
         {tab === 'basics' && <BasicsFields form={form} setForm={setForm} ImageField={ImageField} />}
@@ -1007,7 +1032,7 @@ function AddHolidayModal({ openId, onClose, onAdd, S }) {
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={() => onClose('addHolidayModal')}>Cancel</button>
-        <button className="btn btn-primary" onClick={submit}>Add Trip</button>
+        <button className="btn btn-primary" onClick={submit}><Say classic="Add Trip" now="Add trip" /></button>
       </div>
     </Modal>
   );
@@ -1063,12 +1088,8 @@ function EditHolidayModal({ openId, onClose, holidays, onEdit, onDelete, S }) {
   }
 
   return (
-    <div
-      className={`modal-overlay${isOpen ? ' open' : ''}`}
-      {...backdropClose(() => onClose(openId))}
-    >
-      <div className="modal" style={{ maxWidth: '480px' }}>
-        <h3>Edit Trip</h3>
+    <ModalBox open={isOpen} onBackdrop={() => onClose(openId)} style={{ maxWidth: '480px' }}>
+        <h3><Say classic="Edit Trip" now="Edit trip" /></h3>
         <HolidayTabBar tab={tab} setTab={setTab} counts={{ itinerary: (form.items || []).length }} />
         <div className="hol-modal-body">
           {tab === 'basics' && <BasicsFields form={form} setForm={setForm} ImageField={ImageField} />}
@@ -1080,11 +1101,28 @@ function EditHolidayModal({ openId, onClose, holidays, onEdit, onDelete, S }) {
             className="btn btn-danger btn-sm"
             onClick={handleDelete}
             style={{ marginRight: 'auto' }}
-          >Delete Trip</button>
+          ><Say classic="Delete Trip" now="Delete trip" /></button>
           <button className="btn btn-ghost" onClick={() => onClose(openId)}>Cancel</button>
           <button className="btn btn-primary" onClick={submit}>Save Changes</button>
         </div>
-      </div>
+    </ModalBox>
+  );
+}
+
+/** A habit's colour: the ready ones, then any. The same row for a new habit and for editing one, which was a bare browser box and drew as a thin line. */
+function ColourPick({ value, onChange }) {
+  const own = useRef(null);
+  const ready = HABIT_SWATCHES.includes(value);
+  return (
+    <div className="habit-swatches">
+      {HABIT_SWATCHES.map(c => (
+        <button key={c} type="button" className={`habit-swatch${value === c ? ' sel' : ''}`} style={{ background: c }}
+                onClick={() => onChange(c)} aria-label={`Colour ${c}`} aria-pressed={value === c} />
+      ))}
+      <button type="button" className={`habit-swatch habit-swatch-custom${ready ? '' : ' sel'}`} style={ready ? undefined : { background: value }}
+              onClick={() => own.current?.click()} aria-label="Custom colour">{ready ? <Icon name="plus" size={14} /> : ''}</button>
+      <input ref={own} type="color" value={value} onChange={e => onChange(e.target.value)} tabIndex={-1} aria-hidden="true"
+             style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }} />
     </div>
   );
 }
@@ -1106,7 +1144,6 @@ function AddHabitModal({ openId, onClose, onAdd }) {
     kind: 'quit', budgetMax: '2', budgetPer: 'week', msTouched: false, milestones: ladder('quit') });
   const [form, setForm] = useState(freshForm);
   const [open, setOpen] = useState({ rewards: false, stopped: false });
-  const customColorRef = useRef(null);
   const nameRef = useRef(null);
 
   // Modal shells stay mounted (visibility is a class toggle), so
@@ -1195,7 +1232,7 @@ function AddHabitModal({ openId, onClose, onAdd }) {
 
   return (
     <Modal id="addHabitModal" openId={openId} onClose={onClose} style={{ maxWidth: '460px' }}>
-      <h3>New Habit</h3>
+      <h3><Say classic="New Habit" now="New habit" /></h3>
       <div className="habit-kind-seg" role="radiogroup" aria-label="Habit type">
         <button type="button" role="radio" aria-checked={form.kind === 'quit'} className={form.kind === 'quit' ? 'is-on' : ''} onClick={() => setKind('quit')}>
           <b>Quit it</b><span>A timer from your last relapse</span>
@@ -1250,26 +1287,7 @@ function AddHabitModal({ openId, onClose, onAdd }) {
 
       <div className="fg">
         <label>Colour</label>
-        <div className="habit-swatches">
-          {HABIT_SWATCHES.map(c => (
-            <button
-              key={c}
-              type="button"
-              className={`habit-swatch${form.color === c ? ' sel' : ''}`}
-              style={{ background: c }}
-              onClick={() => setForm(f => ({ ...f, color: c }))}
-              aria-label={`Colour ${c}`}
-            />
-          ))}
-          <button
-            type="button"
-            className={`habit-swatch habit-swatch-custom${HABIT_SWATCHES.includes(form.color) ? '' : ' sel'}`}
-            style={HABIT_SWATCHES.includes(form.color) ? undefined : { background: form.color }}
-            onClick={() => customColorRef.current?.click()}
-            aria-label="Custom colour"
-          >{HABIT_SWATCHES.includes(form.color) ? <Icon name="plus" size={14} /> : ''}</button>
-          <input ref={customColorRef} type="color" value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }} />
-        </div>
+        <ColourPick value={form.color} onChange={color => setForm(f => ({ ...f, color }))} />
       </div>
 
       {/* Optional: reward milestones */}
@@ -1408,7 +1426,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
       const wasCut = h.kind === 'cut';
       if (kind === 'cut' && !wasCut) data = toCut(data, budget);
       else if (kind === 'quit' && wasCut) data = toQuit(data);
-      else if (kind === 'cut') data = { ...data, budget };
+      else if (kind === 'cut') data = setBudget(data, budget);
       if (kind === 'quit') {
         if (best > 0) data.bestManualMs = best * 86400000;
         else if (h.bestManualMs) data.bestManualMs = 0;
@@ -1424,20 +1442,16 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
 
   async function handleDelete() {
     if (!habitId) return;
-    if (!(await ask({ title: 'Delete this habit?', body: 'This can’t be undone.', yes: 'Delete the habit', danger: true, classic: 'Delete this habit? This cannot be undone.' }))) return;
+    if (!(await ask({ title: 'Delete this habit?', body: 'This can’t be undone, and its clean days stop counting toward your Health number.', yes: 'Delete the habit', danger: true, classic: 'Delete this habit? This cannot be undone.' }))) return;
     onDelete(habitId);
     onClose(openId);
   }
 
   return (
-    <div
-      className={`modal-overlay${isOpen ? ' open' : ''}`}
-      {...backdropClose(() => onClose(openId))}
-    >
-      <div className="modal" style={{ maxWidth: '460px' }}>
-        <h3>Edit Habit</h3>
+    <ModalBox open={isOpen} onBackdrop={() => onClose(openId)} style={{ maxWidth: '460px' }}>
+        <h3><Say classic="Edit Habit" now="Edit habit" /></h3>
         <div className="fg"><label>Habit Name</label><input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
-        <div className="fg"><label>Colour</label><input type="color" value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} /></div>
+        <div className="fg"><label>Colour</label><ColourPick value={form.color} onChange={color => setForm(f => ({ ...f, color }))} /></div>
 
         <div className="habit-kind-seg" role="radiogroup" aria-label="Habit type">
           <button type="button" role="radio" aria-checked={form.kind === 'quit'} className={form.kind === 'quit' ? 'is-on' : ''} onClick={() => setForm(f => ({ ...f, kind: 'quit' }))}>
@@ -1521,8 +1535,7 @@ function EditHabitModal({ openId, onClose, habits, onEdit, onDelete }) {
           <button className="btn btn-ghost" onClick={() => onClose(openId)}>Cancel</button>
           <button className="btn btn-primary" onClick={submit}>Save Changes</button>
         </div>
-      </div>
-    </div>
+    </ModalBox>
   );
 }
 
@@ -1584,11 +1597,7 @@ function RelapseModal({ openId, onClose, habits, onRelapse }) {
   const minInput = floor ? toLocalInput(new Date(floor)) : undefined;
 
   return (
-    <div
-      className={`modal-overlay${isOpen ? ' open' : ''}`}
-      {...backdropClose(() => onClose(openId))}
-    >
-      <div className="modal" style={{ maxWidth: '420px' }}>
+    <ModalBox open={isOpen} onBackdrop={() => onClose(openId)} style={{ maxWidth: '420px' }}>
         <h3>Log Relapse{habit ? ` — ${habit.name}` : ''}</h3>
         <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px', lineHeight: 1.5 }}>
           Pick when the relapse actually happened. Your streak restarts from that moment, so if you already spent time clean since then, it counts.
@@ -1608,8 +1617,7 @@ function RelapseModal({ openId, onClose, habits, onRelapse }) {
           <button className="btn btn-ghost" onClick={() => onClose(openId)}>Cancel</button>
           <button className="btn btn-primary" onClick={submit}>Log Relapse</button>
         </div>
-      </div>
-    </div>
+    </ModalBox>
   );
 }
 

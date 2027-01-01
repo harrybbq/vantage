@@ -36,12 +36,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LinkProgress from './LinkProgress';
 import Icon from '../Icon';
+import { wantByText } from '../../lib/achievements/wantBy';
+import { getTodayStr } from '../../utils/helpers';
 import {
   pathsOf, stepIndexFor, stateOf, parentsOf, childrenOf,
   mapLayout,
 } from '../../lib/achievements/pathPlayer';
+import { ratingName } from '../../lib/ratings/names';
 
-const CATS = { finance: 'Finance', fitness: 'Fitness', brain: 'Brain', social: 'Social', general: 'General' };
 const WORD = { completed: 'done', locked: 'locked', active: 'open' };
 
 export default function PathPlayer({
@@ -268,7 +270,8 @@ export default function PathPlayer({
               <span className="ppl-state-dot" aria-hidden="true" />
               <span className="ppl-state">{WORD[curState]}</span>
               <span className="ppl-meta-gap" />
-              {cur?.category && <span className="ppl-cat">{CATS[cur.category] || cur.category}</span>}
+              {/* A category chosen before 2026-12-30, when goals had one. */}
+              {cur?.category && cur.category !== 'general' && <span className="ppl-cat">{ratingName(cur.category)}</span>}
               {!!cur?.coins && <span className="ppl-coins"><span aria-hidden="true">⬡</span>{cur.coins}</span>}
             </div>
             <button
@@ -284,6 +287,7 @@ export default function PathPlayer({
             >
               <span className="ppl-name">{cur ? cur.name : 'No goals yet'}</span>
               {cur?.desc && <span className="ppl-desc">{cur.desc}</span>}
+              {wantByText(cur, getTodayStr()) && <span className="ppl-desc">{wantByText(cur, getTodayStr())}</span>}
             </button>
             {cur && !cur.completed && <LinkProgress prog={linkProg[cur.id]} claim="tap Mark complete to claim it" />}
           </div>

@@ -99,4 +99,13 @@ t('a replay keeps what was added', () => {
   assert.equal(inScope(navScope(again), 'leaderboard'), true);
 });
 
+t('the climb’s first evening decides the menu exactly as October’s tour does', () => {
+  for (const picks of [['fitness'], ['habits', 'friends'], ['trips'], PICK_IDS]) {
+    const climb = setPicks(fresh(), picks, 1, { scoped: true, day1: '2027-03-18' });
+    assert.deepEqual(sorted(navScope(climb)), sorted(navScope(scopedWith(picks))), picks.join());
+    assert.deepEqual(addableAreas(climb), addableAreas(scopedWith(picks)));
+  }
+  assert.equal(navScope(finishOverlay(setPicks(fresh(), [], 1, { scoped: true, day1: '2027-03-18' }))), null, 'and everything is still everything');
+});
+
 console.log(`areas: ${n} tests passed`);

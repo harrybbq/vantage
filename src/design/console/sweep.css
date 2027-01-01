@@ -87,6 +87,31 @@ html[data-design="console"] .cx-sweep-scope *:not(.cx-eyebrow) {
   text-shadow: none !important;
 }
 html[data-design="console"] .cx-sweep-scope :is(button, input, select, textarea) { font-family: var(--cx-sans); }
+/* The classic forms the console still opens (new goal, new reward, new
+   habit, add a friend: portalled to <body>, so outside any scope) and the
+   classic ratings in the hub's sheet. Type only: the title in the console's
+   title face, everything else in DM Sans, no capitals, tracking or italics.
+   The owner's Upgrade sheets (.upg-sheet) keep their own. */
+html[data-design="console"] :is(.modal-overlay .modal:not(.upg-sheet), .cx-hub-ratings) {
+  --display: var(--cx-display);
+  --serif: var(--cx-display);
+  --mono: var(--cx-sans);
+  --sans: var(--cx-sans);
+  --body: var(--cx-sans);
+  --fs-floor: 12px;
+  font-family: var(--cx-sans);
+}
+html[data-design="console"] :is(.modal-overlay .modal:not(.upg-sheet), .cx-hub-ratings) * {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-style: normal !important;
+}
+html[data-design="console"] .cx-hub-ratings .ratings-ledger-eyebrow { color: var(--cx-mid); }   /* a sentence now, so an ink it can be read in under every accent */
+html[data-design="console"] .cx-hub-ratings .ratings-donut-ovr { font-size: 36px; font-weight: 600; }   /* Space Grotesk is wider than the serif it replaces */
+html[data-design="console"] .modal-overlay .modal:not(.upg-sheet) :is(h3, .handle-claim-title) {
+  font: 600 var(--cx-fs-22)/var(--cx-lh-22) var(--cx-display); color: var(--cx-text);
+}
+html[data-design="console"] .modal-overlay .modal:not(.upg-sheet) .fg label { font: 500 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-mid); }
 /* Wrappers round a classic .section stay out of its layout. */
 html[data-design="console"] :is(.cx-sweep-shop, .cx-sweep-achievements) { display: contents; }
 /* Classic page headers inside a bridged screen: the eyebrow goes
@@ -218,6 +243,12 @@ html[data-design="console"] .cx-sweep-scope :is(.settings-group, .account-card) 
 /* Classic drew groups as a ruled list; console draws each as a panel. */
 html[data-design="console"] .cx-sweep-scope .settings-group,
 html[data-design="console"] .cx-sweep-scope .settings-panel > .settings-group:last-child { padding: var(--cx-sp-16); border-bottom: 1px solid var(--cx-line); }
+/* A wide screen holds two columns of settings, a group never split between
+   them. One 760 px column left half a desktop empty. */
+@media (min-width: 1200px) {
+  html[data-design="console"] .cx-sweep-settings :is(.settings-panel, .cx-sweep-stack) { display: block; max-width: none; columns: 2; column-gap: var(--cx-sp-16); }
+  html[data-design="console"] .cx-sweep-settings :is(.settings-panel, .cx-sweep-stack) > * { break-inside: avoid; margin-bottom: var(--cx-sp-16); }
+}
 html[data-design="console"] .cx-sweep-scope .settings-group-desc { max-width: none; }
 html[data-design="console"] .cx-sweep-scope .settings-group-title { font: 600 var(--cx-fs-15)/var(--cx-lh-15) var(--cx-sans); color: var(--cx-text); }
 html[data-design="console"] .cx-sweep-scope :is(.settings-group-desc, .settings-group-note) { font: 400 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-mid); }
@@ -264,12 +295,12 @@ html[data-design="console"] .cx-sweep-swatch { position: relative; display: bloc
 html[data-design="console"] .cx-sweep-swatch > i { position: absolute; display: block; border-radius: 4px; }
 html[data-design="console"] .cx-sweep-swatch > i:first-child { left: 10px; top: 10px; right: 40%; height: 14px; }
 html[data-design="console"] .cx-sweep-swatch > i:last-child { left: 10px; top: 30px; width: 30%; height: 10px; }
-html[data-design="console"] .cx-sweep-swatch.is-cream-pro { background: #F3EBDD; border: 1px solid #DDD2BD; }        /* Paper bg / line */
-html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:first-child { background: #FBF6EC; border: 1px solid #DDD2BD; } /* Paper s1 */
-html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:last-child { background: #1A7A4A; }                      /* default accent fill */
+html[data-design="console"] .cx-sweep-swatch.is-cream-pro { background: #F3EBDD; border: 1px solid #DDD2BD; }        /* Cream bg / line */
+html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:first-child { background: #FBF6EC; border: 1px solid #DDD2BD; } /* Cream s1 */
+html[data-design="console"] .cx-sweep-swatch.is-cream-pro > i:last-child { background: #123524; }                      /* its text: phthalo green */
 html[data-design="console"] .cx-sweep-swatch.is-dark-os { background: #0A120E; border: 1px solid #22302A; }           /* Dark bg / line */
 html[data-design="console"] .cx-sweep-swatch.is-dark-os > i:first-child { background: #101A15; border: 1px solid #22302A; }  /* Dark s1 */
-html[data-design="console"] .cx-sweep-swatch.is-dark-os > i:last-child { background: #1A7A4A; }                       /* default accent fill */
+html[data-design="console"] .cx-sweep-swatch.is-dark-os > i:last-child { background: #F3EBDD; }                       /* its text: cream */
 html[data-design="console"] .cx-sweep-schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--cx-sp-8); }
 html[data-design="console"] .cx-sweep-scheme {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0;
@@ -485,7 +516,8 @@ html[data-design="console"] .cx-sweep-scope .lb-row.is-self { background: var(--
 html[data-design="console"] .cx-sweep-scope .lb-eyebrow { display: none; }
 
 /* ── 10. Friends rail, bridged ───────────────────────────────────────── */
-html[data-design="console"] .cx-sweep-rail { display: block; max-width: 720px; }
+html[data-design="console"] .cx-sweep-rail { display: block; }   /* the page's width, as the League beside it */
+@media (min-width: 1024px) { html[data-design="console"] .cx-pp > [data-testid="cx-pp-add"] { align-self: flex-start; width: auto; } }
 html[data-design="console"] .cx-sweep-rail :is(.fc-panel, .fr-requests, .fr-card) {
   background: var(--cx-s1); border: 1px solid var(--cx-line); border-radius: var(--cx-r-panel); box-shadow: var(--cx-shadow);
 }

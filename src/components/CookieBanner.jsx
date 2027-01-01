@@ -20,7 +20,7 @@ export default function CookieBanner({ onOpenLegal }) {
   return (
     <div style={{
       position: 'fixed', bottom: 0, left: 0, right: 0,
-      zIndex: 8000,
+      zIndex: 480,   // over the page and its bars, under any form (index.css, "One floor"): it must not cover Save
       background: 'rgba(15,17,24,0.97)',
       backdropFilter: 'blur(12px)',
       borderTop: '1px solid rgba(255,255,255,.1)',

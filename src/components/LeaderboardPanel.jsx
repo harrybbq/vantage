@@ -16,6 +16,7 @@ import { listRelationshipIds, sendFriendRequest } from '../lib/friends/queries';
 import PrestigeBadge from './PrestigeBadge';
 import PrestigeFrame from './PrestigeFrame';
 import FriendRatingsModal from './FriendRatingsModal';
+import { useOverallWord } from '../hooks/useOverallWord';
 
 const COLORS = ['#1a7a4a', '#2563eb', '#7c3aed', '#c2410c', '#0891b2', '#be185d', '#854d0e'];
 function avatarColor(name) {
@@ -49,7 +50,9 @@ export default function LeaderboardPanel({
   onOpenSelfBreakdown,
   onAddFriends,
   onOpenSettings,
+  quiet = false,
 }) {
+  const overall = useOverallWord(true);
   const [scope, setScope] = useState('friends');           // 'friends' | 'global'
   const [timeframe, setTimeframe] = useState('alltime');   // 'alltime' | 'weekly'
   const [selectedRow, setSelectedRow] = useState(null);
@@ -177,10 +180,11 @@ export default function LeaderboardPanel({
           <ul className="lb-rows">
             {data.rows.filter(r => !blocked.has(r.userId)).map(row => {
               const prestige = ovrTier(row.ovr || 1);
-              const primary = timeframe === 'weekly' ? row.climb : row.ovr;
+              const hush = quiet && row.isSelf;   // your own number, before it is said
+              const primary = hush ? null : timeframe === 'weekly' ? row.climb : row.ovr;
               const secondary = timeframe === 'weekly'
-                ? `OVR ${row.ovr}`
-                : (row.climb == null ? '—' : `${row.climb >= 0 ? '+' : ''}${row.climb} 7d`);
+                ? (hush ? '' : `${overall} ${row.ovr}`)
+                : hush ? '' : (row.climb == null ? '—' : `${row.climb >= 0 ? '+' : ''}${row.climb} 7d`);
               const isMedal = row.rank <= 3;
               return (
                 <li key={row.userId} className="lb-li">
@@ -203,7 +207,7 @@ export default function LeaderboardPanel({
                     <span className="lb-name" style={row.nameColor ? { color: row.nameColor } : undefined}>{row.username}</span>
                     <PrestigeBadge prestige={row.prestige} size="sm" />
                     <span className="lb-secondary">{secondary}</span>
-                    <span className={`lb-primary ovr-num ovr-tier-${prestige.key}`}>
+                    <span className={`lb-primary ovr-num${hush ? '' : ` ovr-tier-${prestige.key}`}`}>
                       {timeframe === 'weekly' && primary != null && primary >= 0 ? '+' : ''}{primary == null ? '—' : primary}
                     </span>
                   </button>

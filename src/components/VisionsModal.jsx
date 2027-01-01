@@ -9,8 +9,10 @@
  * locked ones grey out (but the title/desc/icon stay visible so the
  * user knows what to chase). Sorted unlocked-first.
  */
+import { useEffect, useRef } from 'react';
 import { shownVisions } from '../lib/visions/derive';
 import { backdropClose } from '../utils/backdropClose';
+import Overlay from './ui/Overlay';
 
 function fmtDate(iso) {
   try {
@@ -19,6 +21,15 @@ function fmtDate(iso) {
 }
 
 export default function VisionsModal({ open, S, onClose }) {
+  // Escape closes it, like every other sheet.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return undefined;
+    const k = e => { if (e.key === 'Escape') close.current?.(); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [open]);
   if (!open) return null;
   const unlocked = S?.visions || {};
 
@@ -37,6 +48,7 @@ export default function VisionsModal({ open, S, onClose }) {
   const total = shownVisions(S).length;
 
   return (
+    <Overlay>
     <div className="modal-overlay open" {...backdropClose(() => onClose())}>
       <div className="modal" style={{ maxWidth: 520 }}>
         <div style={{
@@ -62,7 +74,7 @@ export default function VisionsModal({ open, S, onClose }) {
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)',
           margin: '8px 0 14px', lineHeight: 1.55,
         }}>
-          System-defined milestones — you can't fake them. Each one feeds your category ratings.
+          Milestones Vantage keeps for you, so you can&rsquo;t fake them. Once earned they are yours for good.
         </p>
 
         <ul style={{
@@ -113,5 +125,6 @@ export default function VisionsModal({ open, S, onClose }) {
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }

@@ -1,5 +1,12 @@
 /**
- * Do the app and the leaderboard agree on a user's rating?
+ * Do the app and the leaderboard agree on a user's rating, by the OLD rules?
+ *
+ * Since 2026-12-30 the rules in force are ONE file both sides run
+ * (src/lib/ratings/rules.js; netlify/lib/recompute.test.mjs checks the two
+ * sides on it). The two copies compared here are the rules before that. They
+ * still answer until the SQL for the new ones has been run, they say what an
+ * account's numbers were on the day it moved over, and going back to an older
+ * build goes back to them, so they still have to agree. As written then:
  *
  * There are two implementations of the ratings algorithm on purpose:
  * the client's (src/lib/ratings/derive.js) so the number moves the
@@ -23,38 +30,16 @@ import { deriveRatings as clientDerive } from '../src/lib/ratings/derive.js';
 import { VISIONS } from '../src/lib/visions/definitions.js';
 import { shareableView } from '../src/lib/wearables/strip.js';
 import { isDeepStrictEqual } from 'node:util';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const require = createRequire(import.meta.url);
 
-/* The functions are CommonJS inside a "type": "module" package, so they
-   are copied to .cjs to be required. visionXp and sbKeys come along
-   because recompute requires them by relative path. */
-const tmpRecompute = join(tmpdir(), `recompute.${process.pid}.cjs`);
-const tmpVisionXp = join(tmpdir(), `visionXp.${process.pid}.cjs`);
-const tmpSbKeys = join(tmpdir(), `sbKeys.${process.pid}.cjs`);
-const tmpShare = join(tmpdir(), `wearableShare.${process.pid}.cjs`);
-writeFileSync(tmpVisionXp, readFileSync(join(root, 'netlify/lib/visionXp.js')));
-writeFileSync(tmpSbKeys, readFileSync(join(root, 'netlify/lib/sbKeys.js')));
-writeFileSync(tmpShare, readFileSync(join(root, 'netlify/lib/wearableShare.js')));
-writeFileSync(
-  tmpRecompute,
-  readFileSync(join(root, 'netlify/lib/recompute.js'), 'utf8')
-    .replace("require('./visionXp')", JSON.stringify(tmpVisionXp).replace(/^/, 'require(').replace(/$/, ')'))
-    .replace("require('./sbKeys')", `require(${JSON.stringify(tmpSbKeys)})`)
-    .replace("require('./wearableShare')", `require(${JSON.stringify(tmpShare)})`),
-);
-let serverDerive, serverShareable;
-try {
-  ({ deriveRatings: serverDerive } = require(tmpRecompute));
-  ({ shareableState: serverShareable } = require(tmpShare));
-} finally {
-  for (const f of [tmpRecompute, tmpVisionXp, tmpSbKeys, tmpShare]) { try { unlinkSync(f); } catch { /* best effort */ } }
-}
+// netlify/package.json says the functions are CommonJS, so they load as they are.
+const { deriveRatings: serverDerive } = require(join(root, 'netlify/lib/recompute.js'));
+const { shareableState: serverShareable } = require(join(root, 'netlify/lib/wearableShare.js'));
 
 /* ── WHOOP / Oura data (item 124, D1 = exclude, 2026-10-20) ──────────
    A band user's state: a WHOOP row every day (sleep/rhr overwritten by
@@ -161,6 +146,13 @@ function* cases() {
   yield ['number tracker with a daily target', {
     trackers: [{ id: 's', category: 'fitness', type: 'number', dailyGoal: 10000 }],
     logs: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [ymd(now - i * DAY), { s: i % 2 ? 6000 : 11000 }])),
+  }, 0, 0];
+  // A target changed since (lib/trackers/edit.js): the days before keep the one
+  // they had. Raised, then lowered: 8,500 steps meet the first and the last.
+  yield ['a daily target changed twice', {
+    trackers: [{ id: 's', category: 'fitness', type: 'number', dailyGoal: 6000,
+      earlier: [{ to: ymd(now - 20 * DAY), dailyGoal: 8000, weeklyTarget: 5 }, { to: ymd(now - 8 * DAY), dailyGoal: 10000, weeklyTarget: 5 }] }],
+    logs: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [ymd(now - i * DAY), { s: 8500 }])),
   }, 0, 0];
   yield ['forty trackers in one category', {
     trackers: Array.from({ length: 40 }, (_, i) => ({ id: 'b' + i, category: 'brain', type: 'boolean' })),
@@ -340,6 +332,13 @@ for (const [name, dirty, clean, dirtyCtx, cleanCtx] of behaviourCases()) {
 // The two copies of the band rule must strip exactly the same values.
 for (const [name, S] of [
   ['band 120', bandState(120)],
+  // The bar moved, the rule went, the tracker went (src/lib/trackers/past.js).
+  ['band 40, a bar raised since', { ...bandState(40),
+    trackers: BAND_TRACKERS.map(t => (t.id === 'bStepsB' ? { ...t, auto: { source: 'steps', threshold: 12000 }, earlier: [{ to: ymd(Date.now() - 20 * DAY), dailyGoal: null, weeklyTarget: null, auto: { source: 'steps', threshold: 9000 } }, { to: ymd(Date.now() - 3 * DAY), dailyGoal: null, weeklyTarget: null, auto: { source: 'steps', threshold: null } }] } : t)) }],
+  ['band 40, a rule switched off since', { ...bandState(40),
+    trackers: BAND_TRACKERS.map(t => { if (t.id !== 'bStepsB') return t; const { auto, ...rest } = t; return { ...rest, autoOff: true, earlier: [{ to: ymd(Date.now() - DAY), dailyGoal: null, weeklyTarget: null, auto }] }; }) }],
+  ['band 40, a tracker removed', { ...bandState(40), trackers: BAND_TRACKERS.filter(t => t.id !== 'bStepsB'),
+    removedTrackers: { bStepsB: { type: 'boolean', category: 'fitness', dailyGoal: null, auto: { source: 'steps', threshold: 12000 }, at: Date.now() }, junk: null, bRead: { type: 'number', dailyGoal: 9 } } }],
   ['band 10, no trackers list', { ...bandState(10), trackers: undefined }],
   ['band 30, steps tracker with its own bar', {
     ...bandState(30),

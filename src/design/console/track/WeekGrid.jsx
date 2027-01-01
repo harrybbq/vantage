@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import { eventColour } from '../../../lib/calendar/events';
 import { isBarEvent } from '../../../lib/calendar/spans';
-import { weekDays, eventsForDays, rowBands, billsInRange, itineraryOn, trackerCompletion, money } from './model';
+import { weekDays, eventsForDays, rowBands, lanesOn, billsInRange, itineraryOn, trackerCompletion, money } from './model';
 import { Band } from './MonthGrid';
 import TIcon from './icons';
 import { useMoney } from '../../../lib/money/MoneyContext';
@@ -19,11 +19,11 @@ export default function WeekGrid({ S, monday, today, selected, onSelect, onOpenT
   const bills = useMemo(() => (moneyOn ? billsInRange(S, days[0].iso, days[6].iso) : {}), [S, days, moneyOn]);
   const tripsById = useMemo(() => Object.fromEntries((S.holidays || []).filter(t => t && t.id).map(t => [t.id, t])), [S.holidays]);
   const bands = wide ? rowBands(days, layout) : [];
-  const lanes = bands.reduce((n, b) => Math.max(n, b.lane + 1), 0);
 
   return (
-    <div className={`cx-track-week${wide ? ' is-wide' : ' is-compact'}`} style={{ '--lanes': lanes }}>
+    <div className={`cx-track-week${wide ? ' is-wide' : ' is-compact'}`}>
       {days.map(d => {
+        const lanes = lanesOn(bands, d.col);
         const all = events[d.iso] || [];
         const singles = all.filter(ev => !isBarEvent(ev));
         const bars = all.filter(isBarEvent);
@@ -39,7 +39,7 @@ export default function WeekGrid({ S, monday, today, selected, onSelect, onOpenT
               <span className="cx-track-d cx-num">{d.day}</span>
               {shift && <span className={`cx-track-shift is-${shift.shift}`} title={shift.label}>{shift.chip}</span>}
             </button>
-            <div className="cx-track-wday-b">
+            <div className="cx-track-wday-b" style={lanes ? { '--lanes': lanes } : undefined}>
               {!wide && bars.map(ev => (
                 <button key={ev.id} type="button" className="cx-track-wi is-bar" style={{ '--k': eventColour(ev) }}
                         onClick={() => (ev.source === 'holiday' ? onOpenTrip(ev.tripId) : onOpenSpan(ev))}>

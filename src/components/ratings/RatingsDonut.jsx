@@ -1,13 +1,13 @@
 /**
  * The OVR donut.
  *
- * Four arcs, each sized by that pillar's share of the four added
- * together, with the OVR in the hole. It answers a question four bars
+ * One arc a number, each sized by how much of the rating it is (the
+ * rating's own weights, lib/ratings/palette.js), with the OVR in the hole. It answers a question four bars
  * could not: where your rating is coming from. Two people on OVR 40
  * look identical in a list of bars; one of them is a donut with a 60%
- * wedge and the other is four even quarters.
+ * wedge and the other is even all round.
  *
- * A slice is a share of the TOTAL, not a percentage of 99 — the number
+ * A slice is a share of the rating, not a percentage of 99 — the number
  * beside each legend row is what carries the score itself.
  *
  * Every arc is a control: tapping one opens that pillar's breakdown,
@@ -97,8 +97,7 @@ export default function RatingsDonut({
       <g transform={`rotate(-90 ${mid} ${mid})`}>
         {segments.map(seg => {
           const cat = byId[seg.id];
-          const pct = Math.round(seg.share * 100);
-          const label = `${cat.label} ${seg.value} of 99 — ${pct}% of your rating. Open breakdown.`;
+          const label = `${cat.label} ${seg.value} of 99 — ${seg.pct}% of your rating. Open breakdown.`;
           return (
             <g key={seg.id} className={'ratings-donut-seg' + (active === seg.id ? ' is-active' : '')}>
               {/* Hit target first, so it never paints over the arc. */}

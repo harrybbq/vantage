@@ -38,6 +38,7 @@ import {
 } from '../../lib/rotation/pattern';
 import ShiftPatternCard from './ShiftPatternCard';
 import { effectiveOverrides, plannedSessions, plannedOn } from '../../lib/lifts/plan';
+import { UpgOverlay } from './UpgSheet';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
@@ -438,6 +439,7 @@ function DayEditor({ day, schedule, onClose, onSet, onClear, rawEdited = day.edi
     .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
   return (
+    <UpgOverlay>
     <div className="modal-overlay open" onClick={onClose} role="presentation">
       <div className="modal upg-day-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="upg-day-head">
@@ -501,5 +503,6 @@ function DayEditor({ day, schedule, onClose, onSet, onClear, rawEdited = day.edi
         </div>
       </div>
     </div>
+    </UpgOverlay>
   );
 }

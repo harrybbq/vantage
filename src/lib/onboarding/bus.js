@@ -8,10 +8,14 @@
  *
  *   window.addEventListener(ONBOARDING_DO_EVENT, e => run(e.detail.id))
  *
- * `id` is a pick id (onboarding.js PICK_IDS). Never throws, and does
- * nothing where there is no window (node tests, SSR).
+ * `id` is a pick id (onboarding.js PICK_IDS), or ADD_TRACKER for the
+ * New tracker form, which the climb's first week also offers. Never
+ * throws, and does nothing where there is no window (node tests, SSR).
  */
 export const ONBOARDING_DO_EVENT = 'vantage:onboarding-do';
+
+/** Not a pick: the New tracker form, behind the free plan's cap as ever. */
+export const ADD_TRACKER = 'add-tracker';
 
 /** Ask App to run a pick's first thing. → true if the event was sent. */
 export function requestOnboardingDo(id) {

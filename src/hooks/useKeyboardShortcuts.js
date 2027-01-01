@@ -39,6 +39,9 @@ export function useKeyboardShortcuts({
       }
 
       // Escape → close active modal
+      // …unless something on top of it is what Escape is for: a question
+      // about it (lib/ask.js), or anything else that has already answered.
+      if (e.key === 'Escape' && (e.defaultPrevented || document.querySelector('.cx-ask'))) return;
       if (e.key === 'Escape' && activeModalId) {
         closeModal();
         return;

@@ -8,6 +8,7 @@
  * so the fix is measured against the bug, not against itself.
  */
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DEFAULT_STATE } from '../../data/initialState.js';
 import {
   hasMeaningfulData, looksLikeFactoryDefault, meaningfulEvidence, MEANINGFUL_IGNORE,
@@ -210,6 +211,17 @@ for (const [key, value] of Object.entries(alone)) {
   ok(!hasMeaningfulData(e), 'an empty span list does not');
 }
 
+{
+  // What is kept of a tracker that was removed (lib/trackers/past.js) is
+  // covered by the generic rule too, here and in SQL: nobody but the person
+  // ever causes one, by removing a tracker that has days on it, and the days
+  // are evidence beside it. Nothing writes it on a fresh or an emptied state.
+  const s = seed(); s.removedTrackers = {};
+  ok(!hasMeaningfulData(s), 'an empty record says nothing');
+  s.removedTrackers = { t9: { type: 'number', dailyGoal: 5, at: 1 } };
+  ok(hasMeaningfulData(s) && !MEANINGFUL_IGNORE.includes('removedTrackers'), 'a real one does');
+}
+
 // ── Heavy user ──────────────────────────────────────────────────────
 {
   const h = heavyUser();
@@ -227,6 +239,30 @@ ok(MEANINGFUL_IGNORE.every(k => typeof k === 'string'), 'the ignore list is plai
 for (const k of ['vitalsLog', 'burnLog', 'bodyLog', 'moodLog', 'subscriptions', 'holidays', 'backgrounds',
   'hubWidgets', 'savings', 'habits', 'shopItems', 'recipes', 'mealPlan', 'logs', 'calendarEvents', 'calendarSpans']) {
   ok(!MEANINGFUL_IGNORE.includes(k), `${k} is never on the ignore list`);
+}
+
+// ── The same list in the database ───────────────────────────────────
+// The trigger that keeps a copy of a state about to be wiped asks SQL's own
+// vb_state_meaningful whether the new one is empty. A key ignored here and not
+// there makes an emptied state look full, and no copy is kept. The two had
+// drifted by three keys before this read them both.
+{
+  const dir = new URL('../../../supabase/', import.meta.url);
+  const holding = readdirSync(dir).filter(f => f.endsWith('.sql') && !/DRAFT/.test(f))
+    .map(f => ({ f, sql: readFileSync(new URL(f, dir), 'utf8') }))
+    .filter(x => /create or replace function public\.vb_state_meaningful/.test(x.sql));
+  // wipe_guard_2026_12.sql is the newest. A later file that defines it again goes here.
+  const NEWEST = 'wipe_guard_2026_12.sql';
+  ok(JSON.stringify(holding.map(x => x.f).sort()) === JSON.stringify(['audit_schema_2026_10.sql', 'user_data_history_schema.sql', NEWEST].sort()),
+    'the files that define it are the ones this test knows');
+  const defOf = f => { const { sql } = holding.find(x => x.f === f); const i = sql.indexOf('create or replace function public.vb_state_meaningful'); return sql.slice(i, sql.indexOf('$$;', i)); };
+  const listOf = def => [...def.match(/key not in \(([\s\S]*?)\)/i)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  const inSql = listOf(defOf(NEWEST));
+  assert.deepEqual([...inSql].sort(), [...MEANINGFUL_IGNORE].sort(), `SQL and MEANINGFUL_IGNORE differ: change both (a new supabase/*.sql file, never an old one)`); n++;
+  ok(new Set(inSql).size === inSql.length, 'no key twice');
+  // Nothing else about it changed: take the three keys out and it is the audit version again.
+  ok(defOf(NEWEST).replace("'prestigeBaseline','ratingInputs','ratingClimb',", '') === defOf('audit_schema_2026_10.sql'), 'the newest is the audit version and those three keys, letter for letter');
+  for (const k of ['prestigeBaseline', 'ratingInputs', 'ratingClimb']) ok(MEANINGFUL_IGNORE.includes(k), `${k} is a cache of the server's answer`);
 }
 
 console.log(`meaningful: ${n} checks passed`);

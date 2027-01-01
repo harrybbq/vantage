@@ -45,9 +45,10 @@
  * Pure. No React, no network.
  */
 import {
-  BAND_VITAL_KEYS, rowTouchedByBand, cellFromBand,
+  BAND_VITAL_KEYS, rowTouchedByBand, cellFromBand, phoneSteps,
 } from '../coach/wearableProvenance.js';
 import { MANUAL, hasVantageWorkout } from '../trackers/autoLog.js';
+import { removedTrackers } from '../trackers/past.js';
 import { recalcStreaks } from '../../utils/streaks.js';
 
 const BAND_ID = /^(whoop|oura)-/i;
@@ -119,29 +120,35 @@ function walk(S, { sharedVitals = true, keepVantageWorkouts = false } = {}) {
   const aIn = S.logsAuto && typeof S.logsAuto === 'object' ? S.logsAuto : null;
   const lIn = S.logs && typeof S.logs === 'object' ? S.logs : {};
   if (aIn) {
-    const trackers = new Map(((S.trackers) || []).filter(Boolean).map(t => [t.id, t]));
+    const trackers = new Map([...((S.trackers) || []).filter(Boolean), ...removedTrackers(S)].map(t => [t.id, t]));
     for (const day of Object.keys(aIn)) {
       const marks = aIn[day];
       if (!marks || typeof marks !== 'object') continue;
+      // Which cells go first, then one copy of the day without them: a copy
+      // for each cell made a crowded day cost its own square.
+      let phone;
+      const phoneCount = () => (phone === undefined ? (phone = phoneSteps(S, day)) : phone);
+      const gone = new Set();
       for (const id of Object.keys(marks)) {
         const src = marks[id];
         if (!src || src === MANUAL) continue;
-        // A cell of a deleted tracker still shows on the heatmap and in
-        // the active-day count, so it is classified too, by its source.
+        // A cell of a removed tracker still shows on the heatmap and in
+        // the active-day count, so it is classified too: by the record of
+        // the tracker, or by its source for one removed before those.
         const tracker = trackers.get(id) || { id };
-        if (!cellFromBand(S, day, tracker)) continue;
+        if (!cellFromBand(S, day, tracker, phoneCount)) continue;
         if (keepVantageWorkouts && src === 'workout' && hasVantageWorkout(S, day)) continue;
-        logs = logs || { ...lIn };
-        logsAuto = logsAuto || { ...aIn };
-        const cell = { ...(logs[day] || {}) };
-        delete cell[id];
-        if (Object.keys(cell).length) logs[day] = cell; else delete logs[day];
-        const mark = { ...(logsAuto[day] || {}) };
-        delete mark[id];
-        if (Object.keys(mark).length) logsAuto[day] = mark; else delete logsAuto[day];
-        counts.ticks++;
-        counts.days.add(day);
+        gone.add(id);
       }
+      if (!gone.size) continue;
+      const without = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !gone.has(id)));
+      logs = logs || { ...lIn };
+      logsAuto = logsAuto || { ...aIn };
+      const cell = without(lIn[day]), mark = without(marks);
+      if (Object.keys(cell).length) logs[day] = cell; else delete logs[day];
+      if (Object.keys(mark).length) logsAuto[day] = mark; else delete logsAuto[day];
+      counts.ticks += gone.size;
+      counts.days.add(day);
     }
   }
 

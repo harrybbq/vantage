@@ -399,17 +399,32 @@ export const WEIGHTS_RE = /(gym|lift|weight|strength|resistance|workout|train|cr
 // the user made, a step count arriving is not.
 const DAILY_METRIC_RE = /(steps|distance|km\b|miles)/i;
 
+/** A number logged every day (steps, distance), whatever it is a number of. */
+export const isDailyAmount = t => !!t && t.type !== 'boolean' && DAILY_METRIC_RE.test(t.name || '');
+
+/**
+ * What a tracker's name says it is: 'weights', 'cardio', or null. A
+ * tracker renamed since keeps what it was (`trains`, written by lib/
+ * trackers/edit.js): "Gym Session" doesn't stop being training because it
+ * is now called "Leg day".
+ */
+export function trainingKind(t) {
+  if (!t) return null;
+  if (t.trains) return t.trains === 'none' ? null : t.trains;
+  if (isDailyAmount(t)) return null;
+  if (CARDIO_RE.test(t.name || '')) return 'cardio';
+  return WEIGHTS_RE.test(t.name || '') ? 'weights' : null;
+}
+
 export function trainingTrackers(S, goal = {}) {
   const out = { weights: [], cardio: [] };
   for (const t of ((S && S.trackers) || [])) {
-    const numeric = t.type !== 'boolean';
     // An explicit pick at setup always wins over the name guess — and
     // over the daily-metric exclusion, because it was a deliberate act.
     if (t.id === goal.cardioTrackerId) { out.cardio.push(t.id); continue; }
     if (t.id === goal.gymTrackerId) { out.weights.push(t.id); continue; }
-    if (numeric && DAILY_METRIC_RE.test(t.name || '')) continue;
-    if (CARDIO_RE.test(t.name || '')) out.cardio.push(t.id);
-    else if (WEIGHTS_RE.test(t.name || '')) out.weights.push(t.id);
+    const kind = trainingKind(t);
+    if (kind) out[kind].push(t.id);
   }
   return out;
 }

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  DESIGNS, DEFAULT_DESIGN, isDesign, isConsoleGated, resolveDesign, withDesign,
+  DESIGNS, DEFAULT_DESIGN, CLIMB_FROM, isDesign, isConsoleFamily, isConsoleGated, defaultDesignFor, resolveDesign, withDesign,
   consoleAccentVars, CONSOLE_ACCENT_PROPS, CX_SURFACES, ACCENT_TEXT_MIN,
 } from './design.js';
 import { contrast } from './contrast.js';
@@ -13,15 +13,15 @@ import { contrast } from './contrast.js';
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error(`✗ ${name}`); throw e; } };
 
-t('two designs; the shipped default is classic until launch', () => {
-  assert.deepEqual([...DESIGNS], ['classic', 'console']);
+t('three designs; the shipped default is classic until launch', () => {
+  assert.deepEqual([...DESIGNS], ['classic', 'console', 'climb']);
   assert.ok(isDesign(DEFAULT_DESIGN));
   assert.equal(DEFAULT_DESIGN, 'classic', 'flip this only at the public launch');
   assert.ok(Object.isFrozen(DESIGNS));
 });
 
-t('isDesign accepts only the two ids', () => {
-  for (const v of ['classic', 'console']) assert.equal(isDesign(v), true);
+t('isDesign accepts only the three ids', () => {
+  for (const v of ['classic', 'console', 'climb']) assert.equal(isDesign(v), true);
   for (const v of [undefined, null, '', 'Console', 'dark-os', 1, {}, ['console']]) assert.equal(isDesign(v), false);
 });
 
@@ -56,6 +56,27 @@ t('a garbage defaultDesign option falls back to classic (never throws)', () => {
   assert.equal(resolveDesign({}, { defaultDesign: 'nope' }), 'classic');
   assert.equal(resolveDesign({ design: 'console' }, { defaultDesign: 'nope' }), 'classic');
   assert.equal(isConsoleGated('nope'), true);
+});
+
+t('the climb: an owner preview, and nobody else sees it', () => {
+  assert.equal(CLIMB_FROM, null, 'set this only to start the friends’ test');
+  assert.equal(resolveDesign({ design: 'climb' }, { allowConsole: true }), 'climb');
+  assert.equal(resolveDesign({ design: 'climb' }), 'classic', 'an earlier account, not the owner');
+  assert.equal(resolveDesign({ design: 'climb' }, { defaultDesign: 'console' }), 'console', 'a new account gets what it would have had');
+  assert.equal(resolveDesign({ design: 'console' }, { allowConsole: true }), 'console', 'the owner can go back');
+  assert.equal(resolveDesign({ design: 'classic' }, { allowConsole: true }), 'classic');
+  assert.deepEqual([isConsoleFamily('climb'), isConsoleFamily('console'), isConsoleFamily('classic'), isConsoleFamily('wait')], [true, true, false, false]);
+});
+
+t('the climb: once it has a date, accounts from then on open in it and can still leave', () => {
+  const from = '2027-02-01T00:00:00Z';
+  assert.equal(defaultDesignFor('2027-02-02T09:00:00Z', from), 'climb');
+  assert.equal(defaultDesignFor('2027-01-31T09:00:00Z', from), 'console', 'a new-cohort account from before the date');
+  assert.equal(defaultDesignFor('2026-10-01T09:00:00Z', from), 'classic', 'every earlier account is left alone');
+  assert.equal(defaultDesignFor('2027-02-02T09:00:00Z'), 'console', 'no date yet: as before');
+  assert.equal(resolveDesign({}, { defaultDesign: 'climb' }), 'climb');
+  assert.equal(resolveDesign({ design: 'console' }, { defaultDesign: 'climb' }), 'console');
+  assert.equal(resolveDesign({ design: 'classic' }, { defaultDesign: 'climb' }), 'classic');
 });
 
 t('withDesign is additive: one key, never a rewrite', () => {

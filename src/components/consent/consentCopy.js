@@ -20,7 +20,7 @@ export const CONSENT_COPY = {
     title: 'Health data',
     prompt: 'Allow health data?',
     what: 'Weight, sleep, heart rate, HRV, recovery, strain, steps and calories burned — from WHOOP or an Oura Ring.',
-    where: 'Stored in your Vantage account (EU servers). Your readings are never shown to anyone else, never used for ads and never sold, and nothing from WHOOP or Oura counts toward your ratings or the activity friends see. Synced values stay in your account until you delete them.',
+    where: 'Stored in your Vantage account, on servers in Switzerland. Your readings are never shown to anyone else, never used for ads and never sold, and nothing from WHOOP or Oura counts toward your ratings or the activity friends see. Synced values stay in your account until you delete them.',
     ask: 'Needed before connecting WHOOP or Oura.',
   },
   ai: {

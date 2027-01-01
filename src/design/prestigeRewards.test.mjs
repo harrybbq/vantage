@@ -72,7 +72,20 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
   eq(R.accentAccess(purple, { visions: undated }).why, 'grandfathered', 'undated stamp keeps Purple');
   eq(R.accentAccess(purple, { visions: fresh }).locked, true, 'an honour earned after the cut-off no longer unlocks it');
   eq(R.accentAccess(purple, { active: true }).locked, false, 'the selected accent is never stranded');
-  eq(R.accentAccess(purple, { hasPro: true }).why, 'pro', 'Pro keeps the original three');
+  // Pro stopped opening the original three at EARNED_ONLY_FROM.
+  const before = '2026-07-29T09:00:00Z', after = '2027-03-01T09:00:00Z';
+  for (const id of ['purple', 'orange', 'pink']) {
+    eq(R.accentAccess({ id }, { hasPro: true, proSince: before }).why, 'kept', `${id}: Pro from before the change keeps it`);
+    eq(R.accentAccess({ id }, { hasPro: true, proSince: null }).why, 'kept', `${id}: Pro with no date is taken as from before`);
+    eq(R.accentAccess({ id }, { hasPro: true, proSince: after }).locked, true, `${id}: Pro bought since does not include it`);
+    eq(R.accentAccess({ id }, { hasPro: true, proSince: after }).by, 'prestige', `${id}: and says prestige is the way`);
+    eq(R.accentAccess({ id }, { hasPro: true, proSince: R.EARNED_ONLY_FROM }).locked, true, `${id}: from that moment on`);
+    eq(R.accentAccess({ id }, { hasPro: true, proSince: after, active: true }).why, 'active', `${id}: someone wearing it keeps wearing it`);
+    eq(R.accentAccess({ id }, { hasPro: false, proSince: before }).locked, true, `${id}: Pro that has ended opens nothing, as before`);
+  }
+  eq(R.accentAccess(purple, { hasPro: true, proSince: after, visions: old }).why, 'grandfathered', 'an old honour still counts for a new Pro account');
+  eq(R.accentAccess(purple, { hasPro: true, proSince: after, prestige: 1 }).why, 'prestige', 'and so does earning it');
+  eq(R.accentAccess(teal, { hasPro: true, proSince: after }).locked, false, 'Pro still opens its own six');
   eq(R.accentAccess(moss, { hasPro: true }).locked, true, 'Pro does not buy prestige-only accents');
   eq(R.accentAccess(moss, { prestige: 8 }).locked, false, 'P8 unlocks Moss');
   eq(R.accentAccess(teal, {}).by, 'pro', 'Pro accent stays Pro');

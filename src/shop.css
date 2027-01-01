@@ -251,7 +251,7 @@ html[data-theme="dark-os"] #shop .priority-low{background:rgba(var(--em-rgb),.16
 .shop-card-menu-pop .is-danger:hover, .shop-card-menu-pop .is-danger:focus-visible{background:rgba(229,72,77,.13);}
 
 /* ── Undo toast (portalled to <body>) ───────────────────────────── */
-.shop-undo-wrap{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:590;
+.shop-undo-wrap{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:480;
   max-width:calc(100vw - 32px);pointer-events:none;}
 .shop-undo{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:14px;
   background:var(--text);color:var(--shop-solid);box-shadow:0 12px 34px rgba(0,0,0,.32);

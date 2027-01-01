@@ -15,6 +15,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { backdropClose } from '../utils/backdropClose';
+import Overlay from './ui/Overlay';
 
 // Output cap so the cropped blob stays modest (~50-200 KB JPEG). The
 // page background is full-viewport so longest edge matches realistic
@@ -22,12 +23,23 @@ import { backdropClose } from '../utils/backdropClose';
 const OUTPUT_MAX = 1600;
 const OUTPUT_QUALITY = 0.78;
 
+// What the sheet needs besides the picture: its title, the slider, the note
+// and the two buttons.
+const SHEET_REST = 310;
+
 export default function BackgroundCropModal({ src, onCancel, onConfirm }) {
   // Frame = the on-screen crop window. Its aspect mirrors the viewport
   // so what the user sees in the modal is what they'll see as the
-  // background. Width capped to fit the modal; height derived.
-  const FRAME_W = Math.min(360, Math.round(window.innerWidth * 0.84));
-  const FRAME_H = Math.round(FRAME_W * (window.innerHeight / window.innerWidth));
+  // background. As wide as the modal allows, and never so tall that the
+  // buttons leave the screen: a phone's own shape is twice as tall as it is
+  // wide, and "Use this crop" was 150 px below the bottom of one.
+  // Measured once: the picture must not jump if a bar or a keyboard moves.
+  const [{ FRAME_W, FRAME_H }] = useState(() => {
+    const tall = window.innerHeight / window.innerWidth;
+    const room = Math.max(180, window.innerHeight * 0.86 - SHEET_REST);
+    const w = Math.round(Math.min(360, window.innerWidth * 0.84, room / tall));
+    return { FRAME_W: w, FRAME_H: Math.round(w * tall) };
+  });
 
   const [img, setImg] = useState(null);          // HTMLImageElement (natural size)
   const [scale, setScale] = useState(1);         // 1 = "cover" baseline
@@ -140,11 +152,14 @@ export default function BackgroundCropModal({ src, onCancel, onConfirm }) {
   }
 
   return (
+    <Overlay>
     <div
       className="modal-overlay open"
       {...backdropClose(() => onCancel())}
     >
-      <div className="modal" style={{ maxWidth: FRAME_W + 56 }}>
+      {/* The buttons stay put under a body that scrolls (a phone on its side). */}
+      <div className="modal has-foot" style={{ maxWidth: Math.max(320, FRAME_W + 56) }}>
+        <div className="modal-scroll">
         <div style={{
           fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', letterSpacing: 1.6,
           textTransform: 'uppercase', color: 'var(--em-text)', fontWeight: 700,
@@ -221,6 +236,7 @@ export default function BackgroundCropModal({ src, onCancel, onConfirm }) {
         }}>
           Drag to reposition · pinch or use the slider to zoom
         </p>
+        </div>
 
         <div className="modal-actions">
           <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
@@ -228,5 +244,6 @@ export default function BackgroundCropModal({ src, onCancel, onConfirm }) {
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }
