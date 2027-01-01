@@ -18,10 +18,9 @@
  *               curve, even days across categories (derive.js toRating)
  *   2026-12-14  Finance left the rating; OVR from Brain, Fitness and
  *               Social (weights 1, 0.5, 0.35)
- *   2026-12-30  New rules: Track, Health and Social, a day at a time
- *               (src/lib/ratings/rules.js). >>> SET FORMULA_EPOCH_ISO TO
- *               THE DAY THIS DEPLOYS. <<< It is the day it was written
- *               until then, and ratingsEpoch.test.mjs fails if it is any
+ *   2027-01-01  New rules: Track, Health and Social, a day at a time
+ *               (src/lib/ratings/rules.js, written 2026-12-30).
+ *               ratingsEpoch.test.mjs fails if the date below is any
  *               earlier than RULES_WRITTEN.
  *
  * Set to the day the change DEPLOYS, not the day it was written.
@@ -46,7 +45,7 @@
  * cooldown (prestige-up.js) means at most one falls between snapshots
  * a week apart.
  */
-const FORMULA_EPOCH_ISO = '2026-12-30T00:00:00.000Z';
+const FORMULA_EPOCH_ISO = '2027-01-01T00:00:00.000Z';
 
 /** The day the rules now in force were written. The epoch may not be earlier. */
 const RULES_WRITTEN = '2026-12-30';

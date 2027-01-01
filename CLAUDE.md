@@ -190,10 +190,11 @@ and its number goes up. `docs/RANKING_SYSTEM.md` is the reference.
   it on `S`, `netlify/lib/recompute.js` runs the same file on what the
   SQL function `rating_facts` hands it. Change a rule there and nowhere
   else; the SQL decides nothing.
-- **The server holds the switch.** Until `supabase/rating_climb_2026_12.sql`
-  has been run, `S.ratingClimb` is null and the old rules (`derive.js`)
-  answer on both sides. Order: `wipe_guard_2026_12.sql`, then that file,
-  then deploy the same day. `FORMULA_EPOCH_ISO` must be the deploy day.
+- **The server holds the switch.** `supabase/wipe_guard_2026_12.sql` and
+  `supabase/rating_climb_2026_12.sql` were run on 2027-01-01, the day this
+  deployed. Without them `S.ratingClimb` is null and the old rules
+  (`derive.js`) answer on both sides. `FORMULA_EPOCH_ISO` must be the day
+  any later change to the rules deploys.
 - Nothing decays, everything counts from the last prestige, and nobody's
   number fell on the day it changed. Honours and self-checks no longer
   feed it. Finance still reads 1 (below).

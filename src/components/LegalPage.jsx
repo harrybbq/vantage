@@ -33,7 +33,7 @@ export function Ul({ items }) {
   );
 }
 
-const LAST_UPDATED = '30 December 2026';
+const LAST_UPDATED = '1 January 2027';
 
 function Updated() {
   return (
