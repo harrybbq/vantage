@@ -5,9 +5,10 @@
  * change that later, and each used to rewrite every day behind it: a new
  * target (edit.js), a new auto-fill rule (autoLog.js), and removing it. So:
  *
- *   tracker.earlier   [{ to, dailyGoal, weeklyTarget, auto? }], oldest first:
- *                     how it stood up to and including the day `to`. `auto`
- *                     is there when it had a rule.
+ *   tracker.earlier   [{ to, dailyGoal, weeklyTarget, auto?, days? }], oldest
+ *                     first: how it stood up to and including the day `to`.
+ *                     `auto` is there when it had a rule, `days` when it was
+ *                     for some days of the week only (days.js).
  *   S.removedTrackers { [id]: { type, category, dailyGoal, auto?, earlier?, at } }
  *                     a tracker taken away with days on it. No name, no
  *                     colour: only what those days are judged by. Without it a
@@ -45,8 +46,8 @@ export function keepPast(t, today) {
   const to = shiftDay(today, -1), earlier = Array.isArray(t.earlier) ? t.earlier : [];
   const last = earlier[earlier.length - 1];
   if (last && last.to >= to) return earlier;
-  const auto = ruleIn(t.auto);
-  return [...earlier, { to, dailyGoal: t.dailyGoal || null, weeklyTarget: t.weeklyTarget || null, ...(auto ? { auto } : null) }];
+  const auto = ruleIn(t.auto), days = Array.isArray(t.days) && t.days.length ? t.days : null;
+  return [...earlier, { to, dailyGoal: t.dailyGoal || null, weeklyTarget: t.weeklyTarget || null, ...(auto ? { auto } : null), ...(days ? { days } : null) }];
 }
 
 /**

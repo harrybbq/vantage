@@ -46,6 +46,7 @@ import { isUpcoming, upcomingNew, visitedSummary } from '../holiday/visited.js';
 import { orderedTrips } from '../holiday/timeline.js';
 import { tripBudgets } from '../holiday/savings.js';
 import { trackerDone } from '../trackers/done.js';
+import { askedOn, trackersOn } from '../trackers/days.js';
 import { moneyNow } from '../money/gate.js';
 import { RATING_IDS, ratingName } from '../ratings/names.js';
 // The budget block has a flag called money; the formatter keeps its own name there.
@@ -300,11 +301,14 @@ const savingsBlocks = {
 
 const trackerBlocks = {
   today(S) {
-    const list = S.trackers || [];
-    if (!list.length) return { d: { head: 'TODAY', headR: '0 / 0',
+    const key = ymd(Date.now()), day = trackersOn(S, key), list = day.shown;   // what today asks for, and anything done anyway
+    if (!day.all.length) return { d: { head: 'TODAY', headR: '0 / 0',
       rows: [{ n: 'No trackers yet', v: '', ck: '', bg: 'transparent', bd: 'var(--border)', fg: 'var(--text-mid)' }],
       dots: [], txt: 'No trackers yet', sub: 'Add one in Track' }, s: { fl: 'TODAY', fv: 'none yet' } };
-    const today = (S.logs || {})[ymd(Date.now())] || {};
+    if (!list.length) return { d: { head: 'TODAY', headR: '',
+      rows: [{ n: 'Nothing to tick today', v: '', ck: '', bg: 'transparent', bd: 'transparent', fg: 'var(--text-mid)' }],
+      dots: [], txt: 'Nothing to tick today', sub: `${day.all.length === 1 ? 'Your tracker is' : 'Your trackers are'} for other days` }, s: { fl: 'TODAY', fv: 'nothing to tick' } };
+    const today = (S.logs || {})[key] || {};
     /* A number tracker's `goal` is its MONTHLY target (the add form
        labels it so), so one day's entry is never measured against it;
        its daily target, when it has one, is (lib/trackers/done.js). */
@@ -388,19 +392,22 @@ const trackerBlocks = {
     const cellFor = (t, d) => {
       if (d > today) return -1;                      // hasn't happened yet
       const v = logs[ymd(d)]?.[t.id];
-      if (t.type === 'boolean') return v ? 2 : 0;
-      if (!(Number(v) || 0)) return 0;
+      const none = askedOn(t, ymd(d)) ? 0 : -1;      // a day it was not for is not a day it was missed
+      if (t.type === 'boolean') return v ? 2 : none;
+      if (!(Number(v) || 0)) return none;
       return trackerDone(t, v, ymd(d)) ? 2 : 1;
     };
+    // Everything that day asked for, and at least one thing.
+    const full = d => list.every(t => cellFor(t, d) === 2 || !askedOn(t, ymd(d))) && list.some(t => cellFor(t, d) === 2);
     const rows = list.map(t => ({ n: t.name || 'Tracker', cells: week.map(d => heatCell(cellFor(t, d))) }));
-    const perfect = week.filter(d => d <= today && list.every(t => cellFor(t, d) === 2));
+    const perfect = week.filter(d => d <= today && full(d));
     const names = perfect.map(d => d.toLocaleDateString('en-GB', { weekday: 'short' }));
     const left = week.filter(d => d > today).length;
     return {
       d: { head: 'THIS WEEK', days: DAYS, rows,
            dots: week.map(d => {
              if (d > today) return { bg: 'transparent', bd: 'var(--border)' };
-             const all = list.every(t => cellFor(t, d) === 2);
+             const all = full(d);
              const some = list.some(t => cellFor(t, d) >= 1);
              return { bg: all ? '#2fbf83' : some ? 'rgba(47,191,131,.38)' : 'transparent',
                       bd: some ? '#2fbf83' : 'var(--border)' };

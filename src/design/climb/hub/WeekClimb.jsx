@@ -88,7 +88,7 @@ const beside = (tiles, phone, foodBelow) => tiles.filter(c => !(c.key === 'food'
 export default function WeekClimb({ week, tiles = [], onOpen, S, onTick, phone, faces = [], foodBelow = false }) {
   const shown = beside(tiles, phone, foodBelow);
   const so = `${week.at} ${week.at === 1 ? 'tick' : 'ticks'} this week`;
-  const { coins } = week;
+  const { coins } = week, counted = week.open > 0 || week.idle === 'off';   // a day that asks for nothing is "0 to tick", not "All ticked"
   const said = week.prize ? `${coins.can > 0 ? `${coins.can} coins for ` : ''}${coins.weeks === coins.of ? 'a full week' : `${coins.weeks} of ${coins.of} trackers’ weeks`}${coins.paid ? `, ${coins.paid} paid so far` : ''}. ` : '';
   return (
     <div className={`cx-wc-wrap${phone ? ' is-phone' : ' cx-uizoom'}`}>
@@ -96,14 +96,14 @@ export default function WeekClimb({ week, tiles = [], onOpen, S, onTick, phone, 
         <div className="cx-wc-sky" style={{ height: phone ? 150 : 250 }}>
           <div className="cx-wc-head">
             <p className="cx-wc-n">
-              {week.open > 0 ? <b>{week.open}</b> : <Icon name="check" size={phone ? 44 : 64} strokeWidth={2.4} />}
-              <span>{week.open > 0 ? `to tick${phone ? '' : ' today'}` : phone ? 'All done' : 'All ticked today'}<small className={phone ? 'is-two' : undefined}>{so}</small></span>
+              {counted ? <b>{week.open}</b> : <Icon name="check" size={phone ? 44 : 64} strokeWidth={2.4} />}
+              <span>{counted ? `to tick${phone ? '' : ' today'}` : phone ? 'All done' : 'All ticked today'}<small className={phone ? 'is-two' : undefined}>{so}</small></span>
             </p>
             <p className="cx-sr">{said}</p>
           </div>
           <Flight week={week} S={S} phone={phone} />
         </div>
-        <NextStep next={week.next} open={week.open} phone={phone} onTick={onTick} testId="cx-week-tick" />
+        <NextStep next={week.next} idle={week.idle} phone={phone} onTick={onTick} testId="cx-week-tick" />
       </section>
       <div className={`cx-wc-cells is-${shown.length}`} role="group" aria-label="Today at a glance" data-testid="cx-hub-day">
         {shown.map(c => <Tile key={c.key} c={c} onOpen={onOpen} faces={faces} phone={phone} />)}

@@ -37,7 +37,8 @@ import { ADD_TRACKER, requestOnboardingDo } from '../../../lib/onboarding/bus';
 import { withoutExamples } from '../../../lib/trackers/examples';
 import { applyTick, tapValue } from '../../../lib/trackers/tick';
 import { fireTickEffects } from '../../../lib/trackers/tickEffects';
-import { dailyGoalOf, fmtTrackerValue, trackerDone, trackerStep } from '../../../lib/trackers/done';
+import { dailyGoalOf, fmtTrackerValue, trackerStep } from '../../../lib/trackers/done';
+import { trackersOn } from '../../../lib/trackers/days';
 import { sourceById } from '../../../lib/trackers/autoLog';
 import { useTierLimits } from '../../../hooks/useTierLimits';
 import { getTodayStr, countWeekLogs } from '../../../utils/helpers';
@@ -99,7 +100,7 @@ export default function FirstWeek({ S: whole, update, fw, phone, navigate, onRat
 
   const S = withoutExamples(whole);
   const logs = S.logs || {}, todays = logs[today] || {};
-  const trackers = (S.trackers || []).filter(t => t && t.id);
+  const on = trackersOn(S, today), trackers = on.all;
   const picks = picksOf(S);
   const go = (fn, ...a) => (pretend ? pretend() : fn?.(...a));
   const ask = id => go(requestOnboardingDo, id);
@@ -135,7 +136,7 @@ export default function FirstWeek({ S: whole, update, fw, phone, navigate, onRat
   // ── The one thing to do next ──
   const setup = toSetUp(S, { friends: Number(S.ratingInputs && S.ratingInputs.friends) || 0 });
   const starters = trackers.length ? [] : startersFor(picks, 3);
-  const open = trackers.find(t => !trackerDone(t, todays[t.id]));
+  const open = on.open[0];
   const lead = starters.length
     ? { t: starters[0].name, s: 'Already done it today?', cta: 'Tick', icon: 'check', go: () => take(starters[0]) }
     : open
@@ -195,7 +196,8 @@ export default function FirstWeek({ S: whole, update, fw, phone, navigate, onRat
           </header>
           <ul className="cf-rows">
             {starters.map(it => <li key={it.id}><b>{it.name}</b><Checkbox checked={false} label={`${it.name}, done today`} onChange={() => take(it)} /></li>)}
-            {trackers.slice(0, ROWS).map(t => {
+            {trackers.length > 0 && !on.shown.length && <li><b>Nothing to tick today</b></li>}
+            {on.shown.slice(0, ROWS).map(t => {
               const v = todays[t.id], want = Number(t.weeklyTarget) || 0, wk = want ? countWeekLogs(logs, t.id, today, t) : 0, goal = dailyGoalOf(t);
               return (
                 <li key={t.id}>
@@ -209,7 +211,7 @@ export default function FirstWeek({ S: whole, update, fw, phone, navigate, onRat
               );
             })}
           </ul>
-          {trackers.length > ROWS && <button type="button" className="cf-all" onClick={() => go(navigate, 'track')}>All {trackers.length} trackers</button>}
+          {trackers.length > Math.min(ROWS, on.shown.length) && <button type="button" className="cf-all" onClick={() => go(navigate, 'track')}>{trackers.length === 1 ? 'Your tracker' : `All ${trackers.length} trackers`}</button>}
           {more.length > 0 && (
             <div className="cf-more" role="group" aria-label="Add another">
               {more.map(it => <button key={it.id} type="button" aria-label={`Add ${it.name}`} onClick={() => update(prev => addThing(prev, it))}><Icon name="plus" size={15} strokeWidth={2.4} />{it.name}</button>)}

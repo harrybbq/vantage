@@ -43,6 +43,7 @@ import { pickById, areasOf, picksOf, isDone } from './onboarding.js';
 import { addDays, noonOf, firstDayNumber } from '../account/dayOne.js';
 import { applyTick } from '../trackers/tick.js';
 import { trackerDone } from '../trackers/done.js';
+import { askedOn } from '../trackers/days.js';
 import { removeTracker } from '../trackers/past.js';
 import { countWeekLogs, trackerWeeklyCoins } from '../../utils/helpers.js';
 
@@ -242,9 +243,11 @@ function soonestCoins(S, today) {
     .map(t => {
       const need = Number(t.weeklyTarget) - countWeekLogs(S.logs || {}, t.id, today, t);
       const doneToday = trackerDone(t, ((S.logs || {})[today] || {})[t.id]);
-      return { t, need, off: doneToday ? need : need - 1 };
+      // The days left this week that it asks for (lib/trackers/days.js), today among them until it is ticked.
+      const ahead = Array.from({ length: 7 - dow }, (_, i) => i).filter(i => !(i === 0 && doneToday) && askedOn(t, addDays(today, i)));
+      return { t, need, off: ahead[need - 1] };
     })
-    .filter(o => o.need > 0 && dow + o.off <= 6)
+    .filter(o => o.need > 0 && o.off != null)
     .sort((a, b) => a.off - b.off)[0] || null;
 }
 

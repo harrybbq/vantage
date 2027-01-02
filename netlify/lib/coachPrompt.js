@@ -75,6 +75,7 @@ Safety — these also override everything else:
 Specificity rules:
 - "focus" must reference a named tracker, habit, or achievement when one is relevant.
 - "watch" must reference a real pattern visible in the data (a tracker declining, a habit that has been wobbly, missed weekly_progress) — framed as something to notice, never as a failure, and never as a day count to protect.
+- A tracker with \`asked_on\` is only for those days of the week. Its other days are days off the user chose: never call one missed, never suggest doing it on one, and judge its week by those days only.
 - "micro" is a concrete 5-minute action — not "reflect" or "consider". Examples: "Open Track and log today's water before noon.", "Add one stepping-stone milestone under '<achievement name>'.", "Write three lines in Today's Notes about why you started."
 
 You will receive a JSON snapshot of the user's state. You MUST respond with ONLY valid JSON in this exact schema — no markdown, no preamble:

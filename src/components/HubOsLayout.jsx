@@ -18,6 +18,7 @@ import AiCoachWidget from './AiCoachWidget';
 import CoachBriefPanel from './CoachBriefPanel';
 import QuickLog from './QuickLog';
 import { trackerDone } from '../lib/trackers/done';
+import { trackersOn } from '../lib/trackers/days';
 import FriendsRail from './friends/FriendsRail';
 import RatingsPanel from './RatingsPanel';
 import { useHubModuleMenu, moduleIdFromLabel } from './HubModuleMenu';
@@ -261,12 +262,13 @@ export function OsSessionPanel({ name, trackers, logs, S }) {
   // panel). Each node = one tracker; filled when completed today. A
   // boolean tracker is "hit" when logged truthy; a number tracker when
   // it reaches its daily target (lib/trackers/done.js). Read-only indicators — toggling still happens
-  // in the QuickLog panel.
+  // in the QuickLog panel. One that is not for today has no node, unless it
+  // was ticked anyway (lib/trackers/days.js).
   const today = (() => {
     const d = new Date();
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   })();
-  const nodes = (trackers || []).map(t => {
+  const nodes = trackersOn({ trackers, logs }, today).shown.map(t => {
     const v = logs?.[today]?.[t.id];
     const hit = trackerDone(t, v);
     return { t, hit };
@@ -400,7 +402,7 @@ export function OsTrackersPanel({ trackers, logs }) {
     return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
   })();
 
-  const rows = (trackers || []).slice(0, 5).map(t => {
+  const rows = trackersOn({ trackers, logs }, today).shown.slice(0, 5).map(t => {
     const v = logs?.[today]?.[t.id];
     if (t.type === 'boolean') {
       return { t, hit: !!v, label: v ? '✓ Done' : '—' };

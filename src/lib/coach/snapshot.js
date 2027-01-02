@@ -13,6 +13,7 @@ import { isCut } from '../habits/cutdown.js';
 import { activeHabits } from '../habits/finished.js';
 import { cellFromBand, trackerUsesBandData } from './wearableProvenance.js';
 import { assessState } from './safety.js';
+import { daysOf, WEEKDAYS } from '../trackers/days.js';
 
 const DAY_MS = 86_400_000;
 
@@ -63,6 +64,8 @@ function buildTrackerSummary(t, logs, S, tagBand = false) {
     type: t.type,
     unit: t.unit || null,
     weekly_target: t.weeklyTarget || null,
+    // Only when it is for some days of the week: the rest are planned days off (coachPrompt.js says so to the model).
+    ...(daysOf(t) ? { asked_on: daysOf(t).map(n => WEEKDAYS[n - 1].name) } : {}),
     goal: t.goal || null,
     last_7_total: last7,
     prior_7_total: prior7,

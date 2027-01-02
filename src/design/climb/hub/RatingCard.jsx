@@ -48,7 +48,7 @@ const Three = ({ quiet, onOpen, label, children }) => (quiet
   ? <div className="cx-rc-three is-quiet" role="group" aria-label={label}>{children}</div>
   : <button type="button" className="cx-rc-three cx-hub-pc-cats" onClick={onOpen} aria-label={`${label}. Open your ratings`}>{children}</button>);
 
-export default function RatingCard({ S, visionState, hub, lines, quiet = false, newRules = false, next = null, open = 0, today = null, onTick, onAddTracker, navigate, onOpenVisions, onOpenRatings, onOpenRewards }) {
+export default function RatingCard({ S, visionState, hub, lines, quiet = false, newRules = false, next = null, idle = null, today = null, onTick, onAddTracker, navigate, onOpenVisions, onOpenRatings, onOpenRewards }) {
   const L = useRating(S, visionState, hub), { pg, p } = L;
   const photo = S.profile?.photo || null, name = (S.profile?.name || '').trim() || 'You';
   const at = quiet ? 0 : ratingStep(L.ovr), toGo = pg.toGo ?? '–';
@@ -88,7 +88,7 @@ export default function RatingCard({ S, visionState, hub, lines, quiet = false, 
             <span className="cx-wc-next-t"><small>You reached 99</small><b>Take {pg.nextName}</b><small>Your rating starts its climb again. Everything else stays</small></span>
             <button type="button" className="cx-btn cx-btn--primary" onClick={onOpenRatings}>Open</button>
           </div>
-        ) : (next || newRules) && <NextStep next={next} open={open} onTick={onTick} stacked note={raises ? `Raises ${raises}` : null}
+        ) : (next || newRules) && <NextStep next={next} idle={idle} onTick={onTick} stacked note={raises ? `Raises ${raises}` : null}
                                           onAdd={(S.trackers || []).length ? null : onAddTracker} testId="cx-rc-tick" />}
       </div>
 

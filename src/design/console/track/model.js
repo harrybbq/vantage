@@ -6,7 +6,7 @@
  *   events / trips / spans   lib/calendar/events.js (eventsInMonth, eventsOn)
  *   bar lanes                lib/calendar/spans.js  (barLayout)
  *   bills                    lib/money/recurring.js (nextRenewal)
- *   tracker done             lib/trackers/done.js   (trackerDone)
+ *   a day's trackers         lib/trackers/days.js   (trackersOn)
  *   trips                    lib/holiday/*          (timeline, holidayEvents)
  * Nothing here writes, and nothing copies a trip into the calendar store.
  */
@@ -14,7 +14,7 @@ import { eventsInMonth, eventColour } from '../../../lib/calendar/events.js';
 import { barLayout, spansOf, addDays } from '../../../lib/calendar/spans.js';
 import { tripSpan, tripDates } from '../../../lib/calendar/holidayEvents.js';
 import { nextRenewal } from '../../../lib/money/recurring.js';
-import { trackerDone } from '../../../lib/trackers/done.js';
+import { trackersOn } from '../../../lib/trackers/days.js';
 import { orderedTrips, daysUntil, dayAt, nightsOf } from '../../../lib/holiday/timeline.js';
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -139,13 +139,10 @@ export function money(n) {
   return '£' + (Number.isInteger(v) ? v.toLocaleString('en-GB') : v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 }
 
-/** How many trackers were done on a day: { done, total }. */
+/** How many trackers were done on a day, out of the ones it asked for: { done, total }. */
 export function trackerCompletion(S, iso) {
-  const trackers = (S && S.trackers) || [];
-  const day = (S && S.logs && S.logs[iso]) || {};
-  let done = 0;
-  for (const t of trackers) if (trackerDone(t, day[t.id], iso)) done++;
-  return { done, total: trackers.length };
+  const { done, total } = trackersOn(S, iso);
+  return { done: done.length, total };
 }
 
 /** Itinerary items of every trip on a date, with their trip. */

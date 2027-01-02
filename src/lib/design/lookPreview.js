@@ -11,6 +11,7 @@
  * Pure: `today` ('2027-03-18') and `now` (ms) come from the caller.
  */
 import { trackerDone, trackerProgress, dailyGoalOf, fmtTrackerValue } from '../trackers/done.js';
+import { trackersOn } from '../trackers/days.js';
 import { trackerWeeklyCoins } from '../../utils/helpers.js';
 import { activeHabits } from '../habits/finished.js';
 import { habitElapsed, cutHeadline } from '../habits/progress.js';
@@ -49,7 +50,7 @@ function weekOf(trackers, logs, today) {
 export function lookPreview(S, today, now, createdAt = null) {
   const logs = (S && S.logs) || {}, todayLog = logs[today] || {};
   const trackers = list(S && S.trackers).filter(t => t.id), weekly = trackers.filter(t => Number(t.weeklyTarget) > 0);
-  const open = trackers.filter(t => !trackerDone(t, todayLog[t.id]));
+  const { open, done: ticked } = trackersOn({ trackers, logs }, today);
   const week = weekly.length ? weekOf(weekly, logs, today) : null;
   const wk = t => (week && Number(t.weeklyTarget) > 0 ? { have: week.have.get(t.id), want: Number(t.weeklyTarget) } : null);
   // what can simply be ticked first, then what is furthest behind its week
@@ -83,7 +84,7 @@ export function lookPreview(S, today, now, createdAt = null) {
     prize: weekly.reduce((s, t) => s + trackerWeeklyCoins(t), 0),
     next: queue[0] ? row(queue[0]) : null,
     rows: queue.slice(1, 4).map(row),
-    done: trackers.length - open.length,
+    done: ticked.length,
     facts,
     habits: habits.slice(0, 3).map(h => {
       const ms = habitElapsed(h, now), days = Math.floor(ms / DAY);

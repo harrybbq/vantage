@@ -5,7 +5,9 @@
  * shows today's amount over ONE bar, and a bar only ever means today. One
  * with nothing to count shows its week there instead, as separate blocks.
  * The tracker the week's card already asks for (`nextId`) is not asked for
- * twice, so this list is what comes after it.
+ * twice, so this list is what comes after it. A tracker that is not for
+ * today (lib/trackers/days.js) is not asked for at all; ticked anyway, it is
+ * with what is done.
  *
  * Every change goes through useTick, the console's own state change.
  */
@@ -14,18 +16,17 @@ import Icon from '../../../components/Icon';
 import { Checkbox } from '../../console/ui';
 import { getTodayStr, countWeekLogs } from '../../../utils/helpers';
 import { trackerDone, dailyGoalOf, fmtTrackerValue } from '../../../lib/trackers/done';
+import { trackersOn } from '../../../lib/trackers/days';
 import { soonFor } from '../../../lib/hub/soon';
 import { Strip, Pips } from '../Stair';
 import { useTick, stepFor } from './useTick';
-
-const listOf = S => (S.trackers || []).filter(t => t && t.id);
 
 export default function TodayWidget({ S, update, navigate, size, isMobile, onShowCoinToast, nextId = null, eventShown = false }) {
   const { set, tick } = useTick({ update, onShowCoinToast });
   const [showDone, setShowDone] = useState(false);
   const today = getTodayStr();
   const logs = S.logs || {}, todayLogs = logs[today] || {};
-  const trackers = listOf(S);
+  const on = trackersOn(S, today), trackers = on.all;
   if (!trackers.length) {
     return (
       <div className="cx-hub-empty-cta">
@@ -77,15 +78,16 @@ export default function TodayWidget({ S, update, navigate, size, isMobile, onSho
     );
   };
 
-  const ticked = trackers.filter(t => trackerDone(t, todayLogs[t.id]));
-  const open = trackers.filter(t => t.id !== nextId && !trackerDone(t, todayLogs[t.id]))
+  const ticked = on.done;
+  const open = on.open.filter(t => t.id !== nextId)
     .sort((a, b) => (soon ? (b.id === soon.id) - (a.id === soon.id) : 0));
   const cap = size === 'large' ? (isMobile ? 6 : 12) : 5;
   const lead = open.slice(0, cap), hidden = open.length - lead.length;
   const under = isMobile ? (showDone ? ticked : []) : ticked.slice(0, Math.max(0, cap - lead.length));
-  const rest = trackers.length - lead.length - under.length - (nextId && !trackerDone(trackers.find(t => t.id === nextId), todayLogs[nextId]) ? 1 : 0);
+  const rest = trackers.length - lead.length - under.length - (nextId && on.open.some(t => t.id === nextId) ? 1 : 0);
   return (
     <div className="cx-hub-today">
+      {!on.total && <p className="cx-hub-empty">Nothing to tick today.</p>}
       {lead.length > 0 && <ul className="cx-td-list">{lead.map(row)}</ul>}
       {!isMobile && under.length > 0 && <p className="cx-td-h">{ticked.length} done today</p>}
       {under.length > 0 && <ul className="cx-td-list is-under">{under.map(row)}</ul>}
@@ -110,9 +112,8 @@ export default function TodayWidget({ S, update, navigate, size, isMobile, onSho
 
 /** What is under the lead: 6 to tick is one there and 5 more here. */
 export function todayMeta(S, nextId = null) {
-  const today = getTodayStr(), logs = (S.logs || {})[today] || {}, trackers = listOf(S);
-  if (!trackers.length) return '';
-  const open = trackers.filter(t => !trackerDone(t, logs[t.id])).length;
+  const { open: left, total } = trackersOn(S, getTodayStr()), open = left.length;
+  if (!total) return '';
   const here = open - (nextId ? 1 : 0);
   return here > 0 ? `${here}${here < open ? ' more' : ''} to tick` : open ? 'Nothing else to tick' : 'All done';
 }

@@ -472,6 +472,7 @@ html[data-design="console"][data-look] {
   /* Today: the rows are the card */
   .cx-hub-cell:has(.cx-hub-today) .cx-wf-body { padding-left: 0; padding-right: 0; }
   .cx-hub-today { gap: 0; }
+  .cx-hub-today > .cx-hub-empty { padding: 2px 0 12px; }
   .cx-td-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; } .cx-td-list + .cx-td-list { margin-top: 12px; }
   .cx-td { position: relative; box-sizing: border-box; }
   .cx-td-nm { min-width: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--cx-text); font: 500 16px/22px var(--cx-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

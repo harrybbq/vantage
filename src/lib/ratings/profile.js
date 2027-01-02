@@ -10,6 +10,7 @@
  * so the words can never disagree with the numbers beside them.
  */
 import { trackerDone } from '../trackers/done.js';
+import { askedOn } from '../trackers/days.js';
 import { moneyNow } from '../money/gate.js';
 import { RATING_IDS, RATING_NAMES } from './names.js';
 import { GOAL_AGE_DAYS, climbOf, plain } from './rules.js';
@@ -41,7 +42,7 @@ export function nextStep(S, category, { today = '', friendCount = null, money = 
   }
   const day = (S?.logs || {})[today] || {};
   const done = t => trackerDone({ type: t.type, dailyGoal: plain(t.dailyGoal) }, plain(day[plain(t.id)]));
-  const open = trackers.find(t => !done(t));
+  const open = trackers.find(t => (!today || askedOn({ days: t.days }, today)) && !done(t));
   if (today && open && !trackers.some(done)) {
     return { kind: 'tick', text: plain(open.name) ? `Tick ‘${open.name}’ today.` : `Tick a ${lower}tracker today.` };
   }

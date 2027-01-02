@@ -25,7 +25,7 @@ export const EDGE_PX = 20;
 export const OPEN_THRESHOLD = 44;
 
 export default function HubDrawer({
-  open, onClose, S, update, trackers, onToggleTracker, onNavigate,
+  open, onClose, S, update, trackers, noneToday = false, onToggleTracker, onNavigate,
   brief, briefLoading, briefError, onUpgrade, hasPro,
 }) {
   const panelRef = useRef(null);
@@ -106,7 +106,7 @@ export default function HubDrawer({
             {!trackers.length && (
               <button type="button" className="m-hubdrawer-empty"
                       onClick={() => { onClose(); onNavigate?.('track'); }}>
-                No trackers yet — add one in Track.
+                {noneToday ? 'Nothing to tick today.' : 'No trackers yet — add one in Track.'}
               </button>
             )}
             {trackers.map(t => (

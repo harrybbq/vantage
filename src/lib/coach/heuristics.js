@@ -23,6 +23,7 @@
 import { habitElapsed, runsOf, meanRunMs, bestRunMs } from '../habits/progress.js';
 import { isCut, budgetOf, streak as weeksOnBudget } from '../habits/cutdown.js';
 import { activeHabits } from '../habits/finished.js';
+import { askedOn, daysOf } from '../trackers/days.js';
 import { coachSafetyModes } from './snapshot.js';
 import { safeBrief } from './safety.js';
 
@@ -197,6 +198,8 @@ function buildInsights(S) {
   Object.entries(trends).forEach(([id, t]) => {
     const tr = (S.trackers || []).find(x => x.id === id);
     if (!tr) return;
+    // Chosen days (lib/trackers/days.js): not on a day off, and not once every day it asked for is done.
+    if (daysOf(tr) && (!askedOn(tr, daysAgoYmd(0)) || (tr.type === 'boolean' && t.current >= daysOf(tr).length))) return;
     if (t.previous >= 3 && t.deltaPct <= -40) {
       out.push({
         id: `decline:${id}`,
