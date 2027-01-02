@@ -8,7 +8,12 @@
  * - If yesterday was logged true AND today also true → increment
  * - If today logged true but yesterday not → reset to 1
  * - If today not yet logged → preserve last streak (not broken until tomorrow)
+ * - A tracker that is for some days of the week (lib/trackers/days.js) is only
+ *   broken by a day it asked for: Friday to Monday is one run for a gym
+ *   tracker set to Monday to Friday
  */
+import { missedBetween } from '../lib/trackers/days.js';
+
 export function recalcStreaks(logs, trackers, prevStreaks = {}, today = getTodayStr()) {
   const boolTrackers = trackers.filter(t => t.type === 'boolean');
 
@@ -30,10 +35,7 @@ export function recalcStreaks(logs, trackers, prevStreaks = {}, today = getToday
     let best = 1;
     let runLen = 1;
     for (let i = 1; i < trueDates.length; i++) {
-      const prev = new Date(trueDates[i - 1]);
-      const curr = new Date(trueDates[i]);
-      const diffDays = Math.round((curr - prev) / 86400000);
-      if (diffDays === 1) {
+      if (!missedBetween(tracker, trueDates[i - 1], trueDates[i])) {
         runLen++;
         if (runLen > best) best = runLen;
       } else {
@@ -45,16 +47,12 @@ export function recalcStreaks(logs, trackers, prevStreaks = {}, today = getToday
     const lastLogged = trueDates[trueDates.length - 1];
     let current = 1;
     for (let i = trueDates.length - 2; i >= 0; i--) {
-      const prev = new Date(trueDates[i]);
-      const next = new Date(trueDates[i + 1]);
-      const diffDays = Math.round((next - prev) / 86400000);
-      if (diffDays === 1) current++;
+      if (!missedBetween(tracker, trueDates[i], trueDates[i + 1])) current++;
       else break;
     }
 
-    // If last logged date is neither today nor yesterday → streak is broken
-    const diffFromToday = Math.round((new Date(today) - new Date(lastLogged)) / 86400000);
-    if (diffFromToday > 1) current = 0;
+    // A day it asked for has gone by since the last one → streak is broken
+    if (missedBetween(tracker, lastLogged, today)) current = 0;
 
     const prevBest = prevStreaks[tracker.id]?.best || 0;
     newStreaks[tracker.id] = {

@@ -12,6 +12,8 @@ import { STARTER_LADDER } from '../lib/habits/ladder';
 import { startFor, beginAt } from '../lib/habits/start';
 import { relapseCategory } from '../lib/coach/safety';
 import { targetFromName } from '../lib/trackers/done';
+import { cleanDays } from '../lib/trackers/days';
+import DayPicker from './trackers/DayPicker';
 import { readDay, wantByPatch } from '../lib/achievements/wantBy';
 import PrimePicker from './widgets/prime/PrimePicker';
 import { isSuperseded } from '../lib/hub/primeBlocks';
@@ -645,8 +647,9 @@ function EditAchievementModal({ openId, onClose, achievements, onEdit, onDelete,
 
 // ── Add Tracker ──
 function AddTrackerModal({ openId, onClose, onAdd }) {
-  const [form, setForm] = useState({ name: '', type: 'boolean', unit: '', goal: '', dailyGoal: '', color: '#1a7a4a', weeklyTarget: '', weeklyCoins: '', category: 'general' });
+  const [form, setForm] = useState({ name: '', type: 'boolean', unit: '', goal: '', dailyGoal: '', color: '#1a7a4a', weeklyTarget: '', weeklyCoins: '', category: 'general', days: null });
   const isNumber = form.type === 'number';
+  const days = cleanDays(form.days);          // chosen days set the week: five days is five a week
   function submit() {
     if (!form.name) return;
     onAdd({
@@ -657,12 +660,13 @@ function AddTrackerModal({ openId, onClose, onAdd }) {
       goal: parseFloat(form.goal) || null,
       dailyGoal: form.type === 'number' ? (parseFloat(form.dailyGoal) || null) : null,
       color: form.color,
-      weeklyTarget: parseInt(form.weeklyTarget) || null,
+      weeklyTarget: days ? days.length : parseInt(form.weeklyTarget) || null,
       // Capped at 50 — the reward is paid every week the goal is met.
       weeklyCoins: Math.min(WEEKLY_COINS_MAX, parseInt(form.weeklyCoins) || 0) || null,
       category: form.category || 'general',
+      ...(days ? { days } : null),
     });
-    setForm({ name: '', type: 'boolean', unit: '', goal: '', dailyGoal: '', color: '#1a7a4a', weeklyTarget: '', weeklyCoins: '', category: 'general' });
+    setForm({ name: '', type: 'boolean', unit: '', goal: '', dailyGoal: '', color: '#1a7a4a', weeklyTarget: '', weeklyCoins: '', category: 'general', days: null });
     onClose('addTrackerModal');
   }
   return (
@@ -679,14 +683,15 @@ function AddTrackerModal({ openId, onClose, onAdd }) {
       {isNumber && <div className="fg"><label>Unit</label><input type="text" placeholder="£, g, km..." value={form.unit} onChange={e => setForm(f => ({ ...f, unit: e.target.value }))} /></div>}
       {isNumber && <div className="fg"><label>Daily target <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(the day only ticks once it's reached)</span></label><input type="number" min="0" step="any" placeholder={targetFromName(form.name) ? String(targetFromName(form.name)) : 'e.g. 10000'} value={form.dailyGoal} onChange={e => setForm(f => ({ ...f, dailyGoal: e.target.value }))} /></div>}
       {isNumber && <div className="fg"><label>Monthly Target</label><input type="number" placeholder="500" value={form.goal} onChange={e => setForm(f => ({ ...f, goal: e.target.value }))} /></div>}
+      <DayPicker value={days} onChange={v => setForm(f => ({ ...f, days: v }))} testId="tracker-add-days" />
       <div className="fg"><label>Colour</label><input type="color" value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} /></div>
       <div style={{ borderTop: '1px solid var(--border-lt)', margin: '14px 0' }}></div>
       <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--em-mid)', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '10px' }}>⬡ Weekly Coin Challenge (optional)</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-        <div className="fg" style={{ marginBottom: 0 }}><label>Times per week</label><input type="number" placeholder="e.g. 5" min="1" max="7" value={form.weeklyTarget} onChange={e => setForm(f => ({ ...f, weeklyTarget: e.target.value }))} /></div>
+        <div className="fg" style={{ marginBottom: 0 }}><label>Times per week</label><input type="number" placeholder="e.g. 5" min="1" max="7" value={days ? days.length : form.weeklyTarget} disabled={!!days} onChange={e => setForm(f => ({ ...f, weeklyTarget: e.target.value }))} /></div>
         <div className="fg" style={{ marginBottom: 0 }}><label>⬡ Coins reward</label><input type="number" placeholder="e.g. 10" min="1" max={WEEKLY_COINS_MAX} value={form.weeklyCoins} onChange={e => setForm(f => ({ ...f, weeklyCoins: e.target.value }))} /></div>
       </div>
-      <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '6px' }}>Hit the weekly target to earn coins every week.</div>
+      <div style={{ fontFamily: 'var(--mono)', fontSize: 'var(--fs-floor)', color: 'var(--text-muted)', marginTop: '6px' }}>{days ? `${days.length === 1 ? 'One day' : `${days.length} days`} a week, from the days you picked. ` : ''}Hit the weekly target to earn coins every week.</div>
       <div style={{ borderTop: '1px solid var(--border-lt)', margin: '14px 0' }}></div>
       <AlsoCountsFor value={form.category} onChange={v => setForm(f => ({ ...f, category: v }))} />
       <div className="modal-actions">

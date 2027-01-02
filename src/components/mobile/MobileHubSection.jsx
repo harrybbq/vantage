@@ -36,6 +36,7 @@ import RatingsPanel from '../RatingsPanel';
 import HubDrawer, { EDGE_PX, OPEN_THRESHOLD } from './HubDrawer';
 import { useDailyBrief } from '../../hooks/useDailyBrief';
 import { trackerDone } from '../../lib/trackers/done';
+import { trackersOn } from '../../lib/trackers/days';
 import GettingStartedCard from '../onboarding/GettingStartedCard';
 
 function pad2(n) { return String(n).padStart(2, '0'); }
@@ -124,8 +125,9 @@ export default function MobileHubSection({ S, update, visionState, hasPro, navig
   }
 
   // Trackers in the shape the drawer wants: done/value resolved here so
-  // the drawer stays a view and the log shape lives in one place.
-  const drawerTrackers = trackers.map(t => {
+  // the drawer stays a view and the log shape lives in one place. Only
+  // what is for today, or was ticked anyway (lib/trackers/days.js).
+  const drawerTrackers = trackersOn(S, today).shown.map(t => {
     const v = todayLogs[t.id];
     const isBool = t.type === 'boolean';
     return {
@@ -276,6 +278,7 @@ export default function MobileHubSection({ S, update, visionState, hasPro, navig
       S={S}
       update={update}
       trackers={drawerTrackers}
+      noneToday={trackers.length > 0 && !drawerTrackers.length}
       onToggleTracker={t => (t.isBool ? toggleBoolean(t.id) : (setDrawer(false), navigate?.('track')))}
       onNavigate={navigate}
       brief={brief}

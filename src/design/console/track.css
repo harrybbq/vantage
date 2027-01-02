@@ -346,6 +346,7 @@ html[data-design="console"] .cx-track-link {
   border: 0; border-top: 1px solid var(--cx-line); border-radius: 0; background: transparent;
   font: 600 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); color: var(--cx-accent); cursor: pointer; text-align: left;
 }
+html[data-design="console"] .cx-track-offh { margin: 0; padding: 12px 0 4px; border-top: 1px solid var(--cx-line); font: 400 var(--cx-fs-12)/var(--cx-lh-12) var(--cx-sans); color: var(--cx-muted); }
 html[data-design="console"] .cx-track-link-m { font-weight: 400; color: var(--cx-muted); }
 html[data-design="console"] .cx-track-sr {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;

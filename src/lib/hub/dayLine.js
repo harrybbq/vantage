@@ -12,7 +12,7 @@
  * Pure: the host works out the inputs (which widgets are on the hub,
  * today's ticks, today's food, the unread count) and draws the chips.
  */
-import { trackerDone } from '../trackers/done.js';
+import { trackersOn } from '../trackers/days.js';
 import { planDayFor, planGoalFor } from '../plan/planDay.js';
 import { primeOf } from './primeBlocks.js';
 
@@ -28,12 +28,10 @@ export function lineSources(items = []) {
   };
 }
 
-/** Today's trackers: { left, total }. */
+/** Today's trackers: { left, total }. One that is not for today is not left to tick (lib/trackers/days.js). */
 export function ticksToday(S, day) {
-  const trackers = ((S && S.trackers) || []).filter(t => t && t.id);
-  const logs = ((S && S.logs) || {})[day] || {};
-  const done = trackers.filter(t => trackerDone(t, logs[t.id])).length;
-  return { left: trackers.length - done, total: trackers.length };
+  const { open, total } = trackersOn(S, day);
+  return { left: open.length, total };
 }
 
 /**

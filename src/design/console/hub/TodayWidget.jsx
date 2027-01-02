@@ -5,11 +5,14 @@
  * amount QuickLog's + does (trackerStep). Every change goes through
  * applyTrackerChange, which is QuickLog's state change verbatim (log,
  * provenance, streaks, symmetric weekly coins). The row label opens Track.
+ * A tracker that is not for today is not here (lib/trackers/days.js), unless
+ * it was ticked anyway; "All trackers" has it.
  */
 import Icon from '../../../components/Icon';
 import { Checkbox } from '../ui';
 import { getTodayStr, countWeekLogs } from '../../../utils/helpers';
 import { trackerDone, trackerProgress, trackerStep, dailyGoalOf, fmtTrackerValue } from '../../../lib/trackers/done';
+import { trackersOn } from '../../../lib/trackers/days';
 import { sourceById } from '../../../lib/trackers/autoLog';
 import { RATING_COLOURS } from '../../../lib/ratings/palette';
 import { useDarkSurface } from '../../../hooks/useDarkSurface';
@@ -21,10 +24,9 @@ export default function TodayWidget({ S, update, navigate, size, isMobile, onSho
   const today = getTodayStr();
   const logs = S.logs || {};
   const todayLogs = logs[today] || {};
-  const trackers = (S.trackers || []).filter(t => t && t.id);
-  const done = trackers.filter(t => trackerDone(t, todayLogs[t.id])).length;
+  const on = trackersOn(S, today), trackers = on.all, done = on.done.length;
   const cap = size === 'large' ? (isMobile ? 6 : 12) : (isMobile ? 5 : 5);
-  const shown = trackers.slice(0, cap);
+  const shown = on.shown.slice(0, cap);
   const cat = RATING_COLOURS[dark ? 'dark' : 'light'];
   const fx = { onToast: onShowCoinToast, onGoal: fireGoal, onStreak7: fireStreak7, onStreak30: fireStreak30 };
   const set = (id, v) => update(prev => applyTrackerChange(prev, id, v, today, fx));
@@ -39,9 +41,11 @@ export default function TodayWidget({ S, update, navigate, size, isMobile, onSho
   }
   return (
     <div className="cx-hub-today">
-      <div className="cx-hub-bar" role="progressbar" aria-label="Trackers done today" aria-valuemin={0} aria-valuemax={trackers.length} aria-valuenow={done}>
-        <i style={{ width: `${Math.round((done / trackers.length) * 100)}%` }} />
-      </div>
+      {on.total > 0 ? (
+        <div className="cx-hub-bar" role="progressbar" aria-label="Trackers done today" aria-valuemin={0} aria-valuemax={on.total} aria-valuenow={done}>
+          <i style={{ width: `${Math.round((done / on.total) * 100)}%` }} />
+        </div>
+      ) : <p className="cx-hub-empty">Nothing to tick today.</p>}
       <ul className="cx-hub-list">
         {shown.map(t => {
           const v = todayLogs[t.id];
@@ -81,7 +85,7 @@ export default function TodayWidget({ S, update, navigate, size, isMobile, onSho
       </ul>
       {trackers.length > shown.length && (
         <button type="button" className="cx-hub-more" onClick={() => navigate?.('track')}>
-          All {trackers.length} trackers <Icon name="chevron-right" size={14} />
+          {trackers.length === 1 ? 'Your tracker' : `All ${trackers.length} trackers`} <Icon name="chevron-right" size={14} />
         </button>
       )}
     </div>
@@ -89,8 +93,6 @@ export default function TodayWidget({ S, update, navigate, size, isMobile, onSho
 }
 
 export function todayMeta(S) {
-  const today = getTodayStr();
-  const trackers = (S.trackers || []).filter(t => t && t.id);
-  const done = trackers.filter(t => trackerDone(t, (S.logs || {})[today]?.[t.id])).length;
-  return trackers.length ? `${done} of ${trackers.length} done` : '';
+  const { done, total } = trackersOn(S, getTodayStr());
+  return total ? `${done.length} of ${total} done` : '';
 }

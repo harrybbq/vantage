@@ -207,6 +207,22 @@ and its number goes up. `docs/RANKING_SYSTEM.md` is the reference.
 - Everything a person's own state makes the server do is capped in
   `rules.js`: one account must never be able to stall the nightly job.
 
+## The days a tracker is for (owner, 2027-01-02)
+"I go to the gym Monday to Friday, the tracker should only be asking me to
+tick it Monday to Friday." Chosen when it is made and changed later, in all
+three designs (`components/trackers/DayPicker.jsx`).
+- One additive field, `tracker.days` (`[1..7]`, Monday first; missing is any
+  day), and one rule file, `lib/trackers/days.js`. **It decides what the app
+  asks for, never what counts**: a tick on another day still counts toward
+  the week, its coins, a goal and the rating, and no rule that pays reads it.
+- The week's target follows the days (five chosen is five a week). Past days
+  keep the days they had, on `tracker.earlier`. A run of ticks carries over
+  a day it was not for.
+- **Anything that lists, counts or nags about today's trackers reads
+  `trackersOn(S, day)`, not `S.trackers`.** A day that asks for nothing says
+  "Nothing to tick today", never "Add a tracker" or "All ticked". The coach
+  is told the days (`asked_on`) and must not call the others missed.
+
 ## The climb: the third design (owner, 2026-12-30)
 Chosen from mock-ups (https://claude.ai/artifact/QwXp6e8astGi23sDDptnEf,
 which also holds the design's source for the pages not built yet, in

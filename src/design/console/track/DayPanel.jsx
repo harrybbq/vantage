@@ -7,6 +7,9 @@
  * items for the day, the day's subscription renewals, and — owner only,
  * already gated by the caller — the rota shift.
  *
+ * A day lists the trackers that are for it, and any other you ticked that
+ * day anyway; the rest are one tap away, under the list (lib/trackers/days).
+ *
  * Ticking writes through applyTick (tick.js), the composition of the
  * same library calls classic QuickLog/TrackSection make: log cell,
  * markManual, streaks, the symmetric weekly coin award. Toasts and
@@ -22,7 +25,8 @@ import { countWeekLogs, getTodayStr } from '../../../utils/helpers';
 import { fireTickEffects } from '../../../lib/trackers/tickEffects';
 import { Checkbox, Button } from '../ui';
 import { applyTick, tapValue } from './tick';
-import { itineraryOn, billsInRange, money, trackerCompletion } from './model';
+import { itineraryOn, billsInRange, money } from './model';
+import { trackersOn, dayName } from '../../../lib/trackers/days';
 import { isPayDay, payOf, freqLabel } from '../../../lib/money/payday';
 import TIcon from './icons';
 import { useMoney } from '../../../lib/money/MoneyContext';
@@ -118,9 +122,13 @@ export default function DayPanel({
   const bills = useMemo(() => (moneyOn ? billsInRange(S, iso, iso)[iso] || [] : []), [S, iso, moneyOn]);
   const payHere = moneyOn && isPayDay(S, iso);
   const pay = payHere ? payOf(S) : null;
-  const trackers = S.trackers || [];
-  const comp = trackerCompletion(S, iso);
-  const limit = compact && !all ? 5 : trackers.length;
+  const on = trackersOn(S, iso);
+  // Folded: what the day is for, then anything else done that day. Unfolded: the same, then every one that is not for it.
+  const list = [...on.asked, ...on.off.filter(t => on.done.includes(t))];
+  const cut = compact && list.length > 5;
+  const listed = all ? on.asked : cut ? list.slice(0, 5) : list;
+  const rest = on.off.filter(t => !on.done.includes(t)).length;      // not for this day, and not done on it
+  const row = t => <TrackerRow key={t.id} S={S} t={t} iso={iso} onSet={setValue} award={award} />;
 
   // A tick that meets a tracker's week pays coins (tick.js): they rise from that row, and the
   // balance in the bar counts up to match (the shell's coin chip).
@@ -168,7 +176,7 @@ export default function DayPanel({
         {wide && isToday
           ? <h2 className="cx-track-day-t">Today <span className="cx-track-day-sub">{shortDate(iso)}</span></h2>
           : <h2 className="cx-track-day-t">{longDate(iso)}</h2>}
-        <span className="cx-track-day-meta cx-num">{comp.total ? `${comp.done} of ${comp.total} done` : ''}</span>
+        <span className="cx-track-day-meta cx-num">{on.total ? `${on.done.length} of ${on.total} done` : ''}</span>
         <Button variant="ghost" iconOnly icon="plus" label={`Add to ${shortDate(iso)}`} onClick={() => onAdd(iso)} />
       </header>
 
@@ -242,13 +250,16 @@ export default function DayPanel({
         <span className="cx-track-sub-t">Trackers</span>
         <span className="cx-track-sub-m">{isToday ? 'Tick for today' : `Tick for ${shortDate(iso)}`}</span>
       </div>
-      {!trackers.length && <p className="cx-track-empty">No trackers yet.</p>}
+      {!on.all.length && <p className="cx-track-empty">No trackers yet.</p>}
+      {on.all.length > 0 && !list.length && <p className="cx-track-empty">Nothing to tick on a {dayName(iso)}.</p>}
       <div className="cx-track-trs">
-        {trackers.slice(0, limit).map(t => <TrackerRow key={t.id} S={S} t={t} iso={iso} onSet={setValue} award={award} />)}
+        {listed.map(row)}
+        {all && on.off.length > 0 && <p className="cx-track-offh">Not for {dayName(iso)}s</p>}
+        {all && on.off.map(row)}
       </div>
-      {compact && trackers.length > 5 && (
-        <button type="button" className="cx-track-link" onClick={() => setAll(a => !a)} aria-expanded={all}>
-          <span>{all ? 'Fewer trackers' : `All ${trackers.length} trackers`}</span>
+      {(cut || rest > 0) && (
+        <button type="button" className="cx-track-link" onClick={() => setAll(a => !a)} aria-expanded={all} data-testid="day-off-trackers">
+          <span>{all ? 'Fewer trackers' : cut ? `All ${on.all.length} trackers` : `${rest} not for ${dayName(iso)}s`}</span>
           <TIcon name={all ? 'chevron-up' : 'chevron-down'} size={16} />
         </button>
       )}

@@ -16,7 +16,9 @@ import { markManual, isAutoFilled, autoProvenance, ruleLabel, ruleChip, sourceBy
 import AutoFillModal from './track/AutoFillModal';
 import { recoveryProvider } from '../lib/vitals/recoverySource';
 import { trackerDone, trackerStep, dailyGoalOf, fmtTrackerValue } from '../lib/trackers/done';
-import { metEarlier, weeklyTargetOf } from '../lib/trackers/edit';
+import { editTracker, metEarlier, weeklyTargetOf } from '../lib/trackers/edit';
+import { askedOn, daysOf, sayDays } from '../lib/trackers/days';
+import DayPicker from './trackers/DayPicker';
 import { removeTracker, saveDay } from '../lib/trackers/past';
 import { useIsOwner } from '../hooks/useIsOwner';
 import { OWNER_SURFACES_IN_BUILD } from '../lib/native/ownerSurfaces';
@@ -67,9 +69,24 @@ function TrackerRing({ tracker, count, target, doneToday, onClick }) {
   );
 }
 
+/** The days a tracker is for, changed from its row. Nothing is written until Save. */
+function TrackerDays({ tracker, onSave, onCancel }) {
+  const [days, setDays] = useState(() => daysOf(tracker));
+  return (
+    <div className="tracker-days">
+      <DayPicker value={days} onChange={setDays} testId="tracker-row-days" />
+      <div className="tracker-days-acts">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => onSave(days)}>Save</button>
+      </div>
+    </div>
+  );
+}
+
 function TrackersList({ trackers, logs, streaks, onDelete, onOpenModal, update, onOpenAuto, recProvider = null }) {
   const today = getTodayStr();
   const todayLogs = logs?.[today] || {};
+  const [daysFor, setDaysFor] = useState(null);      // the tracker whose days are open
 
   // Log today from the ring — boolean toggles, number increments by 1.
   // Mirrors the hub QuickLog boolean branch (logs + streak recalc, no
@@ -124,7 +141,7 @@ function TrackersList({ trackers, logs, streaks, onDelete, onOpenModal, update, 
           return (
             <motion.div
               key={t.id}
-              className="tracker-row"
+              className={`tracker-row${daysFor === t.id ? ' is-days' : ''}`}
               initial={{ opacity: 0, x: -16 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
@@ -143,6 +160,18 @@ function TrackersList({ trackers, logs, streaks, onDelete, onOpenModal, update, 
                     tracker with no rule still shows the control — the
                     feature is invisible otherwise, and it is the whole
                     point of having synced the data. */}
+                <span className="tracker-tags">
+                <button
+                  type="button"
+                  className={`tracker-auto${daysOf(t) ? ' is-on' : ''}`}
+                  onClick={() => setDaysFor(id => (id === t.id ? null : t.id))}
+                  aria-expanded={daysFor === t.id}
+                  aria-label={`${t.name}: ${sayDays(t.days)}. Change the days`}
+                  title="Which days it asks on"
+                >
+                  <Icon name="calendar-days" size={10} />
+                  <span>{sayDays(t.days)}</span>
+                </button>
                 <button
                   type="button"
                   className={`tracker-auto${ruleChip(t) ? ' is-on' : ''}`}
@@ -152,6 +181,7 @@ function TrackersList({ trackers, logs, streaks, onDelete, onOpenModal, update, 
                   <Icon name="zap" size={10} />
                   <span>{ruleChip(t, recProvider) || 'Auto-fill'}</span>
                 </button>
+                </span>
               </div>
               <div className="tracker-row-right">
                 {hasChallenge ? (
@@ -159,7 +189,7 @@ function TrackersList({ trackers, logs, streaks, onDelete, onOpenModal, update, 
                     {weekDone ? '✓ ' : ''}{count}<span>/{target} wk</span>
                   </div>
                 ) : (
-                  <div className="tracker-row-frac"><span>{t.type === 'boolean' ? 'daily' : (t.unit || 'number')}</span></div>
+                  <div className="tracker-row-frac"><span>{!askedOn(t, today) ? 'not today' : t.type === 'boolean' ? (daysOf(t) ? 'today' : 'daily') : (t.unit || 'number')}</span></div>
                 )}
                 <div className="tracker-row-meta">
                   {s?.current > 0 && <span className="tracker-row-fire">🔥{s.current}</span>}
@@ -172,6 +202,10 @@ function TrackersList({ trackers, logs, streaks, onDelete, onOpenModal, update, 
                 onClick={e => { e.stopPropagation(); onDelete(t.id); }}
                 aria-label={`Delete ${t.name}`}
               ><Icon name="x" size={13} /></button>
+              {daysFor === t.id && (
+                <TrackerDays tracker={t} onCancel={() => setDaysFor(null)}
+                             onSave={days => { update(prev => editTracker(prev, t.id, { days }, { today: getTodayStr() })); setDaysFor(null); }} />
+              )}
             </motion.div>
           );
         })}

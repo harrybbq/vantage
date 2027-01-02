@@ -1,6 +1,6 @@
 /**
- * Changing a tracker after it is made: its name, unit, days a week, daily
- * amount and category. Pure — no React, no DOM.
+ * Changing a tracker after it is made: its name, unit, the days it is for,
+ * days a week, daily amount and category. Pure — no React, no DOM.
  *
  * The id never moves, so everything filed under it stays: the ticks, the
  * auto-fill rule, a goal linked to it, its hub card, the coins it has
@@ -24,19 +24,23 @@
  *   the tracker to another category says it is something else now, and
  *   drops it.
  *
- * New keys, all on the tracker and all additive: `earlier`, `trains`.
+ *   The days it is for (days.js) set the week: five chosen is five a week,
+ *   whatever the form said. Cleared, the week keeps the number it had.
+ *
+ * New keys, all on the tracker and all additive: `earlier`, `trains`, `days`.
  */
 import { getWeekKey, countWeekLogs } from '../../utils/helpers.js';
 import { trainingKind, isDailyAmount } from '../body/goal.js';
 import { keepPast, shiftDay as shift } from './past.js';
+import { cleanDays, sameDays } from './days.js';
 
 const target = v => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : null; };
 /** Days a week: 1 to 7, or none. */
-const days = v => { const n = Math.round(parseFloat(v)); return Number.isFinite(n) && n > 0 ? Math.min(7, n) : null; };
+const perWeek = v => { const n = Math.round(parseFloat(v)); return Number.isFinite(n) && n > 0 ? Math.min(7, n) : null; };
 
 /**
  * State with the tracker changed. `patch` holds whichever of name, unit,
- * dailyGoal, weeklyTarget and category are on the form, as typed. `prev`
+ * dailyGoal, weeklyTarget, days and category are on the form, as typed. `prev`
  * itself when there is nothing to change, so nothing is saved.
  */
 export function editTracker(prev, id, patch, { today }) {
@@ -47,16 +51,20 @@ export function editTracker(prev, id, patch, { today }) {
   const name = String(patch.name ?? '').trim();
   if (name) next.name = name;
   if (has('category') && patch.category) next.category = patch.category;
-  if (has('weeklyTarget')) next.weeklyTarget = days(patch.weeklyTarget);
+  if (has('weeklyTarget')) next.weeklyTarget = perWeek(patch.weeklyTarget);
+  if (has('days') && !sameDays(patch.days, t.days)) next.days = cleanDays(patch.days);
+  const chosen = cleanDays(next.days);
+  if (chosen && (has('days') || has('weeklyTarget'))) next.weeklyTarget = chosen.length;
   if (t.type !== 'boolean') {
     if (has('unit')) next.unit = String(patch.unit ?? '').trim();
     if (has('dailyGoal')) next.dailyGoal = target(patch.dailyGoal);
   }
 
   const same = k => (next[k] || null) === (t[k] || null);
-  if (['name', 'unit', 'category', 'weeklyTarget', 'dailyGoal'].every(same)) return prev;
+  const daysMoved = !sameDays(next.days, t.days);
+  if (['name', 'unit', 'category', 'weeklyTarget', 'dailyGoal'].every(same) && !daysMoved) return prev;
 
-  if (!same('dailyGoal') || !same('weeklyTarget')) next.earlier = keepPast(t, today);
+  if (!same('dailyGoal') || !same('weeklyTarget') || daysMoved) next.earlier = keepPast(t, today);
   if (!same('category')) delete next.trains;
   else if (!same('name')) {
     // 'none': a day's amount (steps), which a new name must not turn into sessions

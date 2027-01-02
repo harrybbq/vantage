@@ -20,7 +20,16 @@
  *     prize   whether there is anything left up there to promise
  *     next    the one to do now, or null:
  *             { t, have, want | null, value, goal | null, step }
- *     open    trackers not done today · total · dow (0 = Monday)
+ *     open    trackers asked for today and not done · total · dow (0 = Monday)
+ *     idle    why there is nothing to do now (null while there is):
+ *             'off'   nothing is for today (lib/trackers/days.js)
+ *             'met'   something is, and its week is already met
+ *             'more'  everything is ticked, and tomorrow asks again
+ *             'done'  everything is ticked, and tomorrow asks for nothing
+ *
+ * A tracker with chosen days is only asked for on them, and its week can still
+ * be met while the chosen days left are enough. A tick on any other day
+ * counts all the same: it lifts the flight and can meet the week.
  *
  * A tracker with no weekly target still lifts the flight on the day it is
  * ticked, and promises nothing. When no tracker has one, the top is simply
@@ -29,6 +38,8 @@
  * Pure: no React, no DOM, no clock. weekClimb.test.mjs.
  */
 import { trackerDone, dailyGoalOf, trackerStep } from '../trackers/done.js';
+import { askedOn } from '../trackers/days.js';
+import { shiftDay } from '../trackers/past.js';
 import { getWeekKey, trackerWeeklyCoins } from '../../utils/helpers.js';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -50,13 +61,9 @@ export function weekClimb(S, today, { stepOf = () => null } = {}) {
   const logs = (S && S.logs) || {};
   const { dow, keys } = weekDays(today);
   const done = (t, i) => trackerDone(t, (logs[keys[i]] || {})[t.id], keys[i]);   // by that day's target
-  const have = new Map(), later = new Map();
-  for (const t of trackers) {
-    let n = 0, l = 0;
-    // A day ahead can be ticked on the calendar, and the week's coins count it.
-    for (let i = 0; i < 7; i++) if (done(t, i)) { n += 1; if (i > dow) l += 1; }
-    have.set(t.id, n); later.set(t.id, l);
-  }
+  const asked = (t, i) => askedOn(t, keys[i]);
+  // A day ahead can be ticked on the calendar, and the week's coins count it.
+  const have = new Map(trackers.map(t => [t.id, keys.filter((_, i) => done(t, i)).length]));
 
   let at = 0;
   const days = keys.map((key, i) => {
@@ -65,9 +72,9 @@ export function weekClimb(S, today, { stepOf = () => null } = {}) {
     return { key, label: DOW[i], ticks, at, state: i < dow ? 'past' : i === dow ? 'today' : 'ahead' };
   });
 
-  // Which weeks can still be met: what is done, plus every day still free, today included until it is ticked.
+  // Which weeks can still be met: what is done, plus every day it still asks for, today included until it is ticked.
   const aims = trackers.filter(t => wantOf(t) > 0);
-  const free = t => 7 - dow - later.get(t.id) - (done(t, dow) ? 1 : 0);
+  const free = t => keys.filter((_, i) => i >= dow && asked(t, i) && !done(t, i)).length;
   const met = t => have.get(t.id) >= wantOf(t);
   const can = aims.filter(t => met(t) || have.get(t.id) + free(t) >= wantOf(t));
   const pay = list => list.reduce((s, t) => s + trackerWeeklyCoins(t), 0);
@@ -79,7 +86,7 @@ export function weekClimb(S, today, { stepOf = () => null } = {}) {
     of: aims.length,
   };
   const left = can.reduce((s, t) => s + Math.max(0, wantOf(t) - have.get(t.id)), 0);
-  const target = Math.max(1, aims.length ? at + left : trackers.length * 7);
+  const target = Math.max(1, aims.length ? at + left : trackers.reduce((s, t) => s + keys.filter((_, i) => asked(t, i)).length, 0));
 
   // What to do now: a yes/no tracker before one you count, the week furthest behind first. A week that is out of
   // reach comes after every one that can still be met, and one that is met is never asked for.
@@ -88,10 +95,14 @@ export function weekClimb(S, today, { stepOf = () => null } = {}) {
     const rank = !want ? 1 : can.includes(t) ? 0 : 2;
     return { t, have: n, want: want || null, rank, need: want ? (want - n) / Math.max(1, free(t)) : 0 };
   };
-  const next = trackers.filter(t => !done(t, dow) && !(wantOf(t) && met(t))).map(row)
+  const todays = trackers.filter(t => asked(t, dow)), open = todays.filter(t => !done(t, dow));
+  const next = open.filter(t => !(wantOf(t) && met(t))).map(row)
     .sort((a, b) => (a.rank - b.rank) || ((b.t.type === 'boolean') - (a.t.type === 'boolean'))
       || (b.need - a.need) || ((a.want ? a.have / a.want : 0) - (b.want ? b.have / b.want : 0)))[0] || null;
   const value = next ? (logs[today] || {})[next.t.id] : null;
+  const idle = next ? null : open.length ? 'met'
+    : !todays.length && !days[dow].ticks ? 'off'
+      : trackers.some(t => askedOn(t, shiftDay(today, 1))) ? 'more' : 'done';
 
   return {
     days, at, target, coins, dow,
@@ -103,7 +114,8 @@ export function weekClimb(S, today, { stepOf = () => null } = {}) {
       step: next.t.type === 'boolean' ? null : trackerStep(next.t, stepOf(next.t)),
     },
     total: trackers.length,
-    open: trackers.filter(t => !done(t, dow)).length,
+    open: open.length,
+    idle,
   };
 }
 

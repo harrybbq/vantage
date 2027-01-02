@@ -2,6 +2,7 @@ import { trainingAdherence } from '../body/goal.js';
 import { habitElapsed, meanRunMs } from '../habits/progress.js';
 import { nextTarget } from '../habits/road.js';
 import { activeHabits } from '../habits/finished.js';
+import { askedOn } from '../trackers/days.js';
 import { coachSafetyModes } from './snapshot.js';
 /**
  * Pattern snapshot — extended user state for proactive nudge detection.
@@ -226,6 +227,9 @@ export function buildPatternSnapshot(S, opts = {}) {
 
   const trackers = (S.trackers || []).map(t => {
     const series = dailySeries(t, S.logs || {}, days, today);
+    // A day it was not for, with nothing on it, is not a day it was missed (lib/trackers/days.js):
+    // it lowers no weekday's rate and ends no run. The series itself keeps every day.
+    const asked = series.filter(p => p.value > 0 || askedOn(t, p.ymd));
     return {
       id: t.id,
       name: t.name,
@@ -234,9 +238,9 @@ export function buildPatternSnapshot(S, opts = {}) {
       weekly_target: t.weeklyTarget || null,
       goal: t.goal || null,
       // Per-weekday rollup — the headline pattern signal
-      weekday: weekdayRollup(series, t.type),
+      weekday: weekdayRollup(asked, t.type),
       // Streak shape over the window
-      streaks: streakHistogram(series),
+      streaks: streakHistogram(asked),
       // Hand the model the raw daily series too — lets it reason
       // about explicit dates ("the dip started Oct 18") rather than
       // just rollups. Capped at 90 entries so payload stays small.

@@ -249,7 +249,7 @@ export default function ClimbHub(props) {
           <div className="cx-uizoom">
             <RatingCard S={S} visionState={visionState} hub={hub} newRules={!!S.ratingClimb} quiet={ratingIsQuiet({ S, createdAt, today })}
                         lines={todayLines({ S, today, friends: hub.loading ? null : hub.rows, unread: hub.unreadTotal, ate })}
-                        next={week?.next || null} open={week?.open || 0} today={today} onTick={tick} navigate={navigate}
+                        next={week?.next || null} idle={week?.idle || null} today={today} onTick={tick} navigate={navigate}
                         onAddTracker={() => { close(); onOpenModal?.('addTrackerModal'); }}
                         onOpenVisions={() => { close(); onOpenVisions?.(); }} onOpenRatings={openRatings} onOpenRewards={() => setSheet('rewards')} />
           </div>

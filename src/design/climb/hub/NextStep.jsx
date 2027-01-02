@@ -19,6 +19,14 @@ const unitOf = t => (t.unit && t.unit !== 'steps' ? ` ${t.unit}` : '');
 /** "Tick", or for a counted tracker what the tap adds: "Add 1 km", "Add 500". */
 export const tickWord = next => (next.step == null ? 'Tick' : `Add ${num(next.step)}${unitOf(next.t)}`);
 
+/** Nothing to do now, by why (`idle`, lib/hub/weekClimb.js). */
+const IDLE = {
+  off: 'Nothing to tick today',
+  met: 'This week is done. Anything more is extra',
+  more: 'Everything is ticked. More tomorrow',
+  done: 'Everything is ticked',
+};
+
 /** What is known about it, in a few words: today's amount for one you count, else its week. */
 function known(next, phone) {
   if (next.step != null && (next.goal || next.value > 0)) return next.goal ? `${num(next.value)} of ${num(next.goal)}${unitOf(next.t)}` : `${num(next.value)}${unitOf(next.t)} today`;
@@ -26,7 +34,7 @@ function known(next, phone) {
   return next.have ? `${next.have} this week` : '';
 }
 
-export default function NextStep({ next, open = 0, phone = false, stacked = false, note = null, onTick, onAdd = null, testId }) {
+export default function NextStep({ next, idle = null, phone = false, stacked = false, note = null, onTick, onAdd = null, testId }) {
   const last = useRef(-HOLD_MS);
   if (!next && onAdd) {
     return (
@@ -39,7 +47,7 @@ export default function NextStep({ next, open = 0, phone = false, stacked = fals
   if (!next) {
     return (
       <div className="cx-wc-next is-none">
-        <span className="cx-wc-next-t"><small>Next step</small><b>{open > 0 ? 'This week is done. Anything more is extra' : 'Everything is ticked. More tomorrow'}</b></span>
+        <span className="cx-wc-next-t"><small>Next step</small><b>{IDLE[idle] || IDLE.more}</b></span>
       </div>
     );
   }

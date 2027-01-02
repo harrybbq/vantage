@@ -8,6 +8,7 @@ import { haptic } from '../hooks/useCapacitor';
 import { markManual, sourceById } from '../lib/trackers/autoLog';
 import { trackerDone, trackerProgress, trackerStep, dailyGoalOf, targetFromName, fmtTrackerValue } from '../lib/trackers/done';
 import { editTracker, metEarlier } from '../lib/trackers/edit';
+import { askedOn, missedBetween, trackersOn } from '../lib/trackers/days';
 
 // ── Long-press hook for number steppers ──────────────────────────────────
 function useLongPress(callback, delay = 120) {
@@ -299,10 +300,8 @@ export default function QuickLog({ S, update, onNavigateTrack, onShowCoinToast }
       const { current, lastDate } = s;
       if (!current || current < 3) return null;
       if (lastDate === today || lastDate === yesterday) return null;
-      const daysSinceLast = lastDate
-        ? Math.floor((new Date(today) - new Date(lastDate)) / 86400000)
-        : 999;
-      if (daysSinceLast > 2) return null; // Too old — don't show
+      // Said the day after the day that was missed, and only then. A day it was not for is not one (lib/trackers/days.js).
+      if (!lastDate || !askedOn(t, yesterday) || missedBetween(t, lastDate, yesterday)) return null;
       if (dismissed[t.id]) return null;
       return { trackerId: t.id, trackerName: t.name, oldStreak: current };
     })
@@ -399,7 +398,20 @@ export default function QuickLog({ S, update, onNavigateTrack, onShowCoinToast }
     update(prev => editTracker(prev, trackerId, { dailyGoal }, { today: getTodayStr() }));
   }
 
-  const trackers = S.trackers || [];
+  // Today's list: what is for today, and anything ticked anyway. The rest are one tap away.
+  const on = trackersOn(S, today), trackers = on.all;
+  const [showOff, setShowOff] = useState(false);
+  const rest = on.off.filter(t => !on.done.includes(t));
+  const card = t => (
+    <TrackerCard
+      key={t.id}
+      tracker={t}
+      value={todayLogs[t.id] !== undefined ? todayLogs[t.id] : (t.type === 'boolean' ? false : 0)}
+      streak={streaks[t.id]?.current || 0}
+      onChange={handleChange}
+      onSetTarget={setTarget}
+    />
+  );
 
   return (
     <div className="quick-log-section">
@@ -422,16 +434,14 @@ export default function QuickLog({ S, update, onNavigateTrack, onShowCoinToast }
         </div>
       ) : (
         <div className="quick-log-rows">
-          {trackers.map(t => (
-            <TrackerCard
-              key={t.id}
-              tracker={t}
-              value={todayLogs[t.id] !== undefined ? todayLogs[t.id] : (t.type === 'boolean' ? false : 0)}
-              streak={streaks[t.id]?.current || 0}
-              onChange={handleChange}
-              onSetTarget={setTarget}
-            />
-          ))}
+          {!on.shown.length && <div className="quick-log-empty"><span>Nothing to tick today</span></div>}
+          {on.shown.map(card)}
+          {rest.length > 0 && (
+            <button type="button" className="quick-log-off" onClick={() => setShowOff(x => !x)} aria-expanded={showOff}>
+              {rest.length} not for today {showOff ? '−' : '+'}
+            </button>
+          )}
+          {showOff && rest.map(card)}
         </div>
       )}
     </div>

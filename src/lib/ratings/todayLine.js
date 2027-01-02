@@ -39,6 +39,7 @@
  * the UTC day it was made on, as the rating does.
  */
 import { trackerDone } from '../trackers/done.js';
+import { askedOn, cleanDays } from '../trackers/days.js';
 import { goalsView } from '../achievements/goalsList.js';
 import { linkProgress } from '../achievements/trackerLink.js';
 import { activeHabits } from '../habits/finished.js';
@@ -58,7 +59,7 @@ function tidy(S, today) {
   const cells = S && S.logs && S.logs[today];
   return {
     today,
-    trackers: list(S && S.trackers).filter(t => plain(t.id) != null).map(t => ({ ...flat(t), earlier: earlierOf(t), auto: t.auto && typeof t.auto === 'object' ? flat(t.auto) : undefined })),
+    trackers: list(S && S.trackers).filter(t => plain(t.id) != null).map(t => ({ ...flat(t), days: cleanDays(t.days), earlier: earlierOf(t), auto: t.auto && typeof t.auto === 'object' ? flat(t.auto) : undefined })),
     ticked: flat(cells && typeof cells === 'object' ? cells : {}),
     goals: list(S && S.achievements).filter(g => plain(g.id) != null).map(g => ({ ...flat(g), link: g.link && typeof g.link === 'object' ? flat(g.link) : undefined })),
     links: (S && Array.isArray(S.connections) ? S.connections : []).filter(c => Array.isArray(c) && c.length >= 2 && c.every(id => plain(id) != null)),
@@ -69,9 +70,9 @@ function tidy(S, today) {
 const first = name => String(name || '').trim().replace(/^@/, '').split(/\s+/)[0] || 'your friend';
 const quote = name => `“${String(name || '').trim()}”`;
 
-/** Trackers still to tick today, the ones a person ticks before the ones that fill themselves in. */
+/** Trackers that ask for today and are still to tick, the ones a person ticks before the ones that fill themselves in. */
 function openTrackers(T) {
-  const open = T.trackers.filter(t => !trackerDone(t, T.ticked[t.id], T.today));
+  const open = T.trackers.filter(t => askedOn(t, T.today) && !trackerDone(t, T.ticked[t.id], T.today));
   return [...open.filter(t => !(t.auto && t.auto.source)), ...open.filter(t => t.auto && t.auto.source)];
 }
 const kindOf = t => (t.category === 'fitness' || t.category === 'social' ? t.category : 'brain');
@@ -122,6 +123,8 @@ export function todayLines({ S, today, friends = null, unread = 0, ate, group } 
       : goal ? { line: `Finish ${quote(goal.name)}. Worth three days`, action: { kind: 'goal', goalId: goal.id } } : null;
     if (paid.brain > 0) brain = say('brain', T.trackers.some(t => trackerDone(t, T.ticked[t.id], today)) ? 'Ticked for today' : 'Added to your calendar today', true, null, next);
     else if (any) { const t = tickLine(any); brain = say('brain', t.line, false, t.action); }
+    // There are trackers, and none of them is for today: a goal still counts, and so does anything put on the calendar.
+    else if (T.trackers.length) brain = next ? say('brain', next.line, false, next.action) : say('brain', 'Nothing to tick today', false);
     else brain = say('brain', 'Add a tracker', false, { kind: 'add-tracker' });
   }
 

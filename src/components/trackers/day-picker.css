@@ -1,0 +1,40 @@
+/* The seven day buttons on a tracker's forms (DayPicker.jsx). One set of rules
+   for every design: the console's and the climb's tokens where they exist, and
+   classic's where they don't. Seven across fit a 360 px phone at 44 px tall. */
+.day-pick { min-width: 0; margin-bottom: 14px; color: var(--cx-text, var(--text)); font-family: var(--cx-sans, var(--body)); }
+.day-pick-top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; }
+.day-pick-l { margin-right: auto; font: 500 var(--fs-floor)/1.4 var(--mono); letter-spacing: 1.8px; text-transform: uppercase; color: var(--text-muted); }
+.day-pick-q {
+  min-height: 44px; padding: 0 8px; border: 0; background: none; cursor: pointer;
+  font: 500 13px/1 var(--cx-sans, var(--body)); color: var(--cx-mid, var(--text-mid));
+  text-decoration: underline; text-decoration-color: var(--cx-line-strong, var(--border)); text-underline-offset: 4px;
+}
+.day-pick-q:last-child { margin-right: -8px; }
+.day-pick-q[aria-pressed="true"] { color: var(--cx-text, var(--text)); font-weight: 600; text-decoration: none; }
+.day-pick-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.day-pick-d {
+  height: 44px; min-width: 0; padding: 0; box-sizing: border-box; cursor: pointer;
+  border: 1px solid var(--cx-line-strong, var(--border)); border-radius: var(--cx-r-cell, 9px);
+  background: var(--cx-s1, transparent); color: var(--cx-mid, var(--text-mid));
+  font: 600 15px/1 var(--cx-sans, var(--body)); -webkit-tap-highlight-color: transparent;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+.day-pick-d[aria-pressed="true"] { background: var(--cx-accent-fill, var(--em)); border-color: var(--cx-accent-fill, var(--em)); color: var(--cx-on-accent, #fff); }
+.day-pick-d:focus-visible, .day-pick-q:focus-visible { outline: 2px solid var(--cx-accent, var(--em)); outline-offset: 2px; }
+.day-pick-h { margin: 8px 0 0; font: 400 12.5px/1.45 var(--cx-sans, var(--body)); color: var(--cx-muted, var(--text-muted)); }
+html[data-design="console"] .day-pick-l { font: 500 var(--cx-fs-13)/var(--cx-lh-13) var(--cx-sans); letter-spacing: 0; text-transform: none; color: var(--cx-mid); }
+html[data-design="console"] .cx-track-tedit .day-pick { margin: 0; }
+/* How many times a week, while the days decide it. */
+.day-pick ~ * input:disabled, .day-pick ~ * select:disabled { opacity: .6; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .day-pick-d { transition: none; } }
+
+/* Classic's Trackers list: the days on a row, and the form a tap on them opens. */
+.tracker-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.tracker-tags .tracker-auto { max-width: 100%; }
+.tracker-row.is-days { flex-wrap: wrap; }
+.tracker-days { flex: 1 1 100%; min-width: 0; padding: 8px 2px 4px; }
+.tracker-days .day-pick { margin-bottom: 10px; }
+.tracker-days-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.quick-log-off { align-self: flex-start; min-height: 36px; padding: 0 2px; border: 0; background: none; cursor: pointer; font: 500 var(--fs-floor)/1.4 var(--mono); color: var(--text-muted); text-align: left; }
+.quick-log-off:hover { color: var(--text-mid); }
+.quick-log-off + .quick-log-row, .quick-log-off ~ .quick-log-row { opacity: .8; }

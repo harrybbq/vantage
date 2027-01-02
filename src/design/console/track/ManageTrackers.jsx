@@ -7,8 +7,8 @@
  * AutoFillModal (the caller mounts it), and remove is classic's own
  * (lib/trackers/past.js removeTracker), after a confirm.
  *
- * Changing one opens its form in the row: the name, unit, daily amount,
- * days a week and what else it counts for, and Remove (it was a bin on the row; two
+ * Changing one opens its form in the row: the name, unit, daily amount, the
+ * days it is for, days a week and what else it counts for, and Remove (it was a bin on the row; two
  * icons there left a phone no room for the name). What a change writes,
  * and what the days already logged make of it, is lib/trackers/edit.js.
  */
@@ -17,6 +17,8 @@ import { Sheet, Button } from '../ui';
 import { ruleChip, ruleLabel } from '../../../lib/trackers/autoLog';
 import { recoveryProvider } from '../../../lib/vitals/recoverySource';
 import { editTracker } from '../../../lib/trackers/edit';
+import { cleanDays, daysOf, sayDays } from '../../../lib/trackers/days';
+import DayPicker from '../../../components/trackers/DayPicker';
 import { removeTracker } from '../../../lib/trackers/past';
 import { trackerWeeklyCoins, getTodayStr } from '../../../utils/helpers';
 import { ratingName } from '../../../lib/ratings/names';
@@ -31,7 +33,7 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
   const id = k => `cx-te-${uid}-${k}`;
   const number = t.type !== 'boolean';
   const [form, setForm] = useState({
-    name: t.name || '', unit: t.unit || '', dailyGoal: t.dailyGoal ?? '', weeklyTarget: t.weeklyTarget ?? '', also: sharesWith(t.category),
+    name: t.name || '', unit: t.unit || '', dailyGoal: t.dailyGoal ?? '', weeklyTarget: t.weeklyTarget ?? '', days: cleanDays(t.days), also: sharesWith(t.category),
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   return (
@@ -41,6 +43,7 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
         <label className="cx-label" htmlFor={id('name')}>Name</label>
         <input id={id('name')} className="cx-input" type="text" value={form.name} maxLength={60} onChange={set('name')} data-testid="tracker-edit-name" />
       </div>
+      <DayPicker value={form.days} onChange={days => setForm(f => ({ ...f, days }))} testId="tracker-edit-days" />
       <div className="cx-track-tedit-two">
         {number && (
           <div className="cx-field">
@@ -57,7 +60,7 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
         )}
         <div className="cx-field">
           <label className="cx-label" htmlFor={id('week')}>Days a week</label>
-          <select id={id('week')} className="cx-input" value={form.weeklyTarget} onChange={set('weeklyTarget')} data-testid="tracker-edit-week">
+          <select id={id('week')} className="cx-input" value={form.days ? form.days.length : form.weeklyTarget} disabled={!!form.days} onChange={set('weeklyTarget')} data-testid="tracker-edit-week">
             <option value="">No target</option>
             {[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n}</option>)}
           </select>
@@ -74,7 +77,7 @@ function EditForm({ t, filled, onSave, onCancel, onRemove }) {
         <p className="cx-track-hint" role="status" data-testid="tracker-edit-also">Days you have already logged will count this way too.</p>
       )}
       <p className="cx-track-hint">
-        Everything you have logged stays. Days before today keep the target they had.{filled ? ` It still fills in by itself: ${filled}.` : ''}
+        Everything you have logged stays. Days before today keep the target and the days they had.{filled ? ` It still fills in by itself: ${filled}.` : ''}
       </p>
       <div className="cx-track-tedit-acts">
         <Button variant="primary" type="submit" disabled={!form.name.trim()} data-testid="tracker-edit-save">Save</Button>
@@ -110,7 +113,7 @@ export default function ManageTrackers({ S, update, onClose, onOpenModal, onAuto
                 <span className="cx-track-mname">{t.name}</span>
                 <span className="cx-track-mmeta">
                   {t.type === 'boolean' ? 'Yes or no' : (t.unit ? `Number · ${t.unit}` : 'Number')}
-                  {t.weeklyTarget ? ` · ${t.weeklyTarget} a week` : ''}
+                  {daysOf(t) ? ` · ${sayDays(t.days)}` : t.weeklyTarget ? ` · ${t.weeklyTarget} a week` : ''}
                   {coins ? ` · ${coins} coins` : ''}
                 </span>
               </span>
